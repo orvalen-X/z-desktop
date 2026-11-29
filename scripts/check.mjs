@@ -1194,13 +1194,14 @@ test('update notice: a ready version shows Z\'s notice; the system box only when
       const { createUpdates } = require('../src/updates.js');
       const asked = [];
       const shown = [];
+      const manual = [];
       const u = createUpdates({ app: { isPackaged: true }, version: '0.4.9', platform: 'win32', env: {}, fetchLatest: async () => null, openExternal() {},
-        ask: async (type, title) => (asked.push(title), 1), notice: notice && ((v) => (shown.push(v), notice(v))), prefs: {}, savePrefs() {}, strings: () => i18nEn, log() {} });
+        ask: async (type, title) => (asked.push(title), 1), notice: notice && ((v, m) => (shown.push(v), manual.push(!!m), notice(v))), prefs: {}, savePrefs() {}, strings: () => i18nEn, log() {} });
       await u.launchCheck(200);
       if (defer) u.defer();
       fake.emit('update-downloaded', { version: '0.5.0' });
       await new Promise((r) => setTimeout(r, 10));
-      return { asked, shown, u };
+      return { asked, shown, manual, u };
     };
     let r = await run({ notice: () => true });
     assert.deepEqual(r.shown, ['0.5.0']);
@@ -1213,6 +1214,9 @@ test('update notice: a ready version shows Z\'s notice; the system box only when
     assert.deepEqual(r.shown, [], '"Open without updating" at start: nothing more this run');
     await r.u.checkNow();
     assert.deepEqual(r.shown, ['0.5.0'], 'until the person asks from the menu');
+    assert.deepEqual(r.manual, [true], 'asked from the menu: the card takes the keyboard');
+    r = await run({ notice: () => true });
+    assert.deepEqual(r.manual, [false], 'found by itself: the card never takes the keyboard');
   } finally {
     if (saved) require.cache[key] = saved;
     else delete require.cache[key];
@@ -1221,12 +1225,13 @@ test('update notice: a ready version shows Z\'s notice; the system box only when
 });
 test('update notice: only over Z\'s own open page, never over the lock; "Update and open" starts the update screen at once', () => {
   const main = readFileSyncSafe('src/main.js');
-  assert.ok(/if \(!cfg\.isAppUrl\(zView\.webContents\.getURL\(\)\) \|\| spanBooting\) return false;\n\s+return !lockReported \|\| lockMirror\.get\(\)\.locked === false;/.test(main), 'Z page, not booting, not locked');
-  assert.ok(/else spanBootEnd\(\);\n(\s+\/\/[^\n]*\n)\s+lockReported = false;\n\s+hideNotice\(\);/.test(main), 'a new page of Z hides it until Z is open again');
-  assert.ok(/ipcMain\.handle\('zd:lock:set', \(e, state\) => \(fromMainZ\(e\) \? setLock\(state\) : lockMirror\.get\(\)\)\);/.test(main) && /lockReported = true;\n\s+const r = lockMirror\.set\(state\);\n\s+syncNotice\(\);/.test(main) && /send: \(state\) => \{[\s\S]{0,200}syncNotice\(\);/.test(main), 'it follows the lock');
+  assert.ok(/if \(!cfg\.isAppUrl\(zView\.webContents\.getURL\(\)\) \|\| spanBooting\) return false;\n(\s+\/\/[^\n]*\n)+\s+return lockMirror\.get\(\)\.locked === false;\n\}/.test(main), 'Z page, not booting, open: unknown counts as locked');
+  assert.ok(!/lockReported/.test(main), 'no "not told yet = open"');
+  assert.ok(/else spanBootEnd\(\);\n(\s+\/\/[^\n]*\n)\s+hideNotice\(\);/.test(main) && /if \(details && details\.isMainFrame && !details\.isSameDocument\) \{\n\s+lockMirror\.reset\(\);/.test(main), 'a new page of Z: locked again, the card goes until Z is open again');
+  assert.ok(/ipcMain\.handle\('zd:lock:set', \(e, state\) => \(fromMainZ\(e\) \? setLock\(state\) : lockMirror\.get\(\)\)\);/.test(main) && /const r = lockMirror\.set\(state\);\n\s+syncNotice\(\);/.test(main) && /send: \(state\) => \{[\s\S]{0,200}syncNotice\(\);/.test(main), 'it follows the lock');
   assert.ok(/updates\.defer\(\);[^\n]*\n\s+showUpdateScreen\(v, rel, true\);/.test(main) && /\.\.\.\(auto \? \{ auto: '1' \} : \{\}\)/.test(main), 'update: the screen, started');
   assert.ok(/noticeFor = null;\n\s+hideNotice\(\);\n[^\n]*focus\(\);[^\n]*\n\s+\} else if \(a\.what === 'update'\)/.test(main), 'later: closed, asked again next start');
-  assert.ok(/notice: \(v\) => showNotice\(v\),/.test(main) && /if \(notice && notice\(v\) === true\) return;/.test(readFileSyncSafe('src/updates.js')));
+  assert.ok(/notice: \(v, manual\) => showNotice\(v, manual\),/.test(main) && /if \(notice && notice\(v, again\) === true\) return;/.test(readFileSyncSafe('src/updates.js')));
   const page = readFileSyncSafe('src/update.html');
   assert.ok(/if \(q\.get\('auto'\) === '1'\) \$\('go'\)\.click\(\);\n\s+else \$\('go'\)\.focus\(\);/.test(page), 'the update screen starts by itself after the notice');
   const n = readFileSyncSafe('src/notice.html');

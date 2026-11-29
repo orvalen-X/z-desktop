@@ -321,7 +321,7 @@ const updates = createUpdates({
   fetchLatest: fetchLatestRelease,
   openExternal: (url) => shell.openExternal(url),
   ask,
-  notice: (v) => showNotice(v),
+  notice: (v, manual) => showNotice(v, manual),
   prefs,
   savePrefs,
   strings: t,
@@ -429,8 +429,7 @@ let noticeView = null;
 let noticeFor = null; // the version the notice offers, until "Update and open" or "Later"
 let noticeRel = null; // that version's release (name and notes): undefined while it is read, null if it could not be
 let noticeH = 0;
-// Z's page has told its lock state since it started (an older Z that never tells: the notice shows as the box did).
-let lockReported = false;
+let noticeFocus = false; // asked for from the menu ("Check for updates"): the card takes the keyboard once it shows
 
 // The release name, then the number: "Z - DNA · 0.4.9" (O 29.11, as on the download page).
 function noticeName(rel, v) {
@@ -442,22 +441,27 @@ function noticeName(rel, v) {
 function noticeAllowed() {
   if (!noticeFor || !win || win.isDestroyed() || !zView || zView.webContents.isDestroyed()) return false;
   if (!cfg.isAppUrl(zView.webContents.getURL()) || spanBooting) return false;
-  return !lockReported || lockMirror.get().locked === false;
+  // Only once Z's own page has said it is open: the lock starts locked on every new page and crash (lockMirror), so a
+  // lock screen or sign-in that has not spoken yet is never covered (O 28.11: the lock is always on top; Closure-old
+  // S1, Audit-2 F1 on #45). A Z page that never tells gets no card; the next start offers the update screen.
+  return lockMirror.get().locked === false;
 }
 
 // Z's own window tells its lock state: the notice follows it from now on (it waits while Z is locked).
 function setLock(state) {
-  lockReported = true;
   const r = lockMirror.set(state);
   syncNotice();
   return r;
 }
 
-// Called by updates.js when a version is ready and Z is running: the notice takes the system box's place.
-function showNotice(v) {
+// Called by updates.js when a version is ready and Z is running: the notice takes the system box's place. manual: the
+// person asked ("Check for updates"), so the card also takes the keyboard and a screen reader reads it (Closure-old S2).
+function showNotice(v, manual) {
   if (!win || win.isDestroyed()) return false;
+  if (manual) noticeFocus = true;
   if (noticeFor === v) {
     syncNotice();
+    focusNotice();
     return true;
   }
   noticeFor = v;
@@ -507,6 +511,7 @@ function makeNotice() {
     if (a.what === 'size') {
       noticeH = a.h;
       placeNotice();
+      focusNotice();
     } else if (a.what === 'later') {
       noticeFor = null;
       hideNotice();
@@ -539,6 +544,14 @@ function makeNotice() {
   // Above Z's page, under the window bar.
   win.contentView.addChildView(noticeView);
   if (barView) win.contentView.addChildView(barView);
+}
+
+// The keyboard to the card's "Update and open", once, when the person asked from the menu and the card is showing.
+function focusNotice() {
+  if (!noticeFocus || !noticeView || !noticeH || noticeView.webContents.isDestroyed()) return;
+  noticeFocus = false;
+  noticeView.webContents.focus();
+  noticeView.webContents.executeJavaScript("document.getElementById('go').focus()", true).catch(() => {});
 }
 
 // The top corner of the main display, at the end of the reading direction (left in Hebrew and Arabic).
@@ -1076,7 +1089,6 @@ function createWindow() {
       else if (isPageFile(details.url, BOOT_FILE) || isPageFile(details.url, UPDATE_FILE)) spanBootStart(false);
       else spanBootEnd();
       // the update notice goes until the new page is Z, open again
-      lockReported = false;
       hideNotice();
     }
   });
