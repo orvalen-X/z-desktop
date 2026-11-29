@@ -199,6 +199,13 @@ test('release: nothing goes live without every installer, update file and checks
     assert.ok(preflight(dir, '0.5.0', 'DNA').some((p) => /wrong SHA-256 for Z-Setup\.exe/.test(p)));
     rmSync(join(dir, 'latest-linux.yml'));
     assert.ok(preflight(dir, '0.5.0', 'DNA').some((p) => /latest-linux\.yml is missing/.test(p)));
+    // as the release step runs it, from a folder whose name has a space and Hebrew letters: it still refuses
+    const { execFileSync } = require('node:child_process');
+    const { copyFileSync, mkdirSync } = require('node:fs');
+    const odd = join(dir, 'תיקייה עם רווח');
+    mkdirSync(odd);
+    copyFileSync('scripts/release-preflight.mjs', join(odd, 'release-preflight.mjs'));
+    assert.throws(() => execFileSync(process.execPath, [join(odd, 'release-preflight.mjs'), dir, '0.5.0', 'DNA'], { stdio: 'pipe' }), 'exit 1');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
