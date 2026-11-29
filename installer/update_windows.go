@@ -45,7 +45,7 @@ func runUpdate(u *UpdateArgs) {
 	time.AfterFunc(UpdateHardCap+5*time.Second, func() { os.Exit(0) })
 
 	// the engine's window starts away from every display: the engine shows it plain white while it starts (start.go)
-	endAway := startAway(u.W, logf)
+	endAway := startAway(u.W, u.H, logf)
 	// and the page area starts in the screen's own color, never white (the engine reads this when it starts)
 	os.Setenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", webviewBackground(u.Dark))
 	defer os.Unsetenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR")
