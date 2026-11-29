@@ -1,0 +1,34 @@
+{
+  "en": [
+    "On Windows, the install screen stays up at least 30 seconds, and Z comes up right after it"
+  ],
+  "he": [
+    "ב-Windows מסך ההתקנה נשאר לפחות 30 שניות, ו-Z עולה מיד אחריו"
+  ],
+  "es": [
+    "En Windows, la pantalla de instalación se queda al menos 30 segundos, y Z aparece justo después"
+  ],
+  "ar": [
+    "على Windows تبقى شاشة التثبيت 30 ثانية على الأقل، ويظهر Z بعدها مباشرة"
+  ],
+  "ru": [
+    "В Windows экран установки держится не меньше 30 секунд, а сразу после него появляется Z"
+  ],
+  "fixes": {
+    "en": [
+      "This update is the first to keep the new Z waiting behind the install screen"
+    ],
+    "he": [
+      "זה העדכון הראשון שבו Z החדש ממתין מאחורי מסך ההתקנה"
+    ],
+    "es": [
+      "Esta es la primera actualización en la que el nuevo Z espera detrás de la pantalla de instalación"
+    ],
+    "ar": [
+      "هذا أول تحديث ينتظر فيه Z الجديد خلف شاشة التثبيت"
+    ],
+    "ru": [
+      "Это первое обновление, в котором новая Z ждёт за экраном установки"
+    ]
+  }
+}
