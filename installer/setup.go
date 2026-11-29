@@ -28,7 +28,7 @@ import (
 const (
 	// The newest release's page. It redirects to /releases/tag/<tag>; both files are then read from that one tag,
 	// so a release published in between can never pair one release's checksums with another's installer.
-	releaseLatest = "https://github.com/orvalen-X/z-desktop/releases/latest"
+	releaseLatest = "https://github.com/orvalen-X/z-desktop-releases/releases/latest"
 	sumsName      = "SHA256SUMS.txt"
 )
 

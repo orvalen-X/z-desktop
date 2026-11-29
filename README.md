@@ -8,7 +8,7 @@ Z is an operating system that runs on the web. This app opens Z on your computer
 
 ## Download
 
-Installers will appear on the [Releases](../../releases) page and at [orvalen-official.com](https://orvalen-official.com) once the first version is out.
+Installers are on the [z-desktop-releases](https://github.com/orvalen-X/z-desktop-releases/releases) page (files only; this repo holds the code) and at [orvalen-official.com](https://orvalen-official.com).
 
 | System | File |
 | --- | --- |
@@ -46,7 +46,7 @@ If Windows says the app was blocked and offers no **Run anyway**, Smart App Cont
 - On macOS and Linux, **Cmd+Tab** / **Alt+Tab** move between apps as usual.
 - Links to other websites open in your normal browser.
 - Each installer has a SHA256 checksum next to it, so you can check the download.
-- **Updates:** on Windows and with the AppImage, Z first checks for a newer version each time it starts (a few seconds at most; no network or no answer and Z simply opens). When one is ready, a Z screen shows it before Z loads, centred on the main display (in span mode the other displays show the Z logo), with what's new in the person's language (from `notes/<version>.json`, which the release run puts in the release): **Update and open** installs it quietly and Z opens again by itself, **Open without updating** opens Z and asks again next start. During work, new versions download in the background, and Z asks whether to restart now to install them. Nothing installs until you click "Restart now"; with "Later", Z asks again the next time it starts. On macOS and with the DEB, Z tells you when a new version is out and opens the download. Updates come only from this repository's Releases page. Right-click the Z icon (or the Z menu on macOS) → **Check for updates** to check right away.
+- **Updates:** on Windows and with the AppImage, Z first checks for a newer version each time it starts (a few seconds at most; no network or no answer and Z simply opens). When one is ready, a Z screen shows it before Z loads, centred on the main display (in span mode the other displays show the Z logo), with what's new in the person's language (from `notes/<version>.json`, which the release run puts in the release): **Update and open** installs it quietly and Z opens again by itself, **Open without updating** opens Z and asks again next start. During work, new versions download in the background, and Z asks whether to restart now to install them. Nothing installs until you click "Restart now"; with "Later", Z asks again the next time it starts. On macOS and with the DEB, Z tells you when a new version is out and opens the download. Updates come only from the Releases page of orvalen-X/z-desktop-releases (until 0.4.7 they came from this repository's). Right-click the Z icon (or the Z menu on macOS) → **Check for updates** to check right away.
 - Sign in with email and password. Google sign-in arrives in the next version.
 
 ## Release names
@@ -69,7 +69,7 @@ This app is a small, focused window around [orvalen.me](https://orvalen.me). It 
 
 ## Making a release
 
-Only Orvalen can make a release: `main` and the `v*` tags are protected, and the release run waits for Orvalen's approval. Raise `version` in `package.json` and write what is new in `notes/<version>.json` (the same lines in he, en, es, ar and ru, 1 to 8 short lines each; `npm run check` refuses the bump without it), merge to `main`, then run **Actions → Release → Run workflow** and approve it. It builds every installer and puts them in a draft release. Check the draft, then click **Publish release**: from that moment the download links and the apps' update check see the new version.
+Only Orvalen can make a release: `main` and the `v*` tags are protected, and the release run waits for Orvalen's approval. Raise `version` in `package.json` and write what is new in `notes/<version>.json` (the same lines in he, en, es, ar and ru, 1 to 8 short lines each; `npm run check` refuses the bump without it), merge to `main`, then run **Actions → Release → Run workflow** and approve it. It builds every installer and puts them in a draft release. It makes the same draft in two places, z-desktop-releases and this repo (installs of 0.4.7 and older still look here until they have moved). Check the drafts, then click **Publish release** on both, z-desktop-releases first: from that moment the download links and the apps' update check see the new version.
 
 ## Build from source
 
