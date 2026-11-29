@@ -32,6 +32,24 @@ func runUpdate(u *UpdateArgs) {
 	logf := func(format string, args ...any) { updateLog(workDir, fmt.Sprintf(format, args...)) }
 	logf("update to %s", u.Version)
 
+	// Limits before anything covers the screen (Audit-2 F1 on #58): the engine can hang while it starts (no timeout in
+	// its embed loop), so the process itself ends if the page has not said it is up in time, or at the hard cap; when
+	// the process ends, Windows takes its covers away. os.Exit works even when the window thread is stuck.
+	var shown atomic.Bool
+	time.AfterFunc(UpdateShownWait, func() {
+		if !shown.Load() {
+			logf("the screen did not come up in time: ending")
+			os.Exit(0)
+		}
+	})
+	time.AfterFunc(UpdateHardCap+5*time.Second, func() { os.Exit(0) })
+
+	// every display covered first: the window engine shows the new window plain white while it starts (cover.go)
+	coverDisplays(screenRect{u.X, u.Y, u.W, u.H}, u.Dark, logf)
+	// and the page area starts in the screen's own color, never white (the engine reads this when it starts)
+	os.Setenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", webviewBackground(u.Dark))
+	defer os.Unsetenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR")
+
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		AutoFocus: true,
 		DataPath:  filepath.Join(workDir, "WebView2"),
@@ -47,11 +65,11 @@ func runUpdate(u *UpdateArgs) {
 		return
 	}
 	hwnd := windows.HWND(uintptr(w.Window()))
+	// the engine is up (its white start window stayed under the covers): above them now, painting dark until the page
+	// draws, so a page that loads late never leaves the covers up without a screen (a covered page may not paint)
 	coverDisplay(hwnd, u.X, u.Y, u.W, u.H)
-	coverOtherDisplays(screenRect{u.X, u.Y, u.W, u.H}, u.Dark, logf)
 
 	var once sync.Once
-	var shown atomic.Bool
 	var closing sync.Once
 	closeWin := func() { closing.Do(func() { w.Dispatch(func() { w.Terminate() }) }) }
 	// the covers' own life (cover.go, Audit-2 F1 on #56): coverMax at most, gone when late, all of Z Setup gone when Z is back
@@ -72,8 +90,7 @@ func runUpdate(u *UpdateArgs) {
 		logf("closing by its own limit")
 		closeWin()
 	})
-	// and if the window itself no longer answers, the program ends anyway (Audit-2 S2 on #49)
-	time.AfterFunc(UpdateHardCap+5*time.Second, func() { os.Exit(0) })
+	// and if the window itself no longer answers, the program ends anyway (Audit-2 S2 on #49): set above, before the covers
 	eval := func(js string) { w.Dispatch(func() { w.Eval(js) }) }
 	// The page has drawn its first frame: tell Z (it then installs), and start following the install.
 	must(w.Bind("zuShown", func() {
@@ -153,7 +170,8 @@ const (
 	dwmwcpDoNotRound = 1
 )
 
-// coverDisplay: no frame, square corners, exactly the display's rectangle (screen pixels), above other windows.
+// coverDisplay: no frame, square corners, exactly the display's rectangle (screen pixels), above other windows and
+// above the covers (the later topmost window is on top).
 func coverDisplay(hwnd windows.HWND, x, y, w, h int) {
 	h32 := uintptr(hwnd)
 	procSetWindowLongPtrW.Call(h32, gwlStyle, uintptr(wsPopup|wsVisible))
