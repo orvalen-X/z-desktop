@@ -1,34 +1,34 @@
 {
   "en": [
-    "From the next update on, on Windows, the install screen starts dark on every screen"
+    "From the next update on, on Windows, the install screen starts in its own color on every screen, never white"
   ],
   "he": [
-    "מהעדכון הבא והלאה, ב-Windows, מסך ההתקנה עולה כהה בכל המסכים"
+    "מהעדכון הבא והלאה, ב-Windows, מסך ההתקנה עולה בצבע שלו בכל המסכים, ולעולם לא לבן"
   ],
   "es": [
-    "Desde la próxima actualización, en Windows, la pantalla de instalación empieza oscura en todas las pantallas"
+    "Desde la próxima actualización, en Windows, la pantalla de instalación empieza en su propio color en todas las pantallas, nunca blanca"
   ],
   "ar": [
-    "من التحديث القادم فصاعدًا، على Windows، تبدأ شاشة التثبيت داكنة على كل الشاشات"
+    "من التحديث القادم فصاعدًا، على Windows، تبدأ شاشة التثبيت بلونها الخاص على كل الشاشات، وليس باللون الأبيض أبدًا"
   ],
   "ru": [
-    "Начиная со следующего обновления, в Windows экран установки сразу тёмный на всех экранах"
+    "Начиная со следующего обновления, в Windows экран установки сразу своего цвета на всех экранах, никогда не белый"
   ],
   "fixes": {
     "en": [
-      "The installer's own window starts under a dark cover, not as a white window"
+      "From the next update on, the installer's own window starts under a cover, not as a white window"
     ],
     "he": [
-      "החלון של תוכנת ההתקנה נפתח מתחת לכיסוי כהה, ולא כחלון לבן"
+      "מהעדכון הבא והלאה, החלון של תוכנת ההתקנה נפתח מתחת לכיסוי, ולא כחלון לבן"
     ],
     "es": [
-      "La ventana del instalador empieza bajo una capa oscura, no como una ventana blanca"
+      "Desde la próxima actualización, la ventana del instalador empieza bajo una capa, no como una ventana blanca"
     ],
     "ar": [
-      "تبدأ نافذة المثبّت تحت غطاء داكن، لا كنافذة بيضاء"
+      "من التحديث القادم فصاعدًا، تبدأ نافذة المثبّت تحت غطاء، لا كنافذة بيضاء"
     ],
     "ru": [
-      "Окно установщика открывается под тёмным покрытием, а не белым окном"
+      "Начиная со следующего обновления, окно установщика открывается под покрытием, а не белым окном"
     ]
   }
 }
