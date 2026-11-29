@@ -38,6 +38,22 @@ function updateAction(url, updateFile, platform) {
   return what === 'update' || what === 'later' ? what : '';
 }
 
+// The update notice inside a running Z (notice.html, O 29.11) asks the same way: ?do=update, ?do=later, or its height
+// ?do=size&h=<px> (60–900). Anything else, or another page: null.
+function noticeAction(url, noticeFile, platform) {
+  if (!isPageFile(url, noticeFile, platform)) return null;
+  const query = String(url).split('#')[0].split('?')[1] || '';
+  const p = new URLSearchParams(query);
+  const what = p.get('do');
+  if (what === 'update' || what === 'later') return { what };
+  if (what === 'size') {
+    const raw = p.get('h') || '';
+    const h = /^\d{1,3}$/.test(raw) ? Number(raw) : NaN;
+    return h >= 60 && h <= 900 ? { what, h } : null;
+  }
+  return null;
+}
+
 function createNavigationGuard({ cfg, offlineUrl, openOutside, explainGoogle, updateFile, onUpdateAction }) {
   return function onNavigate(event, url) {
     if (event && event.isMainFrame === false) return;
@@ -55,4 +71,4 @@ function createNavigationGuard({ cfg, offlineUrl, openOutside, explainGoogle, up
   };
 }
 
-module.exports = { createNavigationGuard, updateAction, isPageFile };
+module.exports = { createNavigationGuard, updateAction, noticeAction, isPageFile };
