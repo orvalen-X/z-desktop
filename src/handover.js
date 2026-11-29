@@ -64,7 +64,7 @@ function createHandOver({ platform, packaged, resourcesPath, tempDir, pid, fs, s
 }
 
 // Z came back on its own (the install did not start, main.js hideForInstall): Z Setup sees this file next to "ready"
-// and closes, so its screen and its covers never stay over Z (installer/cover.go backPath, Audit-2 F1 on #56).
+// and closes, so its screen never stays over Z (installer/start.go backPath, Audit-2 F1 on #56).
 function tellBack({ tempDir, pid, fs }) {
   try {
     const temp = typeof tempDir === 'function' ? tempDir() : tempDir;

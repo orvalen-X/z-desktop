@@ -32,9 +32,9 @@ func runUpdate(u *UpdateArgs) {
 	logf := func(format string, args ...any) { updateLog(workDir, fmt.Sprintf(format, args...)) }
 	logf("update to %s", u.Version)
 
-	// Limits before anything covers the screen (Audit-2 F1 on #58): the engine can hang while it starts (no timeout in
-	// its embed loop), so the process itself ends if the page has not said it is up in time, or at the hard cap; when
-	// the process ends, Windows takes its covers away. os.Exit works even when the window thread is stuck.
+	// Limits first (Audit-2 F1 on #58): the engine can hang while it starts (no timeout in its embed loop), so the
+	// process itself ends if the page has not said it is up in time, or at the hard cap. os.Exit works even when the
+	// window thread is stuck.
 	var shown atomic.Bool
 	time.AfterFunc(UpdateShownWait, func() {
 		if !shown.Load() {
@@ -44,8 +44,8 @@ func runUpdate(u *UpdateArgs) {
 	})
 	time.AfterFunc(UpdateHardCap+5*time.Second, func() { os.Exit(0) })
 
-	// every display covered first: the window engine shows the new window plain white while it starts (cover.go)
-	coverDisplays(screenRect{u.X, u.Y, u.W, u.H}, u.Dark, logf)
+	// the engine's window starts away from every display: the engine shows it plain white while it starts (start.go)
+	endAway := startAway(u.W, u.H, logf)
 	// and the page area starts in the screen's own color, never white (the engine reads this when it starts)
 	os.Setenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", webviewBackground(u.Dark))
 	defer os.Unsetenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR")
@@ -60,21 +60,20 @@ func runUpdate(u *UpdateArgs) {
 			IconId: 1,
 		},
 	})
+	endAway()
 	if w == nil {
 		logf("no WebView2: Z installs as before")
 		return
 	}
 	hwnd := windows.HWND(uintptr(w.Window()))
-	// the engine is up (its white start window stayed under the covers): above them now, painting dark until the page
-	// draws, so a page that loads late never leaves the covers up without a screen (a covered page may not paint)
-	coverDisplay(hwnd, u.X, u.Y, u.W, u.H)
+	// the engine is up (its white start was away from every display): on the update's display now, in the screen's
+	// own color until the page draws
+	placeWindow(hwnd, screenRect{u.X, u.Y, u.W, u.H}, u.Dark)
 
 	var once sync.Once
 	var closing sync.Once
 	closeWin := func() { closing.Do(func() { w.Dispatch(func() { w.Terminate() }) }) }
-	// the covers' own life (cover.go, Audit-2 F1 on #56): coverMax at most, gone when late, all of Z Setup gone when Z is back
-	dropCovers := func() { w.Dispatch(removeCovers) }
-	time.AfterFunc(coverMax, dropCovers)
+	// Z came back on its own (the install did not start, main.js hideForInstall): Z Setup closes, never over Z
 	go func() {
 		back := backPath(u.Ready)
 		for {
@@ -90,7 +89,7 @@ func runUpdate(u *UpdateArgs) {
 		logf("closing by its own limit")
 		closeWin()
 	})
-	// and if the window itself no longer answers, the program ends anyway (Audit-2 S2 on #49): set above, before the covers
+	// and if the window itself no longer answers, the program ends anyway (Audit-2 S2 on #49): set above, first
 	eval := func(js string) { w.Dispatch(func() { w.Eval(js) }) }
 	// The page has drawn its first frame: tell Z (it then installs), and start following the install.
 	must(w.Bind("zuShown", func() {
@@ -108,9 +107,6 @@ func runUpdate(u *UpdateArgs) {
 					Now:     time.Now,
 					Sleep:   time.Sleep,
 					Report: func(s UpdateState) {
-						if s.Phase == "late" {
-							dropCovers()
-						}
 						b, _ := json.Marshal(s)
 						eval("zu.state(" + string(b) + ")")
 					},
@@ -169,16 +165,6 @@ const (
 	hwndTopmost      = ^uintptr(0) // -1
 	dwmwcpDoNotRound = 1
 )
-
-// coverDisplay: no frame, square corners, exactly the display's rectangle (screen pixels), above other windows and
-// above the covers (the later topmost window is on top).
-func coverDisplay(hwnd windows.HWND, x, y, w, h int) {
-	h32 := uintptr(hwnd)
-	procSetWindowLongPtrW.Call(h32, gwlStyle, uintptr(wsPopup|wsVisible))
-	pref := uint32(dwmwcpDoNotRound)
-	procDwmSetWindowAttrib.Call(h32, dwmwaCornerPref, uintptr(unsafe.Pointer(&pref)), 4)
-	procSetWindowPos.Call(h32, hwndTopmost, uintptr(x), uintptr(y), uintptr(w), uintptr(h), swpFrameChanged|swpShowWindow)
-}
 
 // updateLog keeps the update's few lines in %TEMP%\ZSetup\setup.log, next to the normal runs'.
 func updateLog(dir, line string) {
