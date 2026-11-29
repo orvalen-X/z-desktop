@@ -1906,6 +1906,8 @@ test('start of an update: no taskbar over Z and no empty moment before Z Setup d
   const upd = readFileSyncSafe('installer/update_windows.go');
   assert.ok(upd.includes('os.Setenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", webviewArgs())'), 'the update screen keeps drawing while covered');
   assert.ok(upd.indexOf('WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS') < upd.indexOf('webview2.NewWithOptions('), 'before the engine starts');
+  assert.ok(/endAway\(\)\n(\s+\/\/[^\n]*\n)?\s+os\.Unsetenv\("WEBVIEW2_DEFAULT_BACKGROUND_COLOR"\)\n\s+os\.Unsetenv\("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"\)/.test(upd), 'and gone right after it, never inherited by Z');
+  assert.ok(/if \(top\) w\.setAlwaysOnTop\(true, 'screen-saver'\);\n\s+w\.show\(\);/.test(main), 'back: on top before it shows');
 });
 test("the boot screen's Z: one place for the install screen, the update screen and src/boot.html (Audit-2 NIT, Closure-old C1 on #63)", () => {
   // src/boot.html is the target of the install screen's move and the start of the update screen's: 26vmin at 42vh, glow 2.4x
