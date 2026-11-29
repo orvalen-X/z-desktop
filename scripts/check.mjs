@@ -337,7 +337,7 @@ test('autostart: Windows registers with --autostart, Mac without arguments', () 
 {
   const { readFileSync } = await import('node:fs');
   const { createHash } = await import('node:crypto');
-  for (const f of ['src/offline.html', 'src/titlebar.html', 'src/identify.html', 'src/update.html', 'src/notice.html']) {
+  for (const f of ['src/offline.html', 'src/titlebar.html', 'src/identify.html', 'src/update.html', 'src/notice.html', 'src/updated.html']) {
     test(`${f}: CSP hash matches its script`, () => {
       const html = readFileSync(f, 'utf8');
       const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
@@ -1176,6 +1176,7 @@ test('update screen: notes in the person\'s language from the release\'s z-notes
   assert.deepEqual(localNotes(null, 'he'), []);
 });
 test('update screen: notes/<version>.json exists for this version, five languages, 1–8 short lines each', () => {
+  const { isNewer } = require('../src/updated.js');
   const fs = require('node:fs');
   const { STRINGS } = require('../src/i18n.js');
   const v = require('../package.json').version;
@@ -1187,6 +1188,15 @@ test('update screen: notes/<version>.json exists for this version, five language
     for (const l of Object.keys(STRINGS)) {
       assert.ok(Array.isArray(n[l]) && n[l].length >= 1 && n[l].length <= 8, `${f} ${l}: 1–8 lines`);
       for (const line of n[l]) assert.ok(typeof line === 'string' && line.trim() && line.length <= 140 && !/[\r\n`]/.test(line), `${f} ${l}: ${line}`);
+    }
+    // From 0.4.10 every version also says what it fixed and how it keeps people safe, short and plain (O 29.11).
+    if (isNewer(f.slice(0, -5), '0.4.9')) {
+      assert.ok(n.fixes && typeof n.fixes === 'object', `${f}: "fixes" is missing (fixes and security, five languages)`);
+      for (const l of Object.keys(STRINGS)) {
+        const x = n.fixes[l];
+        assert.ok(Array.isArray(x) && x.length >= 1 && x.length <= 8, `${f} fixes ${l}: 1–8 lines`);
+        for (const line of x) assert.ok(typeof line === 'string' && line.trim() && line.length <= 140 && !/[\r\n`]/.test(line), `${f} fixes ${l}: ${line}`);
+      }
     }
   }
 });
@@ -1715,6 +1725,67 @@ function readFileSyncSafe(f) {
     assert.ok(!/require\('(node:)?(https?|net|electron)'\)|fetch\(|ipc/.test(src), 'no network, no IPC');
   });
 }
+
+// ---------- "Z was updated successfully": once, on the first start after an update (O 29.11) ----------
+test('updated: only the first start of a newer version, and an older Z that kept no version counts as an update', () => {
+  const { isNewer, justUpdated } = require('../src/updated.js');
+  assert.ok(isNewer('0.4.10', '0.4.9') && isNewer('1.0.0', '0.9.99') && !isNewer('0.4.9', '0.4.9') && !isNewer('0.4.8', '0.4.9'));
+  assert.ok(!isNewer('x', '0.4.9') && !isNewer('0.4.10', '') && !isNewer('0.4.10-beta', '0.4.9'));
+  assert.equal(justUpdated({ prev: '0.4.9', cur: '0.4.10', had: true }), true);
+  assert.equal(justUpdated({ prev: '0.4.10', cur: '0.4.10', had: true }), false, 'the same version: never again');
+  assert.equal(justUpdated({ prev: '0.4.11', cur: '0.4.10', had: true }), false, 'an older version back: nothing');
+  assert.equal(justUpdated({ prev: null, cur: '0.4.10', had: true }), true, 'Z 0.4.9 and older kept no version');
+  assert.equal(justUpdated({ prev: null, cur: '0.4.10', had: false }), false, 'a first install says nothing');
+  assert.equal(justUpdated({ prev: '0.4.9', cur: 'bad', had: true }), false);
+});
+test('updated: this version\'s lines from the notes packed in the app, in the person\'s language, plain and short', () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const { updatedNotes, updatedName } = require('../src/updated.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zu-'));
+  const many = Array.from({ length: 12 }, (_, i) => `line ${i}`);
+  fs.writeFileSync(path.join(dir, '9.9.9.json'), JSON.stringify({ en: ['new en'], he: ['חדש', 'a\u0007`b'], fixes: { en: many, ru: ['fix ru'] } }));
+  assert.deepEqual(updatedNotes('9.9.9', 'he', dir), { n: ['חדש', 'a b'], f: many.slice(0, 8) });
+  assert.deepEqual(updatedNotes('9.9.9', 'ru', dir), { n: ['new en'], f: ['fix ru'] });
+  assert.deepEqual(updatedNotes('9.9.8', 'en', dir), { n: [], f: [] }, 'no file: the card without lines');
+  assert.deepEqual(updatedNotes('../x', 'en', dir), { n: [], f: [] }, 'only a plain version names a file');
+  fs.writeFileSync(path.join(dir, '9.9.7.json'), '{broken');
+  assert.deepEqual(updatedNotes('9.9.7', 'en', dir), { n: [], f: [] });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(updatedName('DNA', '0.4.10'), 'Z - DNA · 0.4.10');
+  assert.equal(updatedName('', '0.4.10'), 'Z · 0.4.10');
+  assert.equal(updatedName('<b>DNA</b>', '0.4.10'), 'Z - bDNAb · 0.4.10');
+  const pkg = require('../package.json');
+  assert.ok(pkg.build.files.includes('notes/**/*'), 'the notes are packed in the app');
+});
+test('updated: the card asks only with its own page and "ok"', () => {
+  const { updatedAction } = require('../src/navGuard.js');
+  const { pathToFileURL } = require('node:url');
+  const path = require('node:path');
+  const file = path.resolve('src/updated.html');
+  const url = pathToFileURL(file).href;
+  assert.equal(updatedAction(`${url}?do=ok`, file), 'ok');
+  assert.equal(updatedAction(`${url}?do=later`, file), null);
+  assert.equal(updatedAction(`${url}`, file), null);
+  assert.equal(updatedAction(`${pathToFileURL(path.resolve('src/notice.html')).href}?do=ok`, file), null);
+  assert.equal(updatedAction('https://orvalen.me/?do=ok', file), null);
+});
+test('updated: once (written down when it shows), only while Z is open, before the update notice, one button', () => {
+  const main = readFileSyncSafe('src/main.js');
+  const words = require('../src/i18n.js').STRINGS;
+  for (const l of Object.keys(words)) for (const k of ['zuTitle', 'zuBody', 'zuFixes', 'zuKeep', 'zuGo', 'ulNotes']) assert.ok(words[l][k], `${l}.${k}`);
+  assert.ok(/function updatedAllowed\(\) \{[\s\S]*?spanBooting\) return false;\n\s+return lockMirror\.get\(\)\.locked === false;\n\}/.test(main), 'never over the lock or a loading Z');
+  assert.ok(/function noticeAllowed\(\) \{\n\s+if \(!noticeFor \|\| updatedFor \|\|/.test(main), 'the update notice waits for it');
+  assert.ok(/function syncNotice\(\) \{\n\s+syncUpdated\(\);/.test(main), 'follows the lock, the page and the layout');
+  assert.ok(/function makeUpdated\(\) \{[\s\S]*?if \(prefs\.lastRun !== v\) \{\n\s+prefs\.lastRun = v;[^\n]*\n\s+savePrefs\(\);/.test(main), 'written down as it shows');
+  assert.ok(/if \(app\.isPackaged && justUpdated\(\{ prev: prefs\.lastRun, cur: app\.getVersion\(\), had: prefsHad \}\)\) updatedFor = app\.getVersion\(\);/.test(main));
+  assert.ok(/hideNotice\(\);\n\s+hideUpdated\(\);/.test(main), 'goes with a new page and a closed window');
+  assert.equal((main.match(/hideUpdated\(\);/g) || []).length >= 3, true);
+  const html = readFileSyncSafe('src/updated.html');
+  assert.equal((html.match(/<button/g) || []).length, 1, 'one button');
+  assert.ok(/e\.key === 'Escape'\) e\.preventDefault\(\)/.test(html) && /li\.textContent = l/.test(html) && !/innerHTML/.test(html));
+});
 
 await Promise.all(pending);
 if (failed) {

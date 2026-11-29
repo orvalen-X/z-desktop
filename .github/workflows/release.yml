@@ -139,10 +139,11 @@ jobs:
           node scripts/release-preflight.mjs out "$version" "$(node -p "String(require('./package.json').zReleaseName || '').trim()")"
           # What is new, from notes/<version>.json (npm run check requires it, five languages): English as a list for
           # the page, and every language as one line in a z-notes block, which the update screen shows in the
-          # person's language (O 28.11).
+          # person's language (O 28.11). From 0.4.10 also its fixes and security work, short (O 29.11).
           node -e '
             const n = JSON.parse(require("fs").readFileSync(`notes/${process.argv[1]}.json`, "utf8"));
-            console.log(["What is new:", ...n.en.map((l) => `- ${l}`), "", "```z-notes", JSON.stringify(n), "```"].join("\n"));
+            const fixes = n.fixes && Array.isArray(n.fixes.en) ? ["", "Fixes and security:", ...n.fixes.en.map((l) => `- ${l}`)] : [];
+            console.log(["What is new:", ...n.en.map((l) => `- ${l}`), ...fixes, "", "```z-notes", JSON.stringify(n), "```"].join("\n"));
           ' "$version" > whatsnew.md
           {
             echo "Z for desktop ${version}"
