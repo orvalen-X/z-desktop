@@ -16,19 +16,19 @@
   ],
   "fixes": {
     "en": [
-      "The install screen now goes only once Z's loading screen is drawn under it, so nothing shows in between"
+      "The install screen now waits until Z's loading screen is drawn under it before it goes"
     ],
     "he": [
-      "מסך ההתקנה יורד עכשיו רק אחרי שמסך הטעינה של Z מצויר מתחתיו, כך ששום דבר לא מופיע באמצע"
+      "מסך ההתקנה מחכה עכשיו עד שמסך הטעינה של Z מצויר מתחתיו, ורק אז יורד"
     ],
     "es": [
-      "La pantalla de instalación ahora se va solo cuando la pantalla de carga de Z está dibujada debajo, sin nada en medio"
+      "La pantalla de instalación ahora espera a que la pantalla de carga de Z esté dibujada debajo antes de irse"
     ],
     "ar": [
-      "تختفي شاشة التثبيت الآن فقط بعد أن تُرسم شاشة تحميل Z تحتها، فلا يظهر شيء بينهما"
+      "تنتظر شاشة التثبيت الآن حتى تُرسم شاشة تحميل Z تحتها قبل أن تختفي"
     ],
     "ru": [
-      "Экран установки теперь уходит только когда под ним отрисован экран загрузки Z, и между ними ничего не видно"
+      "Экран установки теперь ждёт, пока под ним отрисуется экран загрузки Z, и только потом уходит"
     ]
   }
 }
