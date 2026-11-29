@@ -33,6 +33,7 @@
     },
     "files": [
       "src/**/*",
+      "notes/**/*",
       "package.json"
     ],
     "asar": true,
