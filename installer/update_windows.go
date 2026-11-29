@@ -32,6 +32,11 @@ func runUpdate(u *UpdateArgs) {
 	logf := func(format string, args ...any) { updateLog(workDir, fmt.Sprintf(format, args...)) }
 	logf("update to %s", u.Version)
 
+	// every display covered first: the window engine shows the new window plain white while it starts (cover.go)
+	coverDisplays(screenRect{u.X, u.Y, u.W, u.H}, u.Dark, logf)
+	// and the page area starts in the screen's own color, never white (the engine reads this when it starts)
+	os.Setenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", webviewBackground(u.Dark))
+
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		AutoFocus: true,
 		DataPath:  filepath.Join(workDir, "WebView2"),
@@ -47,8 +52,9 @@ func runUpdate(u *UpdateArgs) {
 		return
 	}
 	hwnd := windows.HWND(uintptr(w.Window()))
+	// the engine is up (its white start window stayed under the covers): above them now, painting dark until the page
+	// draws, so a page that loads late never leaves the covers up without a screen (a covered page may not paint)
 	coverDisplay(hwnd, u.X, u.Y, u.W, u.H)
-	coverOtherDisplays(screenRect{u.X, u.Y, u.W, u.H}, u.Dark, logf)
 
 	var once sync.Once
 	var shown atomic.Bool
@@ -153,7 +159,8 @@ const (
 	dwmwcpDoNotRound = 1
 )
 
-// coverDisplay: no frame, square corners, exactly the display's rectangle (screen pixels), above other windows.
+// coverDisplay: no frame, square corners, exactly the display's rectangle (screen pixels), above other windows and
+// above the covers (the later topmost window is on top).
 func coverDisplay(hwnd windows.HWND, x, y, w, h int) {
 	h32 := uintptr(hwnd)
 	procSetWindowLongPtrW.Call(h32, gwlStyle, uintptr(wsPopup|wsVisible))

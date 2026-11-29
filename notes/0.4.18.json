@@ -1,0 +1,34 @@
+{
+  "en": [
+    "From the next update on, on Windows, the install screen starts dark on every screen"
+  ],
+  "he": [
+    "מהעדכון הבא והלאה, ב-Windows, מסך ההתקנה עולה כהה בכל המסכים"
+  ],
+  "es": [
+    "Desde la próxima actualización, en Windows, la pantalla de instalación empieza oscura en todas las pantallas"
+  ],
+  "ar": [
+    "من التحديث القادم فصاعدًا، على Windows، تبدأ شاشة التثبيت داكنة على كل الشاشات"
+  ],
+  "ru": [
+    "Начиная со следующего обновления, в Windows экран установки сразу тёмный на всех экранах"
+  ],
+  "fixes": {
+    "en": [
+      "The installer's own window starts under a dark cover, not as a white window"
+    ],
+    "he": [
+      "החלון של תוכנת ההתקנה נפתח מתחת לכיסוי כהה, ולא כחלון לבן"
+    ],
+    "es": [
+      "La ventana del instalador empieza bajo una capa oscura, no como una ventana blanca"
+    ],
+    "ar": [
+      "تبدأ نافذة المثبّت تحت غطاء داكن، لا كنافذة بيضاء"
+    ],
+    "ru": [
+      "Окно установщика открывается под тёмным покрытием, а не белым окном"
+    ]
+  }
+}

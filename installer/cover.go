@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// O 29.11: while Z Setup shows the update on the display Z's update screen was on, every other display is covered
+// O 29.11: while Z Setup shows the update on the display Z's update screen was on, every display is covered
 // too, in the screen's own dark (or light) color, so nothing behind it (Z leaving, the desktop, another app) shows
 // there for a moment. The covers are plain windows painted by Windows itself, with no web page to load first.
 
@@ -21,6 +21,13 @@ func overlap(a, b screenRect) int {
 		return 0
 	}
 	return (x2 - x1) * (y2 - y1)
+}
+
+// toCover (O 29.11, the recording): every display, the update's own first. The window engine shows Z Setup's window
+// as a plain white framed window while it starts (about a second, before the page exists); under the covers, which
+// are up before it, nothing of that shows. Z Setup's window comes above them only once its page has drawn.
+func toCover(displays []screenRect, main screenRect) []screenRect {
+	return append([]screenRect{main}, othersToCover(displays, main)...)
 }
 
 // othersToCover: the displays to cover, all but the one the update shows on (the display that shares most of its
@@ -55,4 +62,12 @@ const coverMax = 60 * time.Second
 // closes, covers and all, so nothing stays over Z.
 func backPath(ready string) string {
 	return filepath.Join(filepath.Dir(ready), "back-"+strings.TrimPrefix(filepath.Base(ready), "ready-"))
+}
+
+// webviewBackground: the page area's color before the page draws, as the window engine reads it (ARGB hex).
+func webviewBackground(dark bool) string {
+	if dark {
+		return "FF0A0A0C"
+	}
+	return "FFE7E7EA"
 }
