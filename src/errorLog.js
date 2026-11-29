@@ -17,15 +17,26 @@ const MINUTE_MS = 60000;
 const OLD = 'errors.1.log';
 
 function oneLine(s) {
-  return String(s == null ? '' : s).replace(/[\r\n]+/g, ' ⏎ ').slice(0, MAX_LINE);
+  // control characters (terminal escapes, NUL, line/paragraph separators) become spaces (Audit N3)
+  return String(s == null ? '' : s)
+    .replace(/[\r\n]+/g, ' ⏎ ')
+    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ')
+    .slice(0, MAX_LINE);
 }
 
 // Sign-in secrets never go to the file (Closure S1): a session token can sit in an address (?access_token=…) or in
 // an error's text (Bearer …).
 const SECRET = /((?:access_token|refresh_token|id_token|token|key|api_key|apikey|password|secret|code)=)[^&\s"'#]+/gi;
 const BEARER = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/g;
+// the same names inside JSON ("access_token":"…"), and any JWT standing alone (Closure N1 on r2)
+const JSON_SECRET = /("(?:access_token|refresh_token|id_token|token|key|api_key|apikey|password|secret|code)"\s*:\s*")[^"]*"/gi;
+const JWT = /eyJ[\w-]{8,}\.[\w-]+\.[\w-]+/g;
 function redact(s) {
-  return String(s == null ? '' : s).replace(SECRET, '$1[redacted]').replace(BEARER, '$1 [redacted]');
+  return String(s == null ? '' : s)
+    .replace(SECRET, '$1[redacted]')
+    .replace(BEARER, '$1 [redacted]')
+    .replace(JSON_SECRET, '$1[redacted]"')
+    .replace(JWT, '[redacted]');
 }
 // a script's address without its query or hash
 function bareUrl(u) {
@@ -100,10 +111,14 @@ function createErrorLog({ fs, path, dir, now = () => new Date(), maxBytes = MAX_
     return write('gone', `page process ${reason} ${code}`.trim());
   }
 
-  // A Z page: its errors and its process going away.
+  // A Z page: its errors and its process going away. Only Z's own top frame: app frames and sites opened inside
+  // Z (ZeuS) log in the same page, and their errors are not Z's (Audit S2).
   function attach(webContents) {
     if (!webContents) return;
-    webContents.on('console-message', (details) => consoleMessage(details));
+    webContents.on('console-message', (details) => {
+      if (details && details.frame && details.frame !== webContents.mainFrame) return;
+      consoleMessage(details);
+    });
     webContents.on('render-process-gone', (_event, details) => processGone(details));
   }
 

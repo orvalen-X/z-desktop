@@ -20,7 +20,7 @@ const test = (name, fn) => {
   }
 };
 
-for (const f of ['src/main.js', 'src/preload.js', 'src/config.js', 'src/i18n.js', 'src/permissions.js', 'src/updates.js', 'src/autostart.js', 'src/displays.js', 'src/navGuard.js', 'src/surfaces.js', 'src/desks.js', 'src/winKeys.js']) {
+for (const f of ['src/main.js', 'src/preload.js', 'src/config.js', 'src/i18n.js', 'src/permissions.js', 'src/updates.js', 'src/autostart.js', 'src/displays.js', 'src/navGuard.js', 'src/surfaces.js', 'src/desks.js', 'src/winKeys.js', 'src/errorLog.js']) {
   test(`syntax ${f}`, () => execFileSync(process.execPath, ['--check', f]));
 }
 
@@ -1447,14 +1447,6 @@ function readFileSyncSafe(f) {
   return require('node:fs').readFileSync(f, 'utf8');
 }
 
-await Promise.all(pending);
-if (failed) {
-  console.log(`\n${failed} failed`);
-  process.exit(1);
-}
-console.log('\nall checks passed');
-
-
 // ---------- the page's errors, kept on this computer (O 29.11) ----------
 {
   const { createErrorLog, redact, MAX_LINE, MAX_PER_MINUTE } = require('../src/errorLog.js');
@@ -1502,6 +1494,22 @@ console.log('\nall checks passed');
     assert.ok(/ error next minute$/.test(tail[1]));
     fsx.rmSync(dir, { recursive: true, force: true });
   });
+  test('error log: only Z\'s own top frame, no control characters, tokens in JSON or alone (Audit S2, N3; Closure N1)', () => {
+    const dir = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'zerr-'));
+    const log = createErrorLog({ fs: fsx, path: pathx, dir });
+    const handlers = {};
+    const main = {};
+    const wc = { mainFrame: main, on: (ev, fn) => (handlers[ev] = fn) };
+    log.attach(wc);
+    handlers['console-message']({ level: 'error', message: 'from an app frame', frame: {} });
+    assert.equal(fsx.existsSync(log.file), false, 'a frame inside Z is not Z');
+    handlers['console-message']({ level: 'error', message: 'zero\u0000esc\u001b[31mred\u2028sep', frame: main });
+    const line = fsx.readFileSync(log.file, 'utf8');
+    assert.ok(!/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(line.replace(/\n$/, '')), 'no control characters');
+    assert.equal(redact('{"access_token":"abc.def","x":1}'), '{"access_token":"[redacted]","x":1}');
+    assert.equal(redact('jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOjF9.sig-1 here'), 'jwt [redacted] here');
+    fsx.rmSync(dir, { recursive: true, force: true });
+  });
   test('error log: a failed write never throws', () => {
     const broken = { mkdirSync() { throw new Error('no disk'); } };
     const log = createErrorLog({ fs: broken, path: pathx, dir: '/nope' });
@@ -1514,3 +1522,10 @@ console.log('\nall checks passed');
     assert.ok(!/require\('(node:)?(https?|net|electron)'\)|fetch\(|ipc/.test(src), 'no network, no IPC');
   });
 }
+
+await Promise.all(pending);
+if (failed) {
+  console.log(`\n${failed} failed`);
+  process.exit(1);
+}
+console.log('\nall checks passed');
