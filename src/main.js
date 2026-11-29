@@ -581,6 +581,7 @@ function placeNotice() {
 // card shows, so no later start shows it again; in this run it stays until "Continue" (a lock hides it for a while).
 let updatedFor = null; // this version, from the first start after an update until "Continue"
 let updatedView = null;
+let updatedReady = false; // its page has loaded: until then it is not shown, so it never covers Z empty
 
 function updatedAllowed() {
   if (!updatedFor || !win || win.isDestroyed() || !zView || zView.webContents.isDestroyed()) return false;
@@ -591,6 +592,7 @@ function updatedAllowed() {
 function hideUpdated() {
   const v = updatedView;
   updatedView = null;
+  updatedReady = false;
   if (!v) return;
   try {
     if (win && !win.isDestroyed()) win.contentView.removeChildView(v);
@@ -616,6 +618,7 @@ function makeUpdated() {
   }
   updatedView = new WebContentsView({ webPreferences: secureWebPreferences(false) });
   updatedView.setBackgroundColor('#00000000');
+  updatedView.setVisible(false); // until its page has loaded
   const wc = updatedView.webContents;
   wc.setWindowOpenHandler(() => ({ action: 'deny' }));
   const onNavigate = (event, url) => {
@@ -628,10 +631,24 @@ function makeUpdated() {
   };
   wc.on('will-navigate', onNavigate);
   wc.on('will-redirect', onNavigate);
-  // The card takes the keyboard, so "Continue" is one Enter away and a screen reader reads it.
+  // Shown once its page is there, and the card takes the keyboard, so "Continue" is one Enter away and a screen
+  // reader reads it.
   wc.once('did-finish-load', () => {
-    if (updatedView && updatedView.webContents === wc) wc.focus();
+    if (!updatedView || updatedView.webContents !== wc) return;
+    updatedReady = true;
+    placeUpdated();
+    wc.focus();
   });
+  // A page that does not load or a crash never leaves a clear layer over Z: the card gives up for this run
+  // (Audit-2 S1 on #47).
+  const giveUp = () => {
+    if (!updatedView || updatedView.webContents !== wc) return;
+    updatedFor = null;
+    hideUpdated();
+    syncNotice();
+  };
+  wc.on('did-fail-load', giveUp);
+  wc.on('render-process-gone', giveUp);
   wc.loadFile(UPDATED_FILE, {
     query: {
       lang: lang(),
@@ -656,6 +673,7 @@ function makeUpdated() {
 // All of Z's main display (the dim covers Z there), under the window bar.
 function placeUpdated() {
   if (!updatedView || !win || win.isDestroyed() || !zView) return;
+  if (!updatedReady) return updatedView.setVisible(false);
   const box = span && span.active() ? span.mainBox(BAR_HEIGHT) : zView.getBounds();
   if (!box) return updatedView.setVisible(false);
   updatedView.setBounds({ x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width), height: Math.round(box.height) });

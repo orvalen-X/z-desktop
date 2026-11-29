@@ -1781,6 +1781,8 @@ test('updated: once (written down when it shows), only while Z is open, before t
   assert.ok(/function makeUpdated\(\) \{[\s\S]*?if \(prefs\.lastRun !== v\) \{\n\s+prefs\.lastRun = v;[^\n]*\n\s+savePrefs\(\);/.test(main), 'written down as it shows');
   assert.ok(/if \(app\.isPackaged && justUpdated\(\{ prev: prefs\.lastRun, cur: app\.getVersion\(\), had: prefsHad \}\)\) updatedFor = app\.getVersion\(\);/.test(main));
   assert.ok(/hideNotice\(\);\n\s+hideUpdated\(\);/.test(main), 'goes with a new page and a closed window');
+  assert.ok(/if \(!updatedReady\) return updatedView\.setVisible\(false\);/.test(main) && /updatedView\.setVisible\(false\); \/\/ until its page has loaded/.test(main), 'shown only once its page loaded');
+  assert.ok(/wc\.on\('did-fail-load', giveUp\);\n\s+wc\.on\('render-process-gone', giveUp\);/.test(main) && /const giveUp = \(\) => \{[\s\S]*?updatedFor = null;\n\s+hideUpdated\(\);\n\s+syncNotice\(\);/.test(main), 'a failed page or a crash leaves no layer over Z (Audit-2 S1)');
   assert.equal((main.match(/hideUpdated\(\);/g) || []).length >= 3, true);
   const html = readFileSyncSafe('src/updated.html');
   assert.equal((html.match(/<button/g) || []).length, 1, 'one button');
