@@ -392,6 +392,18 @@ test('main checks every Z request comes from Z itself', () => {
     assert.equal(b.hasZ, true); assert.equal(b.id, '2'); assert.equal(b.bounds.x, -1920);
     assert.equal(s.system.canChange, false);
   });
+  test('displays: in span mode hasZ marks the main display the app keeps, not the largest overlap (O 29.11)', () => {
+    const m = createDisplays({
+      screen: fakeScreen, BrowserWindow: FakeWin, platform: 'win32', env: {}, identifyFile: 'identify.html', webPreferences: { sandbox: true },
+      shell: { openExternal: () => Promise.resolve() }, spawn: () => ({ on() {}, unref() {} }),
+      zWindow: () => ({ isDestroyed: () => false, getBounds: () => ({}) }), zMain: () => '1',
+      send: () => {}, timers: fakeTimers,
+    });
+    const s = m.snapshot();
+    assert.deepEqual(s.displays.map((d) => d.hasZ), [true, false]);
+    assert.equal(s.system.spanMain, true);
+    assert.equal(mk('win32').snapshot().system.spanMain, false, 'outside span mode: as before');
+  });
   test('displays: odd values are cleaned', () => {
     const d = describe({ id: 3, label: 'x'.repeat(200), bounds: { x: NaN }, scaleFactor: 0, rotation: 45 }, 1, 2);
     assert.equal(d.label.length, 80); assert.equal(d.scaleFactor, 1); assert.equal(d.rotation, 0); assert.equal(d.bounds.x, 0);
@@ -1228,6 +1240,34 @@ test('update screen: span mode keeps the start logo and the update screen on the
     const off = createSpan({ screen: { getAllDisplays: () => [laptop], getPrimaryDisplay: () => laptop }, platform: 'win32', env: {}, prefs: {}, savePrefs: () => {}, restart: () => {} });
     assert.equal(off.mainBox(34), null);
     assert.deepEqual(off.bootRects(), []);
+  });
+  test('span: the main display chosen by hand moves the bar, the boot box and the logos (O 29.11)', () => {
+    const wide = Object.assign(D(-3440, -240, 3440, 1440), { id: 22 });
+    const laptop = Object.assign(D(0, 0, 1920, 1200), { id: 11 });
+    const prefs = { span: true, mainDisplay: '22' };
+    const span = createSpan({
+      screen: { getAllDisplays: () => [wide, laptop], getPrimaryDisplay: () => laptop },
+      platform: 'win32', env: {}, prefs, savePrefs: () => {}, restart: () => {},
+    });
+    assert.equal(span.mainId(), '22');
+    assert.deepEqual(span.mainBox(34), { x: 0, y: 0, width: 3440, height: 1440 });
+    assert.deepEqual(span.bootRects(), [{ x: 3440, y: 240, width: 1920, height: 1200 }]);
+    span.setFull(false);
+    assert.deepEqual(span.barRect(34), { x: 0, y: 0, width: 3440, height: 34 });
+    // a chosen display that is gone: the primary one again
+    prefs.mainDisplay = '99';
+    assert.equal(span.mainId(), '11');
+    delete prefs.mainDisplay;
+    assert.equal(span.mainId(), '11');
+    const off = createSpan({ screen: { getAllDisplays: () => [laptop], getPrimaryDisplay: () => laptop }, platform: 'win32', env: {}, prefs: { mainDisplay: '11' }, savePrefs: () => {}, restart: () => {} });
+    assert.equal(off.mainId(), null, 'not span mode: no main id from here');
+  });
+  test('span: choosing the main display keeps the window over every display and tells Z again', () => {
+    const main = readFileSyncSafe('src/main.js');
+    assert.ok(/\? span && span\.active\(\) \? spanSetMain\(String\(id\)\) : surfaces\.moveMain\(win, String\(id\)\)\n/.test(main), 'span mode never moves the window to one display');
+    assert.ok(/function spanSetMain\(id\) \{[\s\S]{0,260}if \(!found\) return \{ ok: false \};[\s\S]{0,160}savePrefs\(\);[\s\S]{0,20}\}\n  fitSpan\(\);\n  if \(displays\) displays\.changed\(\);/.test(main), 'saved, laid out again, snapshot sent');
+    assert.ok(/if \(span && span\.active\(\)\) return span\.mainId\(\);/.test(main), 'mainDisplayId follows it');
+    assert.ok(/zMain: \(\) => \(span && span\.active\(\) \? span\.mainId\(\) : null\),/.test(main), 'the snapshot marks it');
   });
   test('span: the boot covers start, reload and sign-out, ends when Z says so or after a minute, and its page is a picture', () => {
     const main = readFileSyncSafe('src/main.js');
