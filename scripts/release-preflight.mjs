@@ -6,7 +6,7 @@
 // - Z-Setup.exe (old links and the site's fallback) and, with a release name, Z-<Name>-<version>.exe (download page)
 // - SHA256SUMS.txt naming every installer with its right SHA-256
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -47,9 +47,10 @@ export function preflight(dir, version, releaseName) {
   return problems;
 }
 
-// Run as a script (the release step): compared as file URLs, so a path with spaces or non-ASCII letters still runs
-// every check (Closure-old C on #46 r2).
-if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+// Run as a script (the release step): compared as file URLs of the real path, so a path with spaces or non-ASCII
+// letters (Closure-old C on #46 r2) or through a link (macOS /var is /private/var; Audit-2 r3) still runs every check.
+const mainPath = (p) => { try { return realpathSync(p); } catch { return resolve(p); } };
+if (process.argv[1] && pathToFileURL(mainPath(process.argv[1])).href === import.meta.url) {
   const [dir, version, releaseName] = process.argv.slice(2);
   const problems = preflight(dir, version, releaseName);
   if (problems.length) {
