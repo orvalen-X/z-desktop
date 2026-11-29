@@ -367,8 +367,9 @@ function hideForInstall() {
     for (const { w, top } of hidden) {
       try {
         if (w.isDestroyed()) continue;
-        w.show();
+        // on top before it shows, so it never shows under the taskbar for a frame (Audit-2 NIT on #65)
         if (top) w.setAlwaysOnTop(true, 'screen-saver');
+        w.show();
       } catch {
         /* closed meanwhile */
       }
