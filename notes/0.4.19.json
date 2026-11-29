@@ -1,0 +1,34 @@
+{
+  "en": [
+    "From the next update on, on Windows Z shows the install screen in its own color and leaves your other screens as they are"
+  ],
+  "he": [
+    "מהעדכון הבא, ב-Windows‏ Z מציג את מסך ההתקנה בצבע שלו, ושאר המסכים נשארים כמו שהם"
+  ],
+  "es": [
+    "Desde la próxima actualización, en Windows Z muestra la pantalla de instalación en su color y deja tus otras pantallas como están"
+  ],
+  "ar": [
+    "بدءًا من التحديث القادم، يعرض Z على Windows شاشة التثبيت بلونها، وتبقى شاشاتك الأخرى كما هي"
+  ],
+  "ru": [
+    "Со следующего обновления Z в Windows показывает экран установки в его цвете, а остальные экраны остаются как есть"
+  ],
+  "fixes": {
+    "en": [
+      "From the next update on, the installer's window starts out of sight and comes to its screen already in its color"
+    ],
+    "he": [
+      "מהעדכון הבא, החלון של תוכנת ההתקנה נפתח מחוץ לתצוגה ומגיע למסך שלו כשהוא כבר בצבע שלו"
+    ],
+    "es": [
+      "Desde la próxima actualización, la ventana del instalador empieza fuera de la vista y llega a su pantalla ya en su color"
+    ],
+    "ar": [
+      "بدءًا من التحديث القادم، تبدأ نافذة المثبّت خارج العرض وتصل إلى شاشتها بلونها مسبقًا"
+    ],
+    "ru": [
+      "Со следующего обновления окно установщика открывается вне экрана и появляется на своём экране уже в своём цвете"
+    ]
+  }
+}
