@@ -1,18 +1,18 @@
 {
   "en": [
-    "After \"Later\", a waiting update shows as a number on Z's updates icon and in Settings, System updates, with a button to install it"
+    "After \"Later\", a waiting update shows as a number on Z's updates icon and in Settings, System updates, with a button to update"
   ],
   "he": [
-    "אחרי \"אחר כך\", עדכון שממתין מופיע כמספר על אייקון העדכונים של Z ובהגדרות, בעדכוני מערכת, עם כפתור להתקנה"
+    "אחרי \"אחר כך\", עדכון שממתין מופיע כמספר על אייקון העדכונים של Z ובהגדרות, בעדכוני מערכת, עם כפתור לעדכון"
   ],
   "es": [
-    "Tras \"Más tarde\", una actualización pendiente aparece como número en el icono de actualizaciones y en Ajustes, con un botón para instalarla"
+    "Tras \"Más tarde\", una actualización pendiente aparece como número en el icono de actualizaciones y en Ajustes, con un botón para actualizar"
   ],
   "ar": [
-    "بعد \"لاحقًا\"، يظهر التحديث المنتظر كرقم على أيقونة التحديثات وفي الإعدادات، تحديثات النظام، مع زر لتثبيته"
+    "بعد \"لاحقًا\"، يظهر التحديث المنتظر كرقم على أيقونة التحديثات وفي الإعدادات، تحديثات النظام، مع زر للتحديث"
   ],
   "ru": [
-    "После «Позже» ожидающее обновление видно как число на значке обновлений Z и в настройках, в обновлениях системы, с кнопкой установки"
+    "После «Позже» ожидающее обновление видно как число на значке обновлений Z и в настройках, в обновлениях системы, с кнопкой обновления"
   ],
   "fixes": {
     "en": [
