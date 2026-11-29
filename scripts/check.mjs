@@ -1832,7 +1832,7 @@ test('hand-over: copies Z Setup to temp, starts it, and waits only until its win
   assert.ok(fs.existsSync(calls[0].exe) && calls[0].opts.detached === true);
   assert.ok(!fs.existsSync(path.join(dir, 'ZSetup-update-1.exe')), 'an earlier copy is removed');
   assert.ok(!fs.existsSync(path.join(dir, 'back-7')), "an earlier update's back file is removed");
-  // Z back on its own: the file Z Setup closes on, next to "ready" (installer/cover.go backPath, Audit-2 F1 on #56)
+  // Z back on its own: the file Z Setup closes on, next to "ready" (installer/start.go backPath, Audit-2 F1 on #56)
   require('../src/handover.js').tellBack({ tempDir: () => path.join(base, 'tmp'), pid: 42, fs });
   assert.ok(fs.existsSync(path.join(dir, 'back-42')));
   require('../src/handover.js').tellBack({ tempDir: () => path.join(base, 'nope'), pid: 42, fs }); // no folder: quiet
