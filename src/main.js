@@ -20,6 +20,7 @@ const { createSpan } = require('./span');
 const { randomBytes } = require('node:crypto');
 const { createNavigationGuard, isPageFile } = require('./navGuard');
 const { createWinKeys, isLeaveFullscreen } = require('./winKeys');
+const { createErrorLog } = require('./errorLog');
 const pkg = require('../package.json');
 
 // One Z per computer: a second launch focuses the running one.
@@ -693,6 +694,8 @@ function sendDisplays(snap) {
   if (zView && !zView.webContents.isDestroyed()) zView.webContents.send('zd:displays', snap);
   if (desks) desks.each((wc) => wc.send('zd:displays', snap));
 }
+// The page's errors, kept on this computer (made with Z's first window).
+let errorLog = null;
 // Extend (way A): a whole Z on every extra display. Made after the app is ready.
 let desks = null;
 // The display Z's own window is on now.
@@ -898,6 +901,9 @@ function createWindow() {
   zView.webContents.on('render-process-gone', () => surfaces && surfaces.closeAll());
   zView.webContents.on('render-process-gone', () => lockMirror.reset());
   winKeys.attach(zView.webContents);
+  // O 29.11: the page's errors go to a small file on this computer (userData/logs/errors.log), never anywhere else
+  if (!errorLog) errorLog = createErrorLog({ fs, path, dir: path.join(app.getPath('userData'), 'logs') });
+  errorLog.attach(zView.webContents);
 
   win.contentView.addChildView(zView);
   win.contentView.addChildView(barView);

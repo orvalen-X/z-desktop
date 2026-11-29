@@ -1454,3 +1454,42 @@ if (failed) {
 }
 console.log('\nall checks passed');
 
+
+// ---------- the page's errors, kept on this computer (O 29.11) ----------
+{
+  const { createErrorLog, MAX_LINE } = require('../src/errorLog.js');
+  const fsx = require('node:fs');
+  const os = require('node:os');
+  const pathx = require('node:path');
+  test('error log: only errors, one line each, bounded, on this computer only', () => {
+    const dir = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'zerr-'));
+    const log = createErrorLog({ fs: fsx, path: pathx, dir, now: () => new Date('2026-11-29T12:00:00Z'), maxBytes: 300 });
+    assert.equal(log.consoleMessage({ level: 'info', message: 'hello' }), false, 'info is not kept');
+    assert.equal(log.consoleMessage({ level: 'warning', message: 'w' }), false, 'warnings are not kept');
+    assert.equal(log.consoleMessage({ level: 'error', message: '[boundary:root] TypeError: x\n    at Dock', sourceId: 'https://orvalen.me/a.js', lineNumber: 7 }), true);
+    const first = fsx.readFileSync(log.file, 'utf8');
+    assert.equal(first.split('\n').filter(Boolean).length, 1, 'one line');
+    assert.ok(first.startsWith('2026-11-29T12:00:00.000Z error [boundary:root] TypeError: x ⏎     at Dock @https://orvalen.me/a.js:7'));
+    log.processGone({ reason: 'crashed', exitCode: 3 });
+    assert.ok(/ gone page process crashed 3\n$/.test(fsx.readFileSync(log.file, 'utf8')));
+    // past the limit, the older lines move to errors.1.log and a new file starts
+    for (let i = 0; i < 6; i++) log.write('error', 'x'.repeat(80));
+    assert.ok(fsx.existsSync(pathx.join(dir, 'errors.1.log')));
+    assert.ok(fsx.statSync(log.file).size < 300 + MAX_LINE);
+    // a long message is cut
+    log.write('error', 'y'.repeat(MAX_LINE * 2));
+    assert.ok(fsx.readFileSync(log.file, 'utf8').split('\n').every((l) => l.length <= MAX_LINE + 40));
+    fsx.rmSync(dir, { recursive: true, force: true });
+  });
+  test('error log: a failed write never throws', () => {
+    const broken = { mkdirSync() { throw new Error('no disk'); } };
+    const log = createErrorLog({ fs: broken, path: pathx, dir: '/nope' });
+    assert.equal(log.write('error', 'x'), false);
+  });
+  test('error log: attached to Z\'s page, kept in userData/logs, and the module sends nothing', () => {
+    const main = readFileSyncSafe('src/main.js');
+    assert.ok(/errorLog = createErrorLog\(\{ fs, path, dir: path\.join\(app\.getPath\('userData'\), 'logs'\) \}\);\n  errorLog\.attach\(zView\.webContents\);/.test(main));
+    const src = readFileSyncSafe('src/errorLog.js');
+    assert.ok(!/require\('(node:)?(https?|net|electron)'\)|fetch\(|ipc/.test(src), 'no network, no IPC');
+  });
+}
