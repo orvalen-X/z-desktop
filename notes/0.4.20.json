@@ -1,0 +1,34 @@
+{
+  "en": [
+    "On Windows, the install screen comes up in its own color, and Z leaves your other screens alone"
+  ],
+  "he": [
+    "ב-Windows מסך ההתקנה עולה בצבע שלו, ו-Z לא נוגע בשאר המסכים"
+  ],
+  "es": [
+    "En Windows, la pantalla de instalación aparece en su color, y Z no toca tus otras pantallas"
+  ],
+  "ar": [
+    "على Windows تظهر شاشة التثبيت بلونها، ولا يلمس Z شاشاتك الأخرى"
+  ],
+  "ru": [
+    "В Windows экран установки появляется в своём цвете, а остальные экраны Z не трогает"
+  ],
+  "fixes": {
+    "en": [
+      "This update is the first to start the installer's window out of sight"
+    ],
+    "he": [
+      "זה העדכון הראשון שבו החלון של תוכנת ההתקנה נפתח מחוץ לתצוגה"
+    ],
+    "es": [
+      "Esta es la primera actualización en la que la ventana del instalador empieza fuera de la vista"
+    ],
+    "ar": [
+      "هذا أول تحديث تبدأ فيه نافذة المثبّت خارج العرض"
+    ],
+    "ru": [
+      "Это первое обновление, в котором окно установщика открывается вне экрана"
+    ]
+  }
+}
