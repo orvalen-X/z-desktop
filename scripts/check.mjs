@@ -20,7 +20,7 @@ const test = (name, fn) => {
   }
 };
 
-for (const f of ['src/main.js', 'src/preload.js', 'src/config.js', 'src/i18n.js', 'src/permissions.js', 'src/updates.js', 'src/autostart.js', 'src/displays.js', 'src/navGuard.js', 'src/surfaces.js', 'src/desks.js', 'src/winKeys.js', 'src/errorLog.js']) {
+for (const f of ['src/main.js', 'src/preload.js', 'src/config.js', 'src/i18n.js', 'src/permissions.js', 'src/updates.js', 'src/autostart.js', 'src/displays.js', 'src/navGuard.js', 'src/surfaces.js', 'src/desks.js', 'src/winKeys.js', 'src/errorLog.js', 'src/setuphold.js', 'src/handover.js']) {
   test(`syntax ${f}`, () => execFileSync(process.execPath, ['--check', f]));
 }
 
@@ -1847,6 +1847,44 @@ test('hand-over: copies Z Setup to temp, starts it, and waits only until its win
   fs.rmSync(path.join(res, 'ZSetup.exe'));
   assert.equal(await make({ spawn: () => assert.fail('no copy, nothing to start') })('0.4.11', info), false);
   fs.rmSync(base, { recursive: true, force: true });
+});
+test('install screen minimum: the new Z waits while Z Setup holds, never for a screen that is gone (O 29.11)', async () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const { waitForSetup, WAIT_MAX_MS, HOLD_STALE_MS } = require('../src/setuphold.js');
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'zhold-'));
+  const dir = path.join(base, 'ZSetup');
+  fs.mkdirSync(dir);
+  const hold = path.join(dir, 'hold');
+  let t = Date.now();
+  const opts = (over = {}) => ({ platform: 'win32', packaged: true, tempDir: () => base, pid: 42, fs, alive: (n) => n === 777, now: () => t, ...over });
+  assert.equal(await waitForSetup(opts({ sleep: async () => assert.fail('no hold: no wait') })), 'none');
+  fs.writeFileSync(hold, '777');
+  let steps = 0;
+  const seen = [];
+  const r = await waitForSetup(opts({ sleep: async (ms) => { steps++; t += ms; seen.push(fs.existsSync(path.join(dir, 'waiting-42'))); if (steps === 8) fs.rmSync(hold); } }));
+  assert.equal(r, 'waited');
+  assert.equal(steps, 8, 'goes on the moment the hold is gone');
+  assert.ok(seen.every(Boolean), 'Z Setup sees that Z waits');
+  assert.ok(!fs.existsSync(path.join(dir, 'waiting-42')), 'and the mark goes when Z goes on');
+  fs.writeFileSync(hold, '777');
+  steps = 0;
+  const start = t;
+  await waitForSetup(opts({ sleep: async (ms) => { steps++; t += ms; } }));
+  assert.ok(t - start >= WAIT_MAX_MS && t - start < WAIT_MAX_MS + 1000, 'a hold that never goes: Z goes on after the cap');
+  assert.equal(await waitForSetup(opts({ alive: () => false, sleep: async () => assert.fail('dead holder') })), 'none', 'Z Setup ended: no wait');
+  fs.writeFileSync(hold, 'abc');
+  assert.equal(await waitForSetup(opts({ sleep: async () => assert.fail('bad hold') })), 'none');
+  fs.writeFileSync(hold, '777');
+  assert.equal(await waitForSetup(opts({ now: () => Date.now() + HOLD_STALE_MS + 1000, sleep: async () => assert.fail('stale') })), 'none', 'a left-over hold');
+  assert.equal(await waitForSetup(opts({ platform: 'linux' })), 'none');
+  assert.equal(await waitForSetup(opts({ packaged: false })), 'none');
+  assert.equal(await waitForSetup(opts({ tempDir: () => { throw new Error('x'); } })), 'none', 'never throws');
+  fs.rmSync(base, { recursive: true, force: true });
+  const main = readFileSyncSafe('src/main.js');
+  assert.ok(/app\.whenReady\(\)\.then\(async \(\) => \{\n(\s+\/\/[^\n]*\n)?\s+await waitForSetup\(\{ platform: process\.platform, packaged: app\.isPackaged, tempDir: \(\) => app\.getPath\('temp'\), pid: process\.pid, fs,/.test(main), 'before any window of Z');
+  assert.ok(readFileSyncSafe('src/handover.js').includes('/^(ready|back|waiting)-\\d+$/'), "an earlier update's marks are cleaned");
 });
 test('hand-over: the update installs after it, whatever it answered; packed for Windows and built first', async () => {
   const main = readFileSyncSafe('src/main.js');
