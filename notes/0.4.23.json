@@ -1,18 +1,23 @@
 {
   "en": [
-    "From the next update on, the install screen's Z grows into Z's loading screen as Z opens, in one smooth move"
+    "From the next update on, the install screen's Z grows into Z's loading screen as Z opens, in one smooth move",
+    "When Z starts with an update waiting, the loading screen's Z shrinks into the update screen"
   ],
   "he": [
-    "מהעדכון הבא, ה-Z של מסך ההתקנה גדל אל מסך הטעינה של Z ברגע ש-Z נפתח, בתנועה אחת רציפה"
+    "מהעדכון הבא, ה-Z של מסך ההתקנה גדל אל מסך הטעינה של Z ברגע ש-Z נפתח, בתנועה אחת רציפה",
+    "כש-Z נפתח ועדכון ממתין, ה-Z של מסך הטעינה מתכווץ אל מסך העדכון"
   ],
   "es": [
-    "Desde la próxima actualización, la Z de la pantalla de instalación crece hasta la pantalla de carga de Z al abrirse, en un solo movimiento"
+    "Desde la próxima actualización, la Z de la pantalla de instalación crece hasta la pantalla de carga de Z al abrirse, en un solo movimiento",
+    "Cuando Z se abre con una actualización pendiente, la Z de la pantalla de carga se encoge hasta la pantalla de actualización"
   ],
   "ar": [
-    "بدءًا من التحديث القادم، يكبر حرف Z في شاشة التثبيت ليصبح شاشة تحميل Z عند فتحه، بحركة واحدة سلسة"
+    "بدءًا من التحديث القادم، يكبر حرف Z في شاشة التثبيت ليصبح شاشة تحميل Z عند فتحه، بحركة واحدة سلسة",
+    "عندما يُفتح Z وهناك تحديث بانتظارك، يصغر حرف Z في شاشة التحميل ليصبح شاشة التحديث"
   ],
   "ru": [
-    "Со следующего обновления Z на экране установки плавно вырастает в экран загрузки Z, когда Z открывается"
+    "Со следующего обновления Z на экране установки плавно вырастает в экран загрузки Z, когда Z открывается",
+    "Когда Z запускается с ожидающим обновлением, Z с экрана загрузки плавно уменьшается в экран обновления"
   ],
   "fixes": {
     "en": [
