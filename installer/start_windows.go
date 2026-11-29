@@ -20,7 +20,7 @@ var (
 	procRedrawWindow        = user32.NewProc("RedrawWindow")
 	procGetCurrentThreadId  = kernel32.NewProc("GetCurrentThreadId")
 	startHook               uintptr
-	startAt                 [2]int32
+	startAt                 [4]int32 // x, y, width, height
 	startDone               bool
 	startHookProc           = syscall.NewCallback(startHookFn)
 )
@@ -61,7 +61,8 @@ type cbtCreateWnd struct {
 func startHookFn(code int32, wp, lp uintptr) uintptr {
 	if code == hcbtCreateWnd && !startDone {
 		if c := (*cbtCreateWnd)(*(*unsafe.Pointer)(unsafe.Pointer(&lp))); c != nil && c.Cs != nil && isEngineWindow(c.Cs.Parent, uint32(c.Cs.Style)) {
-			c.Cs.X, c.Cs.Y = startAt[0], startAt[1]
+			// the size too, so the whole window is where the position says (Closure-old S1 on #59)
+			c.Cs.X, c.Cs.Y, c.Cs.Cx, c.Cs.Cy = startAt[0], startAt[1], startAt[2], startAt[3]
 			startDone = true
 		}
 	}
@@ -71,21 +72,21 @@ func startHookFn(code int32, wp, lp uintptr) uintptr {
 
 // startAway: the next engine window made on this thread (the window thread, locked) starts away from every display.
 // The returned function ends it; call it once the window exists.
-func startAway(w int, logf func(string, ...any)) func() {
+func startAway(w, h int, logf func(string, ...any)) func() {
 	vx, _, _ := procGetSystemMetrics.Call(smXVirtualScreen)
 	vy, _, _ := procGetSystemMetrics.Call(smYVirtualScreen)
 	vw, _, _ := procGetSystemMetrics.Call(smCxVirtualScreen)
 	vh, _, _ := procGetSystemMetrics.Call(smCyVirtualScreen)
 	x, y := awayFrom(screenRect{int(int32(vx)), int(int32(vy)), int(int32(vw)), int(int32(vh))}, w)
-	startAt = [2]int32{int32(x), int32(y)}
+	startAt = [4]int32{int32(x), int32(y), int32(w), int32(h)}
 	startDone = false
 	tid, _, _ := procGetCurrentThreadId.Call()
-	h, _, err := procSetWindowsHookExW.Call(whCbt, startHookProc, 0, tid)
-	if h == 0 {
+	hook, _, err := procSetWindowsHookExW.Call(whCbt, startHookProc, 0, tid)
+	if hook == 0 {
 		logf("could not start the window away: %v", err)
 		return func() {}
 	}
-	startHook = h
+	startHook = hook
 	return func() {
 		if startHook != 0 {
 			procUnhookWindowsHookEx.Call(startHook)
