@@ -1,0 +1,44 @@
+{
+  "en": [
+    "When a new version is ready, Z tells you in a small card inside Z instead of a system box, with what's new",
+    "After an update, Z shows once that it was updated successfully, with what's new and what was fixed"
+  ],
+  "he": [
+    "כשגרסה חדשה מוכנה, Z מודיע על כך בכרטיס קטן בתוך Z במקום חלון מערכת, עם מה חדש",
+    "אחרי עדכון, Z מראה פעם אחת שהעדכון הותקן בהצלחה, עם מה חדש ומה תוקן"
+  ],
+  "es": [
+    "Cuando hay una versión nueva lista, Z te avisa con una pequeña tarjeta dentro de Z en lugar de una ventana del sistema, con las novedades",
+    "Después de actualizar, Z muestra una sola vez que se actualizó correctamente, con las novedades y lo que se corrigió"
+  ],
+  "ar": [
+    "عندما يكون إصدار جديد جاهزًا، يخبرك Z ببطاقة صغيرة داخل Z بدل نافذة النظام، مع ما الجديد",
+    "بعد التحديث، يعرض Z مرة واحدة أن التحديث تم بنجاح، مع ما الجديد وما تم إصلاحه"
+  ],
+  "ru": [
+    "Когда новая версия готова, Z сообщает об этом небольшой карточкой внутри Z вместо системного окна, с описанием нового",
+    "После обновления Z один раз показывает, что обновление прошло успешно, с тем, что нового и что исправлено"
+  ],
+  "fixes": {
+    "en": [
+      "Update messages never appear over the lock screen; Z waits until it is unlocked",
+      "Every new version is checked file by file before it is published, so an incomplete version is never published"
+    ],
+    "he": [
+      "הודעות העדכון לעולם לא מופיעות מעל מסך הנעילה; Z מחכה עד שהוא נפתח",
+      "כל גרסה חדשה נבדקת קובץ אחרי קובץ לפני שהיא מתפרסמת, כך שגרסה חסרה לעולם לא יוצאת"
+    ],
+    "es": [
+      "Los avisos de actualización nunca aparecen sobre la pantalla de bloqueo; Z espera a que se desbloquee",
+      "Cada versión nueva se comprueba archivo por archivo antes de publicarse, así nunca se publica una versión incompleta"
+    ],
+    "ar": [
+      "لا تظهر رسائل التحديث أبدًا فوق شاشة القفل؛ ينتظر Z حتى يُفتح",
+      "يُفحص كل إصدار جديد ملفًا ملفًا قبل نشره، فلا يُنشر أبدًا إصدار ناقص"
+    ],
+    "ru": [
+      "Сообщения об обновлении никогда не появляются поверх экрана блокировки; Z ждёт разблокировки",
+      "Каждая новая версия проверяется файл за файлом перед публикацией, поэтому неполная версия никогда не выходит"
+    ]
+  }
+}
