@@ -1813,6 +1813,7 @@ test('hand-over: copies Z Setup to temp, starts it, and waits only until its win
   fs.writeFileSync(path.join(res, 'ZSetup.exe'), 'MZ');
   fs.mkdirSync(path.join(base, 'tmp', 'ZSetup'), { recursive: true });
   fs.writeFileSync(path.join(base, 'tmp', 'ZSetup', 'ZSetup-update-1.exe'), 'old');
+  fs.writeFileSync(path.join(base, 'tmp', 'ZSetup', 'back-7'), '');
   const calls = [];
   const info = { lang: 'en', dark: false, name: 'Z - DNA · 0.4.11', rect: { x: 0, y: 0, width: 1920, height: 1080 } };
   const make = (over) =>
@@ -1830,6 +1831,11 @@ test('hand-over: copies Z Setup to temp, starts it, and waits only until its win
   assert.equal(calls[0].exe, path.join(dir, 'ZSetup-update-42.exe'), 'runs from temp, never from Z\'s folder');
   assert.ok(fs.existsSync(calls[0].exe) && calls[0].opts.detached === true);
   assert.ok(!fs.existsSync(path.join(dir, 'ZSetup-update-1.exe')), 'an earlier copy is removed');
+  assert.ok(!fs.existsSync(path.join(dir, 'back-7')), "an earlier update's back file is removed");
+  // Z back on its own: the file Z Setup closes on, next to "ready" (installer/cover.go backPath, Audit-2 F1 on #56)
+  require('../src/handover.js').tellBack({ tempDir: () => path.join(base, 'tmp'), pid: 42, fs });
+  assert.ok(fs.existsSync(path.join(dir, 'back-42')));
+  require('../src/handover.js').tellBack({ tempDir: () => path.join(base, 'nope'), pid: 42, fs }); // no folder: quiet
   assert.equal(calls[0].args[calls[0].args.indexOf('--ready') + 1], path.join(dir, 'ready-42'), 'the answer sits next to the copy');
   let steps = 0;
   const silent = make({ spawn: () => ({ on() {}, unref() {} }), sleep: async () => { steps++; } });
@@ -1913,6 +1919,7 @@ test('waiting update (L2b): pending() after the download or the find, told to Z,
   assert.ok(/const top = w\.isAlwaysOnTop\(\);[\s\S]{0,800}if \(top\) w\.setAlwaysOnTop\(true, 'screen-saver'\);/.test(main), 'a window that sat above others comes back above them');
   assert.ok(/\}, INSTALL_BACK_MS\)\.unref\(\);/.test(main) && /const INSTALL_BACK_MS = 30000;/.test(main), 'the windows come back if Z is still running');
   assert.ok(/function liftSpan\(\) \{\n\s+if \(installing \|\| /.test(main), 'nothing lifts Z back up while it installs');
+  assert.ok(/installing = false;\n\s+tellBack\(\{ tempDir: \(\) => app\.getPath\('temp'\), pid: process\.pid, fs \}\);/.test(main), 'coming back tells Z Setup to close');
   const pre = readFileSyncSafe('src/preload.js');
   assert.ok(/api: 11,/.test(pre) && /update: Object\.freeze\(\{\n\s+get: \(\) => ipcRenderer\.invoke\('zd:update:get'\),\n\s+install: \(\) => ipcRenderer\.invoke\('zd:update:install'\),\n\s+onChange: \(fn\) => subscribe\(updateListeners, fn\),/.test(pre));
 });
