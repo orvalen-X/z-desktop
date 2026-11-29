@@ -16,19 +16,19 @@
   ],
   "fixes": {
     "en": [
-      "The new Z waits behind the install screen and comes up when it ends"
+      "From the next update on, the new Z waits behind the install screen and comes up when it ends"
     ],
     "he": [
-      "Z החדש ממתין מאחורי מסך ההתקנה, ועולה כשהמסך נגמר"
+      "מהעדכון הבא, Z החדש ממתין מאחורי מסך ההתקנה, ועולה כשהמסך נגמר"
     ],
     "es": [
-      "El nuevo Z espera detrás de la pantalla de instalación y aparece cuando termina"
+      "Desde la próxima actualización, el nuevo Z espera detrás de la pantalla de instalación y aparece cuando termina"
     ],
     "ar": [
-      "ينتظر Z الجديد خلف شاشة التثبيت ويظهر عند انتهائها"
+      "بدءًا من التحديث القادم، ينتظر Z الجديد خلف شاشة التثبيت ويظهر عند انتهائها"
     ],
     "ru": [
-      "Новая Z ждёт за экраном установки и появляется, когда он закрывается"
+      "Со следующего обновления новая Z ждёт за экраном установки и появляется, когда он закрывается"
     ]
   }
 }
