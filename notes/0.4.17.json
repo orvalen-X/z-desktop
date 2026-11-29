@@ -1,0 +1,34 @@
+{
+  "en": [
+    "On Windows with more than one screen, the install screen now covers every screen while Z updates"
+  ],
+  "he": [
+    "ב-Windows עם יותר ממסך אחד, מסך ההתקנה מכסה עכשיו את כל המסכים בזמן ש-Z מתעדכן"
+  ],
+  "es": [
+    "En Windows con varias pantallas, la pantalla de instalación ahora cubre todas las pantallas mientras Z se actualiza"
+  ],
+  "ar": [
+    "على Windows مع أكثر من شاشة، تغطي شاشة التثبيت الآن كل الشاشات أثناء تحديث Z"
+  ],
+  "ru": [
+    "В Windows с несколькими экранами экран установки теперь закрывает все экраны, пока Z обновляется"
+  ],
+  "fixes": {
+    "en": [
+      "No white flash on the other screens during the update"
+    ],
+    "he": [
+      "אין הבזק לבן במסכים האחרים בזמן העדכון"
+    ],
+    "es": [
+      "Sin destello blanco en las otras pantallas durante la actualización"
+    ],
+    "ar": [
+      "لا وميض أبيض على الشاشات الأخرى أثناء التحديث"
+    ],
+    "ru": [
+      "Нет белой вспышки на других экранах во время обновления"
+    ]
+  }
+}
