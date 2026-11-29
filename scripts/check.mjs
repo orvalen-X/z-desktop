@@ -1498,16 +1498,35 @@ function readFileSyncSafe(f) {
     const dir = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'zerr-'));
     const log = createErrorLog({ fs: fsx, path: pathx, dir });
     const handlers = {};
-    const main = {};
+    const main = { parent: null };
     const wc = { mainFrame: main, on: (ev, fn) => (handlers[ev] = fn) };
     log.attach(wc);
-    handlers['console-message']({ level: 'error', message: 'from an app frame', frame: {} });
+    handlers['console-message']({ level: 'error', message: 'from an app frame', frame: { parent: main } });
     assert.equal(fsx.existsSync(log.file), false, 'a frame inside Z is not Z');
     handlers['console-message']({ level: 'error', message: 'zero\u0000esc\u001b[31mred\u2028sep', frame: main });
     const line = fsx.readFileSync(log.file, 'utf8');
     assert.ok(!/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(line.replace(/\n$/, '')), 'no control characters');
     assert.equal(redact('{"access_token":"abc.def","x":1}'), '{"access_token":"[redacted]","x":1}');
     assert.equal(redact('jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOjF9.sig-1 here'), 'jwt [redacted] here');
+    fsx.rmSync(dir, { recursive: true, force: true });
+  });
+  test('error log: a crash is written even in a storm, and more token shapes are hidden (Audit S2, S3 on r2)', () => {
+    const dir = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'zerr-'));
+    const log = createErrorLog({ fs: fsx, path: pathx, dir, now: () => new Date('2026-11-29T12:00:00Z') });
+    for (let i = 0; i < 40; i++) log.write('error', 'loop');
+    assert.equal(log.processGone({ reason: 'crashed', exitCode: 1 }), true);
+    const tail = fsx.readFileSync(log.file, 'utf8').split('\n').filter(Boolean).slice(-2);
+    assert.ok(/ dropped 10 more in the minute before$/.test(tail[0]), tail[0]);
+    assert.ok(/ gone page process crashed 1$/.test(tail[1]));
+    for (const [raw, safe] of [
+      ['token: eyJabcdefgh.x.y', 'token: [redacted]'],
+      ['x-api-key: sk_live_123', 'x-api-key: [redacted]'],
+      ['Authorization=Bearer%20abc.def', 'Authorization=Bearer%20[redacted]'],
+      ["{'apiKey': 'k1'}", "{'apiKey': '[redacted]'}"],
+      ['ok text stays', 'ok text stays'],
+      ['status code: 404', 'status code: 404'],
+      ['/auth?code=abc&state=1', '/auth?code=[redacted]&state=1'],
+    ]) assert.equal(redact(raw), safe, raw);
     fsx.rmSync(dir, { recursive: true, force: true });
   });
   test('error log: a failed write never throws', () => {

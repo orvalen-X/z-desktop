@@ -26,15 +26,19 @@ function oneLine(s) {
 
 // Sign-in secrets never go to the file (Closure S1): a session token can sit in an address (?access_token=…) or in
 // an error's text (Bearer …).
-const SECRET = /((?:access_token|refresh_token|id_token|token|key|api_key|apikey|password|secret|code)=)[^&\s"'#]+/gi;
-const BEARER = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/g;
+// a name, then = or : (with optional quotes and spaces), then the value (Audit S3 on r2: "token: …", "x-api-key: …")
+const SECRET = /(\b(?:access_token|refresh_token|id_token|token|x-api-key|api[_-]?key|apikey|key|password|secret)["']?\s*[:=]\s*["']?)[^&\s"'#,;}]+/gi;
+// a sign-in code only in an address ("status code: 404" stays readable)
+const CODE = /([?&]code=)[^&\s"'#]+/gi;
+const BEARER = /\b(Bearer|Basic)(\s+|%20)[A-Za-z0-9._~+/=%-]+/g;
 // the same names inside JSON ("access_token":"…"), and any JWT standing alone (Closure N1 on r2)
 const JSON_SECRET = /("(?:access_token|refresh_token|id_token|token|key|api_key|apikey|password|secret|code)"\s*:\s*")[^"]*"/gi;
-const JWT = /eyJ[\w-]{8,}\.[\w-]+\.[\w-]+/g;
+const JWT = /\beyJ[\w-]+\.[\w-]+\.[\w-]*/g;
 function redact(s) {
   return String(s == null ? '' : s)
     .replace(SECRET, '$1[redacted]')
-    .replace(BEARER, '$1 [redacted]')
+    .replace(CODE, '$1[redacted]')
+    .replace(BEARER, '$1$2[redacted]')
     .replace(JSON_SECRET, '$1[redacted]"')
     .replace(JWT, '[redacted]');
 }
@@ -69,14 +73,15 @@ function createErrorLog({ fs, path, dir, now = () => new Date(), maxBytes = MAX_
     fs.appendFileSync(file, line);
   }
 
-  function write(kind, text) {
+  // `always`: the page process going away is written even in a storm, with the dropped count before it (Audit S2)
+  function write(kind, text, always = false) {
     const at = now();
     const t = at.getTime();
     if (t - windowStart >= MINUTE_MS) {
       windowStart = t;
       inWindow = 0;
     }
-    if (inWindow >= perMinute) {
+    if (inWindow >= perMinute && !always) {
       dropped++;
       return false;
     }
@@ -108,7 +113,7 @@ function createErrorLog({ fs, path, dir, now = () => new Date(), maxBytes = MAX_
   function processGone(details) {
     const reason = details && typeof details.reason === 'string' ? details.reason : 'unknown';
     const code = details && Number.isFinite(details.exitCode) ? details.exitCode : '';
-    return write('gone', `page process ${reason} ${code}`.trim());
+    return write('gone', `page process ${reason} ${code}`.trim(), true);
   }
 
   // A Z page: its errors and its process going away. Only Z's own top frame: app frames and sites opened inside
@@ -116,7 +121,8 @@ function createErrorLog({ fs, path, dir, now = () => new Date(), maxBytes = MAX_
   function attach(webContents) {
     if (!webContents) return;
     webContents.on('console-message', (details) => {
-      if (details && details.frame && details.frame !== webContents.mainFrame) return;
+      // a frame with a parent is inside Z's page (Closure N on r3: not an object comparison, which may never match)
+      if (details && details.frame && details.frame.parent) return;
       consoleMessage(details);
     });
     webContents.on('render-process-gone', (_event, details) => processGone(details));
