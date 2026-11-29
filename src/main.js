@@ -20,7 +20,7 @@ const { createSpan } = require('./span');
 const { randomBytes } = require('node:crypto');
 const { createNavigationGuard, isPageFile, noticeAction, updatedAction } = require('./navGuard');
 const { justUpdated, updatedNotes, updatedName } = require('./updated');
-const { createHandOver } = require('./handover');
+const { createHandOver, tellBack } = require('./handover');
 const { createWinKeys, isLeaveFullscreen } = require('./winKeys');
 const { createErrorLog } = require('./errorLog');
 const pkg = require('../package.json');
@@ -360,6 +360,7 @@ function hideForInstall() {
   }
   setTimeout(() => {
     installing = false;
+    tellBack({ tempDir: () => app.getPath('temp'), pid: process.pid, fs });
     // each window as it was, also the desks and surfaces lifted above the taskbars (Closure-old S1 on #54)
     for (const { w, top } of hidden) {
       try {
