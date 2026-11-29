@@ -384,7 +384,7 @@ test('main checks every Z request comes from Z itself', () => {
   assert.equal(handlers.length, (src.match(/ipcMain\.handle\(/g) || []).length);
   assert.equal(handlers.length, 27);
   // What only Z's own window decides: extend on/off, span mode, the one-time window names, the main display, autostart, the lock.
-  for (const ch of ['zd:desks:set', 'zd:displays:surface', 'zd:displays:main', 'zd:autostart:set', 'zd:lock:set', 'zd:span:set', 'zd:span:ready', 'zd:span:origin', 'zd:keys:set']) {
+  for (const ch of ['zd:update:install', 'zd:desks:set', 'zd:displays:surface', 'zd:displays:main', 'zd:autostart:set', 'zd:lock:set', 'zd:span:set', 'zd:span:ready', 'zd:span:origin', 'zd:keys:set']) {
     assert.ok(new RegExp(`ipcMain\\.handle\\('${ch}', \\([^)]*\\) =>\\s*\\(?\\s*fromMainZ\\(e\\)`).test(src), ch);
   }
   // Asking to lock and reporting activity come only from a Z on an extra display, and go only to Z's own window.
@@ -1902,7 +1902,8 @@ test('waiting update (L2b): pending() after the download or the find, told to Z,
   }
   const main = readFileSyncSafe('src/main.js');
   assert.ok(/ipcMain\.handle\('zd:update:get', \(e\) => \(fromZ\(e\) \? updateState\(\) : \{ pending: null \}\)\);/.test(main), 'only Z reads it');
-  assert.ok(/ipcMain\.handle\('zd:update:install', \(e\) => \(fromZ\(e\) \? installFromZ\(\) : false\)\);/.test(main), 'only Z asks to install');
+  assert.ok(/ipcMain\.handle\('zd:update:install', \(e\) => \(fromMainZ\(e\) \? installFromZ\(\) : false\)\);/.test(main), "only Z's own window asks to install");
+  assert.ok(/function installFromZ\(\) \{\n\s+const p = updates\.pending\(\);\n[^\n]+\n\s+if \(!cfg\.isAppUrl\(zView\.webContents\.getURL\(\)\) \|\| spanBooting \|\| lockMirror\.get\(\)\.locked !== false\) return false;\n\s+if \(p\.mode === 'download'\)/.test(main), 'never over the lock, the sign-in or the boot screen, also for download (Audit-2 F1 on #52)');
   assert.ok(/if \(onUpdatePage\(\)\) return false;[\s\S]{0,400}updates\.defer\(\);[^\n]*\n\s+showUpdateScreen\(p\.version, rel, true\);/.test(main), 'install: the same update screen as the notice');
   assert.ok(/if \(p\.mode === 'download'\) \{\n\s+shell\.openExternal\(p\.url\);/.test(main), 'download: the release page');
   assert.ok(/changed: \(\) => sendUpdateState\(\),/.test(main));

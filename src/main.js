@@ -484,10 +484,12 @@ function sendUpdateState() {
   if (desks) desks.each((wc) => wc.send('zd:update', st));
 }
 
-// Z's button. true when the update screen (or the download page) opens.
+// Z's button. true when the update screen (or the download page) opens. Only from Z's own open page: never over the
+// lock, the sign-in or the boot screen (O 28.11: the lock is always on top; Audit-2 F1 on #52), as the notice.
 function installFromZ() {
   const p = updates.pending();
   if (!p || !win || win.isDestroyed() || !zView || zView.webContents.isDestroyed()) return false;
+  if (!cfg.isAppUrl(zView.webContents.getURL()) || spanBooting || lockMirror.get().locked !== false) return false;
   if (p.mode === 'download') {
     shell.openExternal(p.url);
     return true;
@@ -1151,7 +1153,7 @@ function listenToZ() {
   ipcMain.handle('zd:keys:get', (e) => (fromZ(e) ? winKeysState() : NO_WIN_KEYS));
   ipcMain.handle('zd:keys:set', (e, on) => (fromMainZ(e) && typeof on === 'boolean' ? setWinKeys(on) : winKeysState()));
   ipcMain.handle('zd:update:get', (e) => (fromZ(e) ? updateState() : { pending: null }));
-  ipcMain.handle('zd:update:install', (e) => (fromZ(e) ? installFromZ() : false));
+  ipcMain.handle('zd:update:install', (e) => (fromMainZ(e) ? installFromZ() : false));
   ipcMain.handle('zd:autostart:get', (e) => (fromZ(e) ? autostart.get() : { supported: false, enabled: false }));
   ipcMain.handle('zd:autostart:set', (e, on) =>
     fromMainZ(e) && typeof on === 'boolean' ? autostart.set(on) : { supported: false, enabled: false },
