@@ -1898,6 +1898,7 @@ test('install screen minimum: the new Z waits while Z Setup holds, never for a s
   assert.ok(main.includes("if (held === 'waited') tellSetupWhenPainted();"), 'only after Z waited for Z Setup');
   assert.ok(/if \(!wc \|\| event\.sender !== wc \|\| event\.senderFrame !== wc\.mainFrame\) return;\n\s+ipcMain\.removeListener\('zd:painted', onPainted\);/.test(main), "Z's own view, once");
   assert.ok(readFileSyncSafe('src/preload.js').includes("requestAnimationFrame(() => requestAnimationFrame(() => ipcRenderer.send('zd:painted')))"), 'two frames after the page is parsed');
+  assert.ok(main.includes('  if (paintForSetup) zView.webContents.setBackgroundThrottling(false);') && main.includes('      if (!wc.isDestroyed()) wc.setBackgroundThrottling(true);'), 'Z draws under the covering screen, only until it said so (Closure-old S2)');
 });
 test('hand-over: the update installs after it, whatever it answered; packed for Windows and built first', async () => {
   const main = readFileSyncSafe('src/main.js');
