@@ -132,6 +132,7 @@ type UpdateSys interface {
 	WindowShown(exe string) bool        // a window of this Z.exe is on the screen
 	Launch(exe string) error            // opens Z, with no arguments
 	InstallerRunning() bool             // the update's installer (run by Z's updater from its pending folder) still runs
+	ZWaiting() bool                     // the new Z has started and waits for this screen to end (minshow.go)
 }
 
 // UpdateState is what the page draws: the phase and 0..1.
@@ -152,6 +153,8 @@ type UpdateWatch struct {
 	Limit    time.Duration // the new version should be installed by then (0 = 3 minutes)
 	Extra    time.Duration // ...or, while the installer still runs (a slow disk, a virus scan), by Limit+Extra (0 = 2 minutes)
 	OpenWait time.Duration // installed, but the installer did not open Z by then: open it ourselves (0 = 45s)
+	Min      time.Duration // the screen stays at least this long (O 29.11: MinShow); 0 = no minimum
+	Release  func()        // lets the waiting Z come up (minshow.go); called once the minimum is over, and before late
 	Log      func(string)
 }
 
@@ -187,6 +190,21 @@ func (u *UpdateWatch) Run() string {
 	start := u.Now()
 	exe := ""
 	var installedAt, launchedAt, runningAt time.Time
+	// the bar never runs ahead of the minimum: 100% only when the time is up and Z is there (O 29.11)
+	report := func(s UpdateState, now time.Time) {
+		if u.Min > 0 {
+			s.P = capByTime(s.P, now.Sub(start), u.Min, updateStart)
+		}
+		u.Report(s)
+	}
+	minOver := func(now time.Time) bool { return now.Sub(start) >= u.Min }
+	released := false
+	release := func() {
+		if !released && u.Release != nil {
+			released = true
+			u.Release()
+		}
+	}
 	for {
 		now := u.Now()
 		if exe == "" {
@@ -197,22 +215,39 @@ func (u *UpdateWatch) Run() string {
 		}
 		if exe == "" {
 			if el := now.Sub(start); el > limit+extra || (el > limit && !u.Sys.InstallerRunning()) {
+				release()
 				return u.late()
 			}
-			u.Report(UpdateState{Phase: "in", P: installShare(now.Sub(start))})
+			report(UpdateState{Phase: "in", P: installShare(now.Sub(start))}, now)
 			u.Sleep(updateTick)
 			continue
 		}
 		if u.Sys.WindowShown(exe) {
+			if !minOver(now) {
+				// a Z that did not wait (it came up anyway): this screen stays above it until the minimum is over
+				report(UpdateState{Phase: "op", P: 1}, now)
+				u.Sleep(updateTick)
+				continue
+			}
+			release()
 			u.Report(UpdateState{Phase: "ok", P: 1})
 			log("Z is open")
 			return "ok"
 		}
 		// While the installer still runs, this phase has no limit of its own: the window's UpdateHardCap closes it
 		// (guardWindow), so a stuck installer never keeps it on the screen (Audit-2 r3 NIT on #49).
-		u.Report(UpdateState{Phase: "op", P: 0.95})
-		if u.Sys.InstallerRunning() {
-			runningAt = now
+		waiting := u.Sys.ZWaiting()
+		p := 0.95
+		if waiting {
+			p = 1 // Z is there; the bar fills with the time left
+			if minOver(now) && !released {
+				log("the minimum is over: Z comes up")
+				release()
+			}
+		}
+		report(UpdateState{Phase: "op", P: p}, now)
+		if u.Sys.InstallerRunning() || waiting {
+			runningAt = now // Z is starting (or the installer opens it): never opened twice
 		}
 		switch {
 		case launchedAt.IsZero() && now.Sub(installedAt) > openWait && now.Sub(runningAt) > 20*time.Second:
@@ -234,6 +269,9 @@ func (u *UpdateWatch) Run() string {
 // Never while the installer still runs: Z would start from a half-replaced folder, or the installer would close it
 // (Closure-old M1 on #49). Then the installer opens Z itself when it ends.
 func (u *UpdateWatch) late() string {
+	if u.Release != nil {
+		u.Release() // a Z opened from here must not wait for this screen
+	}
 	if u.Log != nil {
 		u.Log("the new version was not installed in time")
 	}

@@ -36,6 +36,8 @@ type app struct {
 	running   bool
 	autostart bool
 	quitting  bool
+	started   time.Time // the install began (the minimum counts from here, minshow.go)
+	padding   string    // Z is installed and the screen waits out the minimum: Z.exe, opened at once if closed now
 }
 
 func main() {
@@ -112,6 +114,14 @@ func (a *app) eval(js string) {
 }
 
 func (a *app) progress(p Progress) {
+	// O 29.11: at least MinShow on the screen; the bar and "ready" never run ahead of it
+	a.mu.Lock()
+	el := time.Since(a.started)
+	a.mu.Unlock()
+	if p.Phase == PhaseReady && el < MinShow {
+		p.Phase = PhaseInstall
+	}
+	p.P = capByTime(p.P, el, MinShow, 0)
 	b, _ := json.Marshal(p)
 	a.eval("zs.progress(" + string(b) + ")")
 }
@@ -124,7 +134,7 @@ func (a *app) start() {
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	a.cancel, a.running = cancel, true
+	a.cancel, a.running, a.started = cancel, true, time.Now()
 	a.mu.Unlock()
 
 	go func() {
@@ -167,9 +177,28 @@ func (a *app) start() {
 func (a *app) finish() {
 	a.mu.Lock()
 	on := a.autostart
+	started := a.started
 	a.mu.Unlock()
-	a.eval("zs.ready()")
 	exe := waitForInstalledZ(10 * time.Second)
+	// installed: the screen stays until the minimum is over, the bar filling with the time (O 29.11); closed
+	// meanwhile, Z still opens (cancelAndClose, Audit-2 NIT on #61)
+	if exe != "" {
+		a.mu.Lock()
+		a.padding = exe
+		a.mu.Unlock()
+	}
+	for time.Since(started) < MinShow {
+		a.progress(Progress{Phase: PhaseInstall, P: 1})
+		time.Sleep(250 * time.Millisecond)
+	}
+	a.mu.Lock()
+	gone := a.quitting
+	a.padding = ""
+	a.mu.Unlock()
+	if gone {
+		return
+	}
+	a.eval("zs.ready()")
 	if exe == "" {
 		// The screen just said Z opens by itself: say it didn't, and offer to try again, instead of closing.
 		a.logf("installed, but Z.exe was not found")
@@ -218,6 +247,18 @@ func (a *app) openInstalled() {
 // cancelAndClose stops a download (its partial file is removed) and closes. An install that already started
 // is left to finish: stopping it halfway would leave Z broken.
 func (a *app) cancelAndClose() {
+	// the screen only waits out the minimum: Z is installed, so it opens now (Audit-2 NIT on #61)
+	a.mu.Lock()
+	exe, on := a.padding, a.autostart
+	a.padding = ""
+	a.mu.Unlock()
+	if exe != "" {
+		if err := launchZ(exe, on); err != nil {
+			a.logf("could not open Z: %v", err)
+		}
+		a.close()
+		return
+	}
 	a.mu.Lock()
 	cancel := a.cancel
 	installing := a.running && installStarted.Load()

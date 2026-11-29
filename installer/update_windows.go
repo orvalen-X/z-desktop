@@ -39,10 +39,13 @@ func runUpdate(u *UpdateArgs) {
 	time.AfterFunc(UpdateShownWait, func() {
 		if !shown.Load() {
 			logf("the screen did not come up in time: ending")
+			dropHold(workDir)
 			os.Exit(0)
 		}
 	})
-	time.AfterFunc(UpdateHardCap+5*time.Second, func() { os.Exit(0) })
+	time.AfterFunc(UpdateHardCap+5*time.Second, func() { dropHold(workDir); os.Exit(0) })
+	// whatever way this ends, the new Z never waits for a screen that is gone (minshow.go)
+	defer dropHold(workDir)
 
 	// the engine's window starts away from every display: the engine shows it plain white while it starts (start.go)
 	endAway := startAway(u.W, u.H, logf)
@@ -95,6 +98,11 @@ func runUpdate(u *UpdateArgs) {
 	must(w.Bind("zuShown", func() {
 		once.Do(func() {
 			shown.Store(true)
+			// the screen is up: from now on the new Z waits for it (at least MinShow, minshow.go); before "ready", so
+			// before Z installs
+			if err := writeHold(workDir, os.Getpid()); err != nil {
+				logf("could not tell the new Z to wait: %v", err)
+			}
 			if f, err := os.OpenFile(u.Ready, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600); err == nil {
 				f.Close()
 			} else {
@@ -103,7 +111,9 @@ func runUpdate(u *UpdateArgs) {
 			go func() {
 				watch := &UpdateWatch{
 					Version: u.Version,
-					Sys:     winUpdateSys{},
+					Sys:     winUpdateSys{dir: workDir},
+					Min:     MinShow,
+					Release: func() { dropHold(workDir) },
 					Now:     time.Now,
 					Sleep:   time.Sleep,
 					Report: func(s UpdateState) {
@@ -124,9 +134,10 @@ func runUpdate(u *UpdateArgs) {
 	w.Destroy()
 }
 
-type winUpdateSys struct{}
+type winUpdateSys struct{ dir string }
 
 func (winUpdateSys) InstalledExe(version string) string { exe, _ := findZ(version); return exe }
+func (s winUpdateSys) ZWaiting() bool                   { return zWaiting(s.dir) }
 func (winUpdateSys) AnyZ() string                       { return findInstalledZ() }
 func (winUpdateSys) WindowShown(exe string) bool        { return zWindowShown(exe) }
 
