@@ -21,7 +21,7 @@ const { randomBytes } = require('node:crypto');
 const { createNavigationGuard, isPageFile, noticeAction, updatedAction } = require('./navGuard');
 const { justUpdated, updatedNotes, updatedName } = require('./updated');
 const { createHandOver, tellBack } = require('./handover');
-const { waitForSetup } = require('./setuphold');
+const { waitForSetup, tellBooted } = require('./setuphold');
 const { createWinKeys, isLeaveFullscreen } = require('./winKeys');
 const { createErrorLog } = require('./errorLog');
 const pkg = require('../package.json');
@@ -471,7 +471,8 @@ function showUpdateScreen(v, rel, auto) {
       nooff: s.ulNoOff,
       // URLSearchParams turns an array into repeated keys: n=…&n=…
       n: same ? localNotes(rel.body, lang()) : [],
-      ...(auto ? { auto: '1' } : {}),
+      // not started from the notice: Z's boot screen is on the screen, and its Z shrinks into the page's (O 29.11)
+      ...(auto ? { auto: '1' } : { enter: 'boot' }),
     },
   });
 }
@@ -1084,6 +1085,27 @@ function liftSpan() {
   }
 }
 
+// After an update Z Setup's screen stays over the new Z until Z's window has drawn its first frame (Closure-old M1 on
+// 0.4.23): the preload of Z's view says it once per page (zd:painted); the first one of the run, from the top frame of
+// Z's own view, on the screen, is told to Z Setup. Nothing from the page itself, and nothing else is read or sent.
+let paintForSetup = false;
+function tellSetupWhenPainted() {
+  paintForSetup = true;
+  const onPainted = (event) => {
+    const wc = zView && zView.webContents;
+    if (!wc || event.sender !== wc || event.senderFrame !== wc.mainFrame) return;
+    ipcMain.removeListener('zd:painted', onPainted);
+    const tell = () => {
+      tellBooted({ tempDir: () => app.getPath('temp'), pid: process.pid, fs });
+      paintForSetup = false;
+      if (!wc.isDestroyed()) wc.setBackgroundThrottling(true);
+    };
+    if (win && !win.isDestroyed() && !win.isVisible()) win.once('show', () => setTimeout(tell, 100));
+    else tell();
+  };
+  ipcMain.on('zd:painted', onPainted);
+}
+
 // ---------- requests from Z's page ----------
 
 // Only Z's own page may ask: the top frame of the Z view, on Z's address. App frames inside Z never get here
@@ -1316,6 +1338,9 @@ function createWindow() {
   zView = new WebContentsView({ webPreferences: secureWebPreferences(true) });
   zView.setBackgroundColor('#2b2b2d');
   zView.webContents.setUserAgent(userAgent());
+  // under Z Setup's screen (topmost, covering it) Windows may count Z as hidden and stop its frames: Z draws anyway
+  // until it said its first frame is drawn (tellSetupWhenPainted, Closure-old S2 on 0.4.23)
+  if (paintForSetup) zView.webContents.setBackgroundThrottling(false);
   // Extend: a window Z prepared for a display is locked down and covers that display.
   zView.webContents.on('did-create-window', (child, details) => {
     const id = surfaces && surfaces.displayOfOpening(details && details.frameName);
@@ -1586,7 +1611,9 @@ function startExtend() {
 
 app.whenReady().then(async () => {
   // Z Setup's update screen is still up (its minimum, O 29.11): no window of Z before it ends (setuphold.js)
-  await waitForSetup({ platform: process.platform, packaged: app.isPackaged, tempDir: () => app.getPath('temp'), pid: process.pid, fs, log: (...a) => console.warn('[z-desktop]', ...a) });
+  const held = await waitForSetup({ platform: process.platform, packaged: app.isPackaged, tempDir: () => app.getPath('temp'), pid: process.pid, fs, log: (...a) => console.warn('[z-desktop]', ...a) });
+  // and that screen goes the moment Z's own window has drawn its first frame (the boot screen) under it
+  if (held === 'waited') tellSetupWhenPainted();
   app.userAgentFallback = userAgent();
   loadPrefs();
   // `--one-display` at start: span mode off before any window is made (no restart needed).

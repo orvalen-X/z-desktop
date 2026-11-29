@@ -58,4 +58,15 @@ async function waitForSetup({ platform, packaged, tempDir, pid, fs, alive = proc
   }
 }
 
-module.exports = { waitForSetup, processAlive, WAIT_MAX_MS, HOLD_STALE_MS };
+// The new Z has drawn its first frame (its boot screen) under Z Setup's screen: booted-<its pid> next to the hold
+// tells Z Setup that its screen may go now, with nothing in between (installer/minshow.go zBooted, Closure-old M1).
+function tellBooted({ tempDir, pid, fs }) {
+  try {
+    const temp = typeof tempDir === 'function' ? tempDir() : tempDir;
+    if (temp) fs.writeFileSync(path.join(temp, 'ZSetup', `booted-${pid}`), '');
+  } catch {
+    /* no Z Setup folder: nothing to tell */
+  }
+}
+
+module.exports = { waitForSetup, tellBooted, processAlive, WAIT_MAX_MS, HOLD_STALE_MS };

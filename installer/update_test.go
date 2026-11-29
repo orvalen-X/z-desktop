@@ -70,6 +70,12 @@ type fakeUpd struct {
 	instUntil time.Duration // the installer runs until then (0 = not running)
 	waitAt    time.Duration // after install, the new Z starts and waits for the screen (0 = never waits)
 	held      bool          // the screen still holds Z back
+	bootAt    time.Duration // after its window is first seen, Z says its boot screen is drawn (0 = never says)
+	seenAt    time.Time     // when the watch first saw Z's window
+}
+
+func (f *fakeUpd) ZBooted() bool {
+	return f.bootAt > 0 && !f.seenAt.IsZero() && f.now.Sub(f.seenAt) >= f.bootAt
 }
 
 // ZWaiting: Z started and waits while held; once let go its window comes up a moment later.
@@ -90,6 +96,13 @@ func (f *fakeUpd) InstalledExe(v string) string {
 }
 func (f *fakeUpd) AnyZ() string { return f.anyZ }
 func (f *fakeUpd) WindowShown(exe string) bool {
+	up := f.windowShown(exe)
+	if up && f.seenAt.IsZero() {
+		f.seenAt = f.now
+	}
+	return up
+}
+func (f *fakeUpd) windowShown(exe string) bool {
 	if len(f.launched) > 0 {
 		return true
 	}
@@ -146,7 +159,8 @@ func TestUpdateWatchOpensZWhenTheInstallerDidNot(t *testing.T) {
 	if got != "ok" || len(f.launched) != 1 || f.launched[0] != `C:\Z\Z.exe` {
 		t.Fatalf("got %s, launched %v", got, f.launched)
 	}
-	if d := f.now.Sub(f.installed); d < 45*time.Second || d > 47*time.Second {
+	// opened about 45 s after the install; this Z never says its boot screen is drawn, so the screen goes PaintCap later
+	if d := f.seenAt.Sub(f.installed); d < 45*time.Second || d > 47*time.Second || f.now.Sub(f.seenAt) < PaintCap {
 		t.Fatalf("opened after %v, want about 45s after the install (no installer running)", d)
 	}
 }
@@ -279,6 +293,24 @@ func TestUpdateWatchMinimum(t *testing.T) {
 	if end := states[len(states)-1]; end.Phase != "ok" || end.P != 1 {
 		t.Fatalf("ends at 100%%: %+v", end)
 	}
+	gos := 0
+	for i, s := range states {
+		if s.Phase == "go" {
+			gos++
+			for _, after := range states[i+1 : len(states)-1] {
+				if after.Phase != "go" && after.Phase != "ok" {
+					t.Fatalf("after go only ok: %+v", after)
+				}
+			}
+		}
+	}
+	if gos != 1 {
+		t.Fatalf("go told %d times", gos)
+	}
+	// Z never said its boot screen was drawn: the screen goes PaintCap after Z's window came up, not sooner
+	if d := f.now.Sub(f.seenAt); d < PaintCap || d > PaintCap+bootTick {
+		t.Fatalf("closed %v after Z's window came up, want %v", d, PaintCap)
+	}
 	// a slow install (50 s): no extra wait, Z is let go as soon as it waits
 	f = &fakeUpd{installAt: 50 * time.Second, waitAt: 2 * time.Second}
 	got, _, rel = runWatchMin(f)
@@ -296,6 +328,22 @@ func TestUpdateWatchMinimum(t *testing.T) {
 	got, _, rel = runWatchMin(f)
 	if got != "late" || rel == 0 || len(f.launched) != 1 {
 		t.Fatalf("late: got %s, let go at %v, launched %v", got, rel, f.launched)
+	}
+}
+
+func TestUpdateWatchWaitsForZsBootScreen(t *testing.T) {
+	// Z draws its boot screen 2 s after its window came up (a slow disk): the screen goes only then, never before
+	f := &fakeUpd{installAt: 5 * time.Second, waitAt: 2 * time.Second, bootAt: 2 * time.Second}
+	got, _, rel := runWatchMin(f)
+	d := f.now.Sub(f.seenAt)
+	if got != "ok" || d < 2*time.Second || d > 2*time.Second+bootTick {
+		t.Fatalf("got %s, closed %v after Z's window came up, want when Z said so (2s)", got, d)
+	}
+	// Z says so at once: the screen still lets the Z grow (MorphTime) first
+	f = &fakeUpd{installAt: 5 * time.Second, waitAt: 2 * time.Second, bootAt: time.Millisecond}
+	got, _, rel = runWatchMin(f)
+	if d := f.now.Sub(f.start) - rel; got != "ok" || d < MorphTime || d > MorphTime+updateTick+bootTick {
+		t.Fatalf("got %s, closed %v after go, want the morph (%v)", got, d, MorphTime)
 	}
 }
 
@@ -325,8 +373,16 @@ func TestHoldFiles(t *testing.T) {
 		t.Fatal("only waiting-<number>")
 	}
 	_ = os.WriteFile(filepath.Join(dir, "waiting-77"), nil, 0o600)
-	if !zWaiting(dir) {
+	if !zWaiting(dir) || zBooted(dir) {
 		t.Fatal("waiting")
+	}
+	_ = os.WriteFile(filepath.Join(dir, "booted-x"), nil, 0o600)
+	if zBooted(dir) {
+		t.Fatal("only booted-<number>")
+	}
+	_ = os.WriteFile(filepath.Join(dir, "booted-77"), nil, 0o600)
+	if !zBooted(dir) {
+		t.Fatal("booted")
 	}
 	dropHold(dir)
 	dropHold(dir)
