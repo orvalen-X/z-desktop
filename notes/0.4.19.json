@@ -1,34 +1,34 @@
 {
   "en": [
-    "On Windows, every screen is covered in the install screen's own color from the moment the update starts"
+    "From the next update on, Windows shows the install screen in its own color and leaves your other screens as they are"
   ],
   "he": [
-    "ב-Windows, כל המסכים מכוסים בצבע של מסך ההתקנה מהרגע שהעדכון מתחיל"
+    "מהעדכון הבא, ב-Windows מסך ההתקנה עולה בצבע שלו, ושאר המסכים נשארים כמו שהם"
   ],
   "es": [
-    "En Windows, todas las pantallas quedan cubiertas con el color de la pantalla de instalación desde que empieza la actualización"
+    "Desde la próxima actualización, Windows muestra la pantalla de instalación en su propio color y deja tus otras pantallas como están"
   ],
   "ar": [
-    "على Windows، تُغطّى كل الشاشات بلون شاشة التثبيت منذ لحظة بدء التحديث"
+    "بدءًا من التحديث القادم، يعرض Windows شاشة التثبيت بلونها، وتبقى شاشاتك الأخرى كما هي"
   ],
   "ru": [
-    "В Windows все экраны закрыты цветом экрана установки с самого начала обновления"
+    "Со следующего обновления Windows показывает экран установки в его цвете, а остальные экраны остаются как есть"
   ],
   "fixes": {
     "en": [
-      "The installer's own window now starts under that cover"
+      "The installer's window starts out of sight and comes to its screen only once it is painted"
     ],
     "he": [
-      "החלון של תוכנת ההתקנה נפתח עכשיו מתחת לכיסוי הזה"
+      "החלון של תוכנת ההתקנה נפתח מחוץ לתצוגה, ומגיע למסך שלו רק אחרי שהוא כבר צבוע"
     ],
     "es": [
-      "La ventana del instalador ahora empieza bajo esa capa"
+      "La ventana del instalador empieza fuera de la vista y llega a su pantalla solo cuando ya está pintada"
     ],
     "ar": [
-      "تبدأ نافذة المثبّت الآن تحت هذا الغطاء"
+      "تبدأ نافذة المثبّت خارج العرض، ولا تصل إلى شاشتها إلا بعد أن تُلوَّن"
     ],
     "ru": [
-      "Окно установщика теперь открывается под этим покрытием"
+      "Окно установщика открывается вне экрана и появляется на своём экране, только когда уже закрашено"
     ]
   }
 }
