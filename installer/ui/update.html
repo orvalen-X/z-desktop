@@ -40,11 +40,23 @@
   .nooff { position: absolute; left: 0; right: 0; bottom: 30px; display: flex; justify-content: center; align-items: center; gap: 7px; font-size: 12px; color: var(--mut); }
   .nooff svg { width: 14px; height: 14px; }
   .late .nooff { visibility: hidden; }
-  @media (prefers-reduced-motion: reduce) { .glow { animation: none; } .hzfill { transition: none; } }
+  /* "go" (O 29.11, sketch https://claude.ai/artifact/2SuyM8DHX2MpmizELPZrsj): the Z grows into the Z of Z's boot screen
+     (theme Tide: 26vmin, centered at 42vh, z src/lib/bootThemes/tide.js), everything under it fades, the liquid empties,
+     and a light screen turns into the boot screen's dark. Z then shows its boot screen exactly under it. */
+  .night { position: fixed; inset: 0; background: radial-gradient(90% 70% at 50% 0%, #26272c, #121316 55%, #0a0a0c); opacity: 0; }
+  #flow > svg, .glow { transition: transform .9s cubic-bezier(.65,0,.35,1); transform-origin: 50% 50%; }
+  .go .night { opacity: 1; transition: opacity .9s cubic-bezier(.65,0,.35,1); }
+  .go .glow { animation: none; }
+  .go .pct, .go .hz, .go .step, .go .sub, .go .nooff, .go .brand { opacity: 0; transition: opacity .54s ease-out; }
+  .go #edge { stroke-width: 1.2; transition: stroke-width .9s cubic-bezier(.65,0,.35,1); }
+  :root.go { --empty: rgba(255,255,255,.06); --edge: rgba(255,255,255,.24); }
+  @media (prefers-reduced-motion: reduce) { .glow { animation: none; } .hzfill { transition: none; }
+    #flow > svg, .glow, .go .night, .go .pct, .go .hz, .go .step, .go .sub, .go .nooff, .go .brand, .go #edge { transition: none; } }
 </style>
 </head>
 <body>
-<div class="glow" aria-hidden="true"></div>
+<div class="night" aria-hidden="true"></div>
+<div class="glow" id="glow" aria-hidden="true"></div>
 <div class="brand" aria-hidden="true">Z BY ORVALEN</div>
 <div id="flow" aria-live="polite">
   <svg viewBox="0 0 100 100" role="img" id="flowZ" aria-label="Z">
@@ -53,7 +65,7 @@
     <g clip-path="url(#fc)"><rect width="100" height="100" fill="var(--empty)"/>
       <g id="wb" transform="translate(0 76.3)"><path d="M0 3Q12.5 0 25 3T50 3T75 3T100 3T125 3T150 3T175 3T200 3V140H0Z" fill="#ff9a3d" fill-opacity=".45"/></g>
       <g id="wf" transform="translate(0 77.8)"><path d="M0 3Q12.5 0 25 3T50 3T75 3T100 3T125 3T150 3T175 3T200 3V140H0Z" fill="url(#fg)"/></g></g>
-    <polygon points="14,14 86,14 86,27 37,73 86,73 86,86 14,86 14,73 63,27 14,27" fill="none" stroke="var(--edge)" stroke-width=".7" stroke-linejoin="round"/>
+    <polygon id="edge" points="14,14 86,14 86,27 37,73 86,73 86,86 14,86 14,73 63,27 14,27" fill="none" stroke="var(--edge)" stroke-width=".7" stroke-linejoin="round"/>
   </svg>
   <div class="pct" id="pct">10%</div>
   <div class="hz" aria-hidden="true"><div class="hzfill" id="hzf"></div></div>
@@ -75,6 +87,7 @@
   var s = W.en, name = 'Z', phase = 'in', target = 10, shown = 10;
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var t0 = performance.now();
+  var goAt = 0; // when the Z began to grow into Z's boot screen (0 = not yet)
 
   // the release name stays one left-to-right piece inside a right-to-left line
   function withName(el, text) {
@@ -96,12 +109,29 @@
   function frame(now) {
     var e = now - t0, x = reduce ? 0 : -((e / 28) % 50), xb = reduce ? -25 : -50 + ((e / 44) % 50);
     shown += (target - shown) * 0.08;
+    // growing into Z's boot screen: the liquid empties with it, so Z's boot screen fills the Z again from there
+    if (goAt) shown = 100 * (1 - ease(Math.min(1, reduce ? 1 : (now - goAt) / 900)));
     var level = 86 - 72 * (shown / 100);
     $('wf').setAttribute('transform', 'translate(' + x + ' ' + (level - 1.5) + ')');
     $('wb').setAttribute('transform', 'translate(' + xb + ' ' + (level - 3) + ')');
     $('pct').textContent = Math.round(shown) + '%';
     $('hzf').style.transform = 'translateX(-50%) scaleX(' + Math.max(0.01, shown / 100) + ')';
     requestAnimationFrame(frame);
+  }
+
+  function ease(u) { return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; }
+
+  // the Z of the boot screen, in this window's pixels (the window covers the same display as Z's window)
+  function go() {
+    if (goAt || phase === 'late') return;
+    var w = innerWidth, h = innerHeight, t = Math.max(24, h / 2 - 190);
+    var size = 0.26 * Math.min(w, h), k = size / 176, dy = 0.42 * h - (t + 88);
+    $('flowZ').style.transform = 'translateY(' + dy + 'px) scale(' + k + ')';
+    // the warm light follows: centered on the Z, 2.4 times its size (tide.js)
+    $('glow').style.transform = 'translateY(' + (0.42 * h - (t + 76)) + 'px) scale(' + (2.4 * size / 420) + ')';
+    root.classList.add('go');
+    goAt = performance.now();
+    phase = 'go';
   }
 
   window.zu = {
@@ -122,6 +152,8 @@
     state: function (st) {
       if (!st || typeof st.phase !== 'string') return;
       var p = Number(st.p);
+      if (phase === 'go') return; // Z comes up under it: nothing changes any more
+      if (st.phase === 'go') { go(); return; }
       if (st.phase === 'late') { phase = 'late'; root.classList.add('late'); words(); return; }
       if (phase === 'late') return;
       if (st.phase !== phase) { phase = st.phase; words(); }

@@ -137,7 +137,8 @@ type UpdateSys interface {
 
 // UpdateState is what the page draws: the phase and 0..1.
 //
-//	in: installing · op: installed, Z is opening · ok: Z is on the screen · late: it did not finish in time
+//	in: installing · op: installed, Z is opening · go: Z comes up now, the Z grows into Z's own boot screen
+//	(O 29.11, sketch https://claude.ai/artifact/2SuyM8DHX2MpmizELPZrsj) · ok: Z is on the screen · late: it did not finish
 type UpdateState struct {
 	Phase string  `json:"phase"`
 	P     float64 `json:"p"`
@@ -157,6 +158,14 @@ type UpdateWatch struct {
 	Release  func()        // lets the waiting Z come up (minshow.go); called once the minimum is over, and before late
 	Log      func(string)
 }
+
+// The hand-over to Z's boot screen (O 29.11): the page's Z grows into the boot screen's Z (MorphTime), and the screen
+// stays over the new Z until that is done and Z's window has been up PaintTime (it shows its plain base color for a
+// moment before its boot screen), so the two Z sit on each other and nothing in between shows.
+const (
+	MorphTime = 900 * time.Millisecond
+	PaintTime = 600 * time.Millisecond
+)
 
 const (
 	updateStart = 0.10 // where Z's update screen handed over
@@ -205,6 +214,13 @@ func (u *UpdateWatch) Run() string {
 			u.Release()
 		}
 	}
+	var goAt, zShownAt time.Time
+	goNow := func(now time.Time) {
+		if goAt.IsZero() {
+			goAt = now
+			u.Report(UpdateState{Phase: "go", P: 1})
+		}
+	}
 	for {
 		now := u.Now()
 		if exe == "" {
@@ -230,6 +246,15 @@ func (u *UpdateWatch) Run() string {
 				continue
 			}
 			release()
+			goNow(now)
+			if zShownAt.IsZero() {
+				zShownAt = now
+			}
+			if now.Sub(goAt) < MorphTime || now.Sub(zShownAt) < PaintTime {
+				// the Z grows into Z's boot screen, and Z paints it under this screen
+				u.Sleep(updateTick)
+				continue
+			}
 			u.Report(UpdateState{Phase: "ok", P: 1})
 			log("Z is open")
 			return "ok"
@@ -243,9 +268,12 @@ func (u *UpdateWatch) Run() string {
 			if minOver(now) && !released {
 				log("the minimum is over: Z comes up")
 				release()
+				goNow(now) // Z starts now (a second or two): the Z grows meanwhile
 			}
 		}
-		report(UpdateState{Phase: "op", P: p}, now)
+		if goAt.IsZero() {
+			report(UpdateState{Phase: "op", P: p}, now)
+		}
 		if u.Sys.InstallerRunning() || waiting {
 			runningAt = now // Z is starting (or the installer opens it): never opened twice
 		}
