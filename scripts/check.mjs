@@ -1844,7 +1844,7 @@ test('hand-over: copies Z Setup to temp, starts it, and waits only until its win
 });
 test('hand-over: the update installs after it, whatever it answered; packed for Windows and built first', async () => {
   const main = readFileSyncSafe('src/main.js');
-  assert.ok(/handOver: \(v\) =>\n\s+handOverToSetup\(v, \{ lang: lang\(\), dark: nativeTheme\.shouldUseDarkColors, name: updatedName\(pkg\.zReleaseName, v\), rect: updateDisplayRect\(\) \}\),/.test(main));
+  assert.ok(/handOver: async \(v\) => \{\n\s+const up = await handOverToSetup\(v, \{\n\s+lang: lang\(\),\n\s+dark: nativeTheme\.shouldUseDarkColors,\n\s+name: updatedName\(pkg\.zReleaseName, v\),\n\s+rect: updateDisplayRect\(\),\n\s+\}\);/.test(main));
   assert.ok(/screen\.dipToScreenRect\(null, d\.bounds\)/.test(main), 'screen pixels for Z Setup');
   const src = readFileSyncSafe('src/updates.js');
   assert.ok(/p\.catch\(\(e\) => log\('hand-over failed', e && e\.message\)\)\.then\(go\);/.test(src), 'installs after the hand-over, also when it fails');
@@ -1907,6 +1907,12 @@ test('waiting update (L2b): pending() after the download or the find, told to Z,
   assert.ok(/if \(onUpdatePage\(\)\) return false;[\s\S]{0,400}updates\.defer\(\);[^\n]*\n\s+showUpdateScreen\(p\.version, rel, true\);/.test(main), 'install: the same update screen as the notice');
   assert.ok(/if \(p\.mode === 'download'\) \{\n\s+shell\.openExternal\(p\.url\);/.test(main), 'download: the release page');
   assert.ok(/changed: \(\) => sendUpdateState\(\),/.test(main));
+  // O 29.11: Z leaves the screen behind Z Setup's screen, so nothing of Z flashes in front of it while Z quits
+  assert.ok(/if \(up\) hideForInstall\(\);\n\s+return up;/.test(main), 'Z hides only once Z Setup is up');
+  assert.ok(/function hideForInstall\(\) \{[\s\S]{0,200}for \(const w of BaseWindow\.getAllWindows\(\)\)[\s\S]{0,160}w\.setAlwaysOnTop\(false\);\n\s+w\.hide\(\);/.test(main), 'every Z window hides and stops sitting above others');
+  assert.ok(/const top = w\.isAlwaysOnTop\(\);[\s\S]{0,800}if \(top\) w\.setAlwaysOnTop\(true, 'screen-saver'\);/.test(main), 'a window that sat above others comes back above them');
+  assert.ok(/\}, INSTALL_BACK_MS\)\.unref\(\);/.test(main) && /const INSTALL_BACK_MS = 30000;/.test(main), 'the windows come back if Z is still running');
+  assert.ok(/function liftSpan\(\) \{\n\s+if \(installing \|\| /.test(main), 'nothing lifts Z back up while it installs');
   const pre = readFileSyncSafe('src/preload.js');
   assert.ok(/api: 11,/.test(pre) && /update: Object\.freeze\(\{\n\s+get: \(\) => ipcRenderer\.invoke\('zd:update:get'\),\n\s+install: \(\) => ipcRenderer\.invoke\('zd:update:install'\),\n\s+onChange: \(fn\) => subscribe\(updateListeners, fn\),/.test(pre));
 });

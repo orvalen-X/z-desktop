@@ -339,6 +339,41 @@ const handOverToSetup = createHandOver({
   log: (...a) => console.warn('[z-desktop]', ...a),
 });
 
+// O 29.11: once Z Setup's screen is up, Z closes behind it, never in front of it. Every Z window leaves the screen
+// at once (and stops sitting above other windows), so Windows has nothing of Z to bring forward or flash while Z
+// quits. If Z is somehow still running a while later (the install did not start), its windows come back as they were.
+let installing = false;
+const INSTALL_BACK_MS = 30000;
+function hideForInstall() {
+  installing = true;
+  const hidden = [];
+  for (const w of BaseWindow.getAllWindows()) {
+    try {
+      if (w.isDestroyed() || !w.isVisible()) continue;
+      const top = w.isAlwaysOnTop();
+      w.setAlwaysOnTop(false);
+      w.hide();
+      hidden.push({ w, top });
+    } catch {
+      /* the window is closing */
+    }
+  }
+  setTimeout(() => {
+    installing = false;
+    // each window as it was, also the desks and surfaces lifted above the taskbars (Closure-old S1 on #54)
+    for (const { w, top } of hidden) {
+      try {
+        if (w.isDestroyed()) continue;
+        w.show();
+        if (top) w.setAlwaysOnTop(true, 'screen-saver');
+      } catch {
+        /* closed meanwhile */
+      }
+    }
+    liftSpan();
+  }, INSTALL_BACK_MS).unref();
+}
+
 // The display Z's update screen is on, in screen pixels: the main display in span mode, else the one Z's window is on.
 function updateDisplayRect() {
   try {
@@ -362,8 +397,16 @@ const updates = createUpdates({
   ask,
   notice: (v, manual) => showNotice(v, manual),
   changed: () => sendUpdateState(),
-  handOver: (v) =>
-    handOverToSetup(v, { lang: lang(), dark: nativeTheme.shouldUseDarkColors, name: updatedName(pkg.zReleaseName, v), rect: updateDisplayRect() }),
+  handOver: async (v) => {
+    const up = await handOverToSetup(v, {
+      lang: lang(),
+      dark: nativeTheme.shouldUseDarkColors,
+      name: updatedName(pkg.zReleaseName, v),
+      rect: updateDisplayRect(),
+    });
+    if (up) hideForInstall();
+    return up;
+  },
   prefs,
   savePrefs,
   strings: t,
@@ -1031,7 +1074,7 @@ function spanSetMain(id) {
 // While Z has the focus and is full screen, its window sits above the taskbars (Windows and Linux draw a taskbar
 // over a window that only covers it). Another app taking the focus lets them back.
 function liftSpan() {
-  if (!win || win.isDestroyed() || !span || !span.active()) return;
+  if (installing || !win || win.isDestroyed() || !span || !span.active()) return;
   try {
     win.setAlwaysOnTop(span.full() && win.isFocused(), 'screen-saver');
   } catch {
