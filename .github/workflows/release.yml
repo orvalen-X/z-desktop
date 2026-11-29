@@ -4,8 +4,11 @@
 #
 # Before the draft is made, Orvalen approves the run (environment "release").
 #
-# No secrets and no signing. The build jobs can only read the repository. Only the last job may write,
-# and all it does is attach the files that were just built to a new draft release.
+# No signing. The build jobs can only read the repository. Only the last job may write, and all it does is attach
+# the files that were just built to a new draft release, in two places (O 29.11): the public files-only repo
+# orvalen-X/z-desktop-releases, where Z, Z Setup and the site look from 0.4.8 on, and this repo, where installs of
+# 0.4.7 and older still look until they have moved. Its one secret, Z_RELEASES_TOKEN (environment "release", so only
+# a run Orvalen approved can read it), may write the contents of z-desktop-releases and nothing else.
 name: Release
 
 on:
@@ -101,12 +104,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
+          FILES_REPO: orvalen-X/z-desktop-releases
+          FILES_TOKEN: ${{ secrets.Z_RELEASES_TOKEN }}
         run: |
           set -euo pipefail
           version="$(node -p "require('./package.json').version")"
           tag="v${version}"
-          # Each version is made once. To make a new one, raise "version" in package.json first.
-          if gh release view "$tag" --repo "$REPO" >/dev/null 2>&1; then
+          if [ -z "$FILES_TOKEN" ]; then
+            echo "::error::The secret Z_RELEASES_TOKEN (environment release) is missing, so nothing was made."
+            exit 1
+          fi
+          # Each version is made once, in both places. To make a new one, raise "version" in package.json first.
+          if gh release view "$tag" --repo "$REPO" >/dev/null 2>&1 || GH_TOKEN="$FILES_TOKEN" gh release view "$tag" --repo "$FILES_REPO" >/dev/null 2>&1; then
             echo "::error::A release named $tag already exists. Raise the version in package.json first."
             exit 1
           fi
@@ -131,4 +140,7 @@ jobs:
             cat out/SHA256SUMS.txt
             echo '```'
           } > notes.md
+          # The files repo first: it is the one everything reads from 0.4.8 on. Its tag sits on that repo's own
+          # main (a README), so no commit of this repo, and no author in it, is shown there.
+          GH_TOKEN="$FILES_TOKEN" gh release create "$tag" out/* --repo "$FILES_REPO" --draft --title "Z ${version}" --notes-file notes.md
           gh release create "$tag" out/* --repo "$REPO" --draft --target "$SHA" --title "Z ${version}" --notes-file notes.md

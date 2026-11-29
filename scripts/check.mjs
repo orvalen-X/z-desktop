@@ -154,10 +154,21 @@ test('updates: install on Windows and AppImage, notice on Mac and DEB, nothing i
   assert.equal(upd.updateMode({ platform: 'darwin', isPackaged: true }), 'notify');
   assert.equal(upd.updateMode({ platform: 'win32', isPackaged: false }), 'off');
 });
+test('updates: every reader and the release run use the one files repo, z-desktop-releases (O 29.11)', () => {
+  const pkgJson = require('../package.json');
+  assert.deepEqual(pkgJson.build.publish.map((p) => `${p.provider}:${p.owner}/${p.repo}`), ['github:orvalen-X/z-desktop-releases']);
+  assert.equal(upd.RELEASES_API, 'https://api.github.com/repos/orvalen-X/z-desktop-releases/releases/latest');
+  assert.equal(upd.RELEASES_PAGE, 'https://github.com/orvalen-X/z-desktop-releases/releases/');
+  assert.ok(readFileSyncSafe('installer/setup.go').includes('releaseLatest = "https://github.com/orvalen-X/z-desktop-releases/releases/latest"'));
+  const wf = readFileSyncSafe('.github/workflows/release.yml');
+  assert.ok(wf.includes('FILES_REPO: orvalen-X/z-desktop-releases') && wf.includes('FILES_TOKEN: ${{ secrets.Z_RELEASES_TOKEN }}'));
+  assert.ok(/GH_TOKEN="\$FILES_TOKEN" gh release create "\$tag" out\/\* --repo "\$FILES_REPO" --draft /.test(wf), 'files repo draft');
+  assert.ok(/gh release create "\$tag" out\/\* --repo "\$REPO" --draft --target "\$SHA"/.test(wf), 'old installs still find it here');
+});
 test('updates: download link stays on the Releases page', () => {
-  const ok = 'https://github.com/orvalen-X/z-desktop/releases/tag/v0.2.1';
+  const ok = 'https://github.com/orvalen-X/z-desktop-releases/releases/tag/v0.2.1';
   assert.equal(upd.safeReleaseUrl(ok), ok);
-  for (const bad of ['https://evil.com/z.dmg', 'https://github.com/orvalen-X/z-desktop-evil/releases/', 'file:///x', null])
+  for (const bad of ['https://evil.com/z.dmg', 'https://github.com/orvalen-X/z-desktop/releases/tag/v0.2.1', 'https://github.com/orvalen-X/z-desktop-releases-evil/releases/', 'file:///x', null])
     assert.equal(upd.safeReleaseUrl(bad), upd.RELEASES_PAGE + 'latest', String(bad));
 });
 
@@ -166,7 +177,7 @@ async function noticeFlow() {
   const prefs = {};
   const shown = [];
   const opened = [];
-  let release = { tag_name: 'v0.2.1', html_url: 'https://github.com/orvalen-X/z-desktop/releases/tag/v0.2.1' };
+  let release = { tag_name: 'v0.2.1', html_url: 'https://github.com/orvalen-X/z-desktop-releases/releases/tag/v0.2.1' };
   let answer = 1;
   const u = upd.createUpdates({
     app: { isPackaged: true },

@@ -1,6 +1,6 @@
 // Builds Z Setup (installer/), the small branded program the site offers: dist/Z-Setup.exe.
 // It always installs the newest release, so the same name works from every release
-// (https://github.com/orvalen-X/z-desktop/releases/latest/download/Z-Setup.exe).
+// (https://github.com/orvalen-X/z-desktop-releases/releases/latest/download/Z-Setup.exe).
 // The same file is also saved under the release's name and number, e.g. dist/Z-DNA-0.3.5.exe (O): the download
 // page offers that one, so the downloaded file says which version it installs. Z-Setup.exe stays for old links.
 // x64 only: Windows on ARM runs it as it runs the full x64 installer it downloads.

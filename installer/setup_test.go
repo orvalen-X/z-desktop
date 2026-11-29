@@ -236,7 +236,7 @@ func TestOnlyGitHubHostsOverHttps(t *testing.T) {
 			t.Fatal("allowed", s)
 		}
 	}
-	if releaseLatest != "https://github.com/orvalen-X/z-desktop/releases/latest" {
+	if releaseLatest != "https://github.com/orvalen-X/z-desktop-releases/releases/latest" {
 		t.Fatal("release base moved")
 	}
 }
