@@ -114,11 +114,23 @@ jobs:
             echo "::error::The secret Z_RELEASES_TOKEN (environment release) is missing, so nothing was made."
             exit 1
           fi
-          # Each version is made once, in both places. To make a new one, raise "version" in package.json first.
-          if gh release view "$tag" --repo "$REPO" >/dev/null 2>&1 || GH_TOKEN="$FILES_TOKEN" gh release view "$tag" --repo "$FILES_REPO" >/dev/null 2>&1; then
-            echo "::error::A release named $tag already exists. Raise the version in package.json first."
-            exit 1
-          fi
+          # Each version is published once, in both places. To make a new one, raise "version" in package.json first.
+          # A draft left from a run that stopped half-way (Closure-old S1 on #40) is not a release yet: it is removed
+          # here (a draft has no tag), so running again makes both drafts afresh.
+          clear_draft() { # repo token
+            local state
+            state="$(GH_TOKEN="$2" gh release view "$tag" --repo "$1" --json isDraft --jq .isDraft 2>/dev/null || true)"
+            if [ "$state" = "false" ]; then
+              echo "::error::Release $tag is already published in $1. Raise the version in package.json first."
+              exit 1
+            fi
+            if [ "$state" = "true" ]; then
+              echo "Removing the unfinished draft $tag in $1."
+              GH_TOKEN="$2" gh release delete "$tag" --repo "$1" --yes
+            fi
+          }
+          clear_draft "$FILES_REPO" "$FILES_TOKEN"
+          clear_draft "$REPO" "$GH_TOKEN"
           cat out/SHA256SUMS-*.txt > out/SHA256SUMS.txt
           rm out/SHA256SUMS-*.txt
           ls -l out
