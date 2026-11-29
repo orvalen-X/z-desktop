@@ -208,6 +208,8 @@ func (u *UpdateWatch) Run() string {
 			log("Z is open")
 			return "ok"
 		}
+		// While the installer still runs, this phase has no limit of its own: the window's UpdateHardCap closes it
+		// (guardWindow), so a stuck installer never keeps it on the screen (Audit-2 r3 NIT on #49).
 		u.Report(UpdateState{Phase: "op", P: 0.95})
 		if u.Sys.InstallerRunning() {
 			runningAt = now
