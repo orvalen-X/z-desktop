@@ -1,8 +1,10 @@
 # Makes a new version of Z for desktop and publishes it, in one place only: the public files-only repo
 # orvalen-X/z-desktop-releases, where Z, Z Setup and the download page look (O 29.11: "one place, straight to live").
 # Orvalen starts this by hand from main (Actions -> Release -> Run workflow) and approves the run (environment
-# "release"); that approval is the publish. Nothing is released in this repo any more: installs of 0.4.7 and older
-# find 0.4.8 here (already published), and from 0.4.8 on they look in z-desktop-releases.
+# "release"); that approval is the publish, so the run first checks that every file the apps, Z Setup and the
+# download page need is there (scripts/release-preflight.mjs), or publishes nothing. Nothing is released in this repo
+# any more: installs of 0.4.7 and older find the last version published here (0.4.9), and from 0.4.8 on every
+# version looks in z-desktop-releases.
 #
 # No signing. The build jobs can only read the repository. Only the last job writes, and only to z-desktop-releases,
 # with its one secret Z_RELEASES_TOKEN (environment "release", so only a run Orvalen approved can read it), which may
@@ -133,6 +135,8 @@ jobs:
           cat out/SHA256SUMS-*.txt > out/SHA256SUMS.txt
           rm out/SHA256SUMS-*.txt
           ls -l out
+          # Straight to live, so a missing installer, update file or checksum stops the run here (Closure-old S1 on #46).
+          node scripts/release-preflight.mjs out "$version" "$(node -p "String(require('./package.json').zReleaseName || '').trim()")"
           # What is new, from notes/<version>.json (npm run check requires it, five languages): English as a list for
           # the page, and every language as one line in a z-notes block, which the update screen shows in the
           # person's language (O 28.11).

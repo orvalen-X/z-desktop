@@ -167,8 +167,41 @@ test('updates: every reader and the release run use the one files repo, z-deskto
   assert.equal((wf.match(/gh release (create|edit)/g) || []).length, 2, 'nothing else is released');
   assert.ok(!/--repo "\$REPO"|github\.token|contents: write/.test(wf), 'this repo is never written; installs of 0.4.7 and older find 0.4.8 here');
   assert.equal((wf.match(/--title "\$title"/g) || []).length, 1, 'the release carries the release name');
+  assert.ok(/rm out\/SHA256SUMS-\*\.txt\n\s+ls -l out\n(\s+#[^\n]*\n)\s+node scripts\/release-preflight\.mjs out "\$version" /.test(wf) && wf.indexOf('release-preflight') < wf.indexOf('gh release create'), 'every file checked before anything is published');
   assert.ok(wf.includes("n ? 'Z - ' + n : 'Z ' + require('./package.json').version") && pkgJson.zReleaseName === 'DNA', 'title "Z - DNA", the site adds the number (O 29.11)');
   assert.ok(wf.includes('clear_draft "$FILES_REPO" "$FILES_TOKEN"') && !wf.includes('clear_draft "$REPO"') && /if \[ "\$state" = "false" \]; then/.test(wf), 'published: refused; draft: removed and made again');
+});
+test('release: nothing goes live without every installer, update file and checksum (Closure-old S1 on #46)', async () => {
+  const { mkdtempSync, writeFileSync, rmSync } = require('node:fs');
+  const { tmpdir } = require('node:os');
+  const { join } = require('node:path');
+  const { createHash } = require('node:crypto');
+  const { preflight } = await import('./release-preflight.mjs');
+  const dir = mkdtempSync(join(tmpdir(), 'zrel-'));
+  try {
+    const put = (f, body) => writeFileSync(join(dir, f), body);
+    const files = { 'Z-Web-Setup-0.5.0.exe': 'w', 'z-desktop-0.5.0-x64.nsis.7z': 'a', 'z-desktop-0.5.0-arm64.nsis.7z': 'b', 'Z-Setup.exe': 's', 'Z-DNA-0.5.0.exe': 'd', 'Z-0.5.0-x86_64.AppImage': 'l' };
+    for (const [f, b] of Object.entries(files)) put(f, b);
+    put('latest.yml', 'version: 0.5.0\nfiles:\n  - url: Z-Web-Setup-0.5.0.exe\npath: Z-Web-Setup-0.5.0.exe\n');
+    put('latest-linux.yml', 'version: 0.5.0\nfiles:\n  - url: Z-0.5.0-x86_64.AppImage\npath: Z-0.5.0-x86_64.AppImage\n');
+    const sums = () => Object.entries(files).map(([f, b]) => `${createHash('sha256').update(b).digest('hex')}  ${f}`).join('\n') + '\n';
+    put('SHA256SUMS.txt', sums());
+    assert.deepEqual(preflight(dir, '0.5.0', 'DNA'), []);
+    assert.ok(preflight(dir, '0.5.1', 'DNA').some((p) => /latest\.yml is for 0\.5\.0/.test(p)), 'another version');
+    assert.ok(preflight(dir, '0.5.0', 'Helix').some((p) => /Z-Helix-0\.5\.0\.exe/.test(p)), 'the named installer');
+    rmSync(join(dir, 'Z-Setup.exe'));
+    assert.ok(preflight(dir, '0.5.0', 'DNA').some((p) => /Z-Setup\.exe is missing/.test(p)));
+    put('Z-Setup.exe', 's');
+    put('latest.yml', 'version: 0.5.0\npath: Z-Web-Setup-0.5.9.exe\n');
+    assert.ok(preflight(dir, '0.5.0', 'DNA').some((p) => /names Z-Web-Setup-0\.5\.9\.exe/.test(p)), 'every file the update names');
+    put('latest.yml', 'version: 0.5.0\npath: Z-Web-Setup-0.5.0.exe\n');
+    put('Z-Setup.exe', 'changed');
+    assert.ok(preflight(dir, '0.5.0', 'DNA').some((p) => /wrong SHA-256 for Z-Setup\.exe/.test(p)));
+    rmSync(join(dir, 'latest-linux.yml'));
+    assert.ok(preflight(dir, '0.5.0', 'DNA').some((p) => /latest-linux\.yml is missing/.test(p)));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 test('updates: download link stays on the Releases page', () => {
   const ok = 'https://github.com/orvalen-X/z-desktop-releases/releases/tag/v0.2.1';
