@@ -133,6 +133,7 @@ type UpdateSys interface {
 	Launch(exe string) error            // opens Z, with no arguments
 	InstallerRunning() bool             // the update's installer (run by Z's updater from its pending folder) still runs
 	ZWaiting() bool                     // the new Z has started and waits for this screen to end (minshow.go)
+	ZBooted() bool                      // the new Z has drawn its boot screen (minshow.go)
 }
 
 // UpdateState is what the page draws: the phase and 0..1.
@@ -160,17 +161,20 @@ type UpdateWatch struct {
 }
 
 // The hand-over to Z's boot screen (O 29.11): the page's Z grows into the boot screen's Z (MorphTime), and the screen
-// stays over the new Z until that is done and Z's window has been up PaintTime (it shows its plain base color for a
-// moment before its boot screen), so the two Z sit on each other and nothing in between shows.
+// stays over the new Z until that is done and Z says it has drawn its boot screen (booted-<pid>, src/setuphold.js;
+// before that its window shows its plain base color), so the two Z sit on each other and nothing in between shows.
+// A Z that never says so (an older one, or one that did not wait) still ends this screen PaintCap after its window
+// came up (Closure-old M1).
 const (
 	MorphTime = 900 * time.Millisecond
-	PaintTime = 600 * time.Millisecond
+	PaintCap  = 5 * time.Second
 )
 
 const (
 	updateStart = 0.10 // where Z's update screen handed over
 	updateTau   = 14 * time.Second
 	updateTick  = 250 * time.Millisecond
+	bootTick    = 50 * time.Millisecond // while the Z grows: this screen goes within a frame or three of Z's boot screen
 )
 
 // installShare: the bar while the installer runs, slow and natural, from 10% towards 90% (about 30 seconds in
@@ -250,13 +254,18 @@ func (u *UpdateWatch) Run() string {
 			if zShownAt.IsZero() {
 				zShownAt = now
 			}
-			if now.Sub(goAt) < MorphTime || now.Sub(zShownAt) < PaintTime {
+			booted := u.Sys.ZBooted()
+			if now.Sub(goAt) < MorphTime || (!booted && now.Sub(zShownAt) < PaintCap) {
 				// the Z grows into Z's boot screen, and Z paints it under this screen
-				u.Sleep(updateTick)
+				u.Sleep(bootTick)
 				continue
 			}
 			u.Report(UpdateState{Phase: "ok", P: 1})
-			log("Z is open")
+			if booted {
+				log("Z is open")
+			} else {
+				log("Z is open (it did not say its boot screen was drawn)")
+			}
 			return "ok"
 		}
 		// While the installer still runs, this phase has no limit of its own: the window's UpdateHardCap closes it

@@ -138,6 +138,7 @@ type winUpdateSys struct{ dir string }
 
 func (winUpdateSys) InstalledExe(version string) string { exe, _ := findZ(version); return exe }
 func (s winUpdateSys) ZWaiting() bool                   { return zWaiting(s.dir) }
+func (s winUpdateSys) ZBooted() bool                    { return zBooted(s.dir) }
 func (winUpdateSys) AnyZ() string                       { return findInstalledZ() }
 func (winUpdateSys) WindowShown(exe string) bool        { return zWindowShown(exe) }
 

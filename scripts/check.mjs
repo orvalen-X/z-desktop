@@ -351,7 +351,9 @@ test('autostart: Windows registers with --autostart, Mac without arguments', () 
 // ---------- the page API: only these names, and the release name travels with the version ----------
 test('preload exposes only the full-screen, autostart, display, extend and update calls', () => {
   const src = readFileSyncSafe('src/preload.js');
-  for (const ch of src.match(/'zd:[a-z:]+'/g)) assert.ok(["'zd:fs'", "'zd:fs:get'", "'zd:fs:set'", "'zd:fs:toggle'", "'zd:autostart:get'", "'zd:autostart:set'", "'zd:displays'", "'zd:displays:get'", "'zd:displays:identify'", "'zd:displays:settings'", "'zd:displays:surface'", "'zd:displays:main'", "'zd:desks:set'", "'zd:lock'", "'zd:lock:get'", "'zd:lock:set'", "'zd:lock:request'", "'zd:lock:activity'", "'zd:window:send'", "'zd:window:arrived'", "'zd:window:receive'", "'zd:window:drag'", "'zd:window:drop'", "'zd:window:live'", "'zd:span:get'", "'zd:span:set'", "'zd:span:ready'", "'zd:span:origin'", "'zd:keys:get'", "'zd:keys:set'", "'zd:keys:oslock'", "'zd:update'", "'zd:update:get'", "'zd:update:install'"].includes(ch), ch);
+  for (const ch of src.match(/'zd:[a-z:]+'/g)) assert.ok(["'zd:fs'", "'zd:fs:get'", "'zd:fs:set'", "'zd:fs:toggle'", "'zd:autostart:get'", "'zd:autostart:set'", "'zd:displays'", "'zd:displays:get'", "'zd:displays:identify'", "'zd:displays:settings'", "'zd:displays:surface'", "'zd:displays:main'", "'zd:desks:set'", "'zd:lock'", "'zd:lock:get'", "'zd:lock:set'", "'zd:lock:request'", "'zd:lock:activity'", "'zd:window:send'", "'zd:window:arrived'", "'zd:window:receive'", "'zd:window:drag'", "'zd:window:drop'", "'zd:window:live'", "'zd:span:get'", "'zd:span:set'", "'zd:span:ready'", "'zd:span:origin'", "'zd:keys:get'", "'zd:keys:set'", "'zd:keys:oslock'", "'zd:update'", "'zd:update:get'", "'zd:update:install'", "'zd:painted'"].includes(ch), ch);
+  // zd:painted is sent by the preload itself, never offered to the page (Z Setup's screen, Closure-old M1 on 0.4.23)
+  assert.ok(!/zd:painted'[^\n]*\n?[^\n]*exposeInMainWorld/.test(src) && (src.match(/zd:painted/g) || []).length === 1);
   assert.ok(/api: 11,/.test(src), 'api 11');
   assert.ok(!/require\('(?!electron')/.test(src), 'preload requires only electron');
 });
@@ -1883,8 +1885,19 @@ test('install screen minimum: the new Z waits while Z Setup holds, never for a s
   assert.equal(await waitForSetup(opts({ tempDir: () => { throw new Error('x'); } })), 'none', 'never throws');
   fs.rmSync(base, { recursive: true, force: true });
   const main = readFileSyncSafe('src/main.js');
-  assert.ok(/app\.whenReady\(\)\.then\(async \(\) => \{\n(\s+\/\/[^\n]*\n)?\s+await waitForSetup\(\{ platform: process\.platform, packaged: app\.isPackaged, tempDir: \(\) => app\.getPath\('temp'\), pid: process\.pid, fs,/.test(main), 'before any window of Z');
-  assert.ok(readFileSyncSafe('src/handover.js').includes('/^(ready|back|waiting)-\\d+$/'), "an earlier update's marks are cleaned");
+  assert.ok(/app\.whenReady\(\)\.then\(async \(\) => \{\n(\s+\/\/[^\n]*\n)?\s+const held = await waitForSetup\(\{ platform: process\.platform, packaged: app\.isPackaged, tempDir: \(\) => app\.getPath\('temp'\), pid: process\.pid, fs,/.test(main), 'before any window of Z');
+  assert.ok(readFileSyncSafe('src/handover.js').includes('/^(ready|back|waiting|booted)-\\d+$/'), "an earlier update's marks are cleaned");
+  // the new Z tells Z Setup when its first frame is drawn, only after it waited, only from Z's own view (Closure-old M1)
+  const { tellBooted } = require('../src/setuphold.js');
+  const b2 = fs.mkdtempSync(path.join(os.tmpdir(), 'zboot-'));
+  fs.mkdirSync(path.join(b2, 'ZSetup'));
+  tellBooted({ tempDir: () => b2, pid: 42, fs });
+  assert.ok(fs.existsSync(path.join(b2, 'ZSetup', 'booted-42')));
+  tellBooted({ tempDir: () => path.join(b2, 'nope'), pid: 42, fs }); // no folder: quiet
+  fs.rmSync(b2, { recursive: true, force: true });
+  assert.ok(main.includes("if (held === 'waited') tellSetupWhenPainted();"), 'only after Z waited for Z Setup');
+  assert.ok(/if \(!wc \|\| event\.sender !== wc \|\| event\.senderFrame !== wc\.mainFrame\) return;\n\s+ipcMain\.removeListener\('zd:painted', onPainted\);/.test(main), "Z's own view, once");
+  assert.ok(readFileSyncSafe('src/preload.js').includes("requestAnimationFrame(() => requestAnimationFrame(() => ipcRenderer.send('zd:painted')))"), 'two frames after the page is parsed');
 });
 test('hand-over: the update installs after it, whatever it answered; packed for Windows and built first', async () => {
   const main = readFileSyncSafe('src/main.js');
