@@ -47,7 +47,13 @@
           ]
         }
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "extraResources": [
+        {
+          "from": "build/zsetup/ZSetup.exe",
+          "to": "ZSetup.exe"
+        }
+      ]
     },
     "nsis": {
       "oneClick": true,
