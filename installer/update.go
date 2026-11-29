@@ -131,6 +131,7 @@ type UpdateSys interface {
 	AnyZ() string                       // Z.exe of whatever version is installed, or ""
 	WindowShown(exe string) bool        // a window of this Z.exe is on the screen
 	Launch(exe string) error            // opens Z, with no arguments
+	InstallerRunning() bool             // the update's installer (run by Z's updater from its pending folder) still runs
 }
 
 // UpdateState is what the page draws: the phase and 0..1.
@@ -148,7 +149,8 @@ type UpdateWatch struct {
 	Now      func() time.Time
 	Sleep    func(time.Duration)
 	Report   func(UpdateState)
-	Limit    time.Duration // the new version must be installed by then (0 = 3 minutes)
+	Limit    time.Duration // the new version should be installed by then (0 = 3 minutes)
+	Extra    time.Duration // ...or, while the installer still runs (a slow disk, a virus scan), by Limit+Extra (0 = 2 minutes)
 	OpenWait time.Duration // installed, but the installer did not open Z by then: open it ourselves (0 = 45s)
 	Log      func(string)
 }
@@ -167,9 +169,12 @@ func installShare(el time.Duration) float64 {
 
 // Run returns "ok" when the new Z is on the screen (or was opened and given time to appear), "late" otherwise.
 func (u *UpdateWatch) Run() string {
-	limit, openWait := u.Limit, u.OpenWait
+	limit, extra, openWait := u.Limit, u.Extra, u.OpenWait
 	if limit == 0 {
 		limit = 3 * time.Minute
+	}
+	if extra == 0 {
+		extra = 2 * time.Minute
 	}
 	if openWait == 0 {
 		openWait = 45 * time.Second
@@ -181,7 +186,7 @@ func (u *UpdateWatch) Run() string {
 	}
 	start := u.Now()
 	exe := ""
-	var installedAt, launchedAt time.Time
+	var installedAt, launchedAt, runningAt time.Time
 	for {
 		now := u.Now()
 		if exe == "" {
@@ -191,7 +196,7 @@ func (u *UpdateWatch) Run() string {
 			}
 		}
 		if exe == "" {
-			if now.Sub(start) > limit {
+			if el := now.Sub(start); el > limit+extra || (el > limit && !u.Sys.InstallerRunning()) {
 				return u.late()
 			}
 			u.Report(UpdateState{Phase: "in", P: installShare(now.Sub(start))})
@@ -204,9 +209,12 @@ func (u *UpdateWatch) Run() string {
 			return "ok"
 		}
 		u.Report(UpdateState{Phase: "op", P: 0.95})
+		if u.Sys.InstallerRunning() {
+			runningAt = now
+		}
 		switch {
-		case launchedAt.IsZero() && now.Sub(installedAt) > openWait:
-			// the installer normally opens Z itself; it did not, so open it
+		case launchedAt.IsZero() && now.Sub(installedAt) > openWait && now.Sub(runningAt) > 20*time.Second:
+			// the installer opens Z itself when it ends; it ended a while ago and did not, so open it
 			log("Z did not open by itself: opening it")
 			if err := u.Sys.Launch(exe); err != nil {
 				log("could not open Z: " + err.Error())
@@ -221,12 +229,20 @@ func (u *UpdateWatch) Run() string {
 }
 
 // late: says so (the page shows it for a few seconds), opens the Z that is installed, and waits for its window.
+// Never while the installer still runs: Z would start from a half-replaced folder, or the installer would close it
+// (Closure-old M1 on #49). Then the installer opens Z itself when it ends.
 func (u *UpdateWatch) late() string {
 	if u.Log != nil {
 		u.Log("the new version was not installed in time")
 	}
 	u.Report(UpdateState{Phase: "late", P: 1})
 	u.Sleep(5 * time.Second)
+	if u.Sys.InstallerRunning() {
+		if u.Log != nil {
+			u.Log("the installer still runs: it opens Z when it ends")
+		}
+		return "late"
+	}
 	z := u.Sys.AnyZ()
 	if z == "" {
 		return "late"
@@ -245,11 +261,11 @@ func (u *UpdateWatch) late() string {
 
 // The window has no frame, no buttons and is above everything, so it must close by itself whatever happens:
 // within UpdateShownWait if its page never says it is up (Z installs anyway after 5 seconds), and after
-// UpdateHardCap in any case (longer than the longest watch: 3 minutes to install, then 45 + 30 seconds for Z to
-// open). Audit-2 F1 on #49.
+// UpdateHardCap in any case (longer than the longest watch: 5 minutes to install, then up to 45 + 20 + 30 seconds
+// for Z to open). Audit-2 F1 on #49.
 const (
 	UpdateShownWait = 15 * time.Second
-	UpdateHardCap   = 6 * time.Minute
+	UpdateHardCap   = 8 * time.Minute
 )
 
 // guardWindow arranges both limits. after is time.AfterFunc in the program; shown tells whether the page said it

@@ -66,7 +66,10 @@ type fakeUpd struct {
 	launchErr error
 	shownOld  bool
 	anyZ      string
+	instUntil time.Duration // the installer runs until then (0 = not running)
 }
+
+func (f *fakeUpd) InstallerRunning() bool { return f.instUntil > 0 && f.now.Sub(f.start) < f.instUntil }
 
 func (f *fakeUpd) InstalledExe(v string) string {
 	if f.installAt > 0 && f.now.Sub(f.start) >= f.installAt {
@@ -133,7 +136,7 @@ func TestUpdateWatchOpensZWhenTheInstallerDidNot(t *testing.T) {
 		t.Fatalf("got %s, launched %v", got, f.launched)
 	}
 	if d := f.now.Sub(f.installed); d < 45*time.Second || d > 47*time.Second {
-		t.Fatalf("opened after %v, want about 45s after the install", d)
+		t.Fatalf("opened after %v, want about 45s after the install (no installer running)", d)
 	}
 }
 
@@ -191,7 +194,32 @@ func TestGuardWindowAlwaysCloses(t *testing.T) {
 	if closes, _ := run(true); closes != 1 {
 		t.Fatalf("a page that is up still closes at the cap: %d", closes)
 	}
-	if UpdateHardCap <= 3*time.Minute+5*time.Second+45*time.Second+30*time.Second {
+	if UpdateHardCap <= 5*time.Minute+45*time.Second+20*time.Second+30*time.Second+time.Second {
 		t.Fatal("the cap must be longer than the longest watch")
+	}
+}
+
+func TestUpdateWatchNeverOpensZWhileTheInstallerRuns(t *testing.T) {
+	// slow install: still running at 3 minutes, done at 4; the watch keeps going and Z opens normally
+	f := &fakeUpd{instUntil: 4*time.Minute + 10*time.Second, installAt: 4 * time.Minute, showAt: 15 * time.Second, anyZ: `C:\Z\Z.exe`}
+	if got, _ := runWatch(f); got != "ok" || len(f.launched) != 0 {
+		t.Fatalf("slow install: got %s, launched %v", got, f.launched)
+	}
+	// stuck installer: past 5 minutes it is still running: says so, and does not open Z
+	f = &fakeUpd{instUntil: time.Hour, anyZ: `C:\Z\Z.exe`}
+	got, states := runWatch(f)
+	if got != "late" || len(f.launched) != 0 {
+		t.Fatalf("stuck installer: got %s, launched %v", got, f.launched)
+	}
+	if d := f.now.Sub(f.start); d < 5*time.Minute || d > 5*time.Minute+10*time.Second {
+		t.Fatalf("gave up after %v, want 5 minutes", d)
+	}
+	if states[len(states)-1].Phase != "late" {
+		t.Fatal("the page was told")
+	}
+	// installed, the installer still finishing past the open wait: it opens Z itself, so we do not
+	f = &fakeUpd{installAt: 10 * time.Second, instUntil: 70 * time.Second, showAt: 66 * time.Second}
+	if got, _ := runWatch(f); got != "ok" || len(f.launched) != 0 {
+		t.Fatalf("installer finishing: got %s, launched %v", got, f.launched)
 	}
 }
