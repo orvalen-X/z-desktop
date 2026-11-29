@@ -5,3 +5,4 @@ out/
 *.log
 dist-full/
 installer/*.syso
+build/zsetup/

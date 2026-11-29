@@ -32,7 +32,7 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - { name: Windows, os: windows-latest, cmd: npm run dist:win && npm run dist:setup }
+          - { name: Windows, os: windows-latest, cmd: npm run dist:setup && npm run dist:win }
           - { name: macOS, os: macos-latest, cmd: npx electron-builder --mac --publish never }
           - { name: Linux, os: ubuntu-latest, cmd: npx electron-builder --linux --publish never }
     steps:

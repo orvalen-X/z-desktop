@@ -108,7 +108,7 @@ function updateMode({ platform, isPackaged, appImage }) {
   return 'notify';
 }
 
-function createUpdates({ app, version, platform, env, fetchLatest, openExternal, ask, notice, prefs, savePrefs, strings, log }) {
+function createUpdates({ app, version, platform, env, fetchLatest, openExternal, ask, notice, handOver, prefs, savePrefs, strings, log }) {
   const mode = updateMode({ platform, isPackaged: app.isPackaged, appImage: !!env.APPIMAGE });
   let timer = null;
   let updater = null;
@@ -170,12 +170,27 @@ function createUpdates({ app, version, platform, env, fetchLatest, openExternal,
     return updater;
   }
 
+  // Installs v and Z opens again by itself (silent install). First the screen of the install is handed over, when
+  // the app can (layer 3, O 29.11: on Windows, Z Setup shows it from 10% while Z is closed; main.js handOver);
+  // whatever happens there, the install goes ahead, exactly as before.
+  function install(v) {
+    const go = () => getUpdater().quitAndInstall(true, true);
+    if (!handOver) return go();
+    let p;
+    try {
+      p = Promise.resolve(handOver(v));
+    } catch (e) {
+      p = Promise.reject(e);
+    }
+    p.catch((e) => log('hand-over failed', e && e.message)).then(go);
+  }
+
   async function onDownloaded(v, again = false) {
     if (!v) return;
     if (installWhenReady) {
       readyVersion = v;
       if (onProgress) onProgress(100);
-      setTimeout(() => updater.quitAndInstall(true, true), HANDOFF_MS);
+      setTimeout(() => install(v), HANDOFF_MS);
       return;
     }
     if (readyVersion === v && !again) return;
@@ -187,7 +202,7 @@ function createUpdates({ app, version, platform, env, fetchLatest, openExternal,
     const s = strings();
     const choice = await ask('info', s.updReadyTitle.replace('{v}', v), s.updReadyBody, [s.updRestart, s.updLater]);
     // Silent install, then Z opens again by itself.
-    if (choice === 0) updater.quitAndInstall(true, true);
+    if (choice === 0) install(v);
   }
 
   async function checkInstall(manual) {
@@ -238,8 +253,7 @@ function createUpdates({ app, version, platform, env, fetchLatest, openExternal,
       if (installing) return true;
       installing = true;
       if (onProgress) onProgress(100);
-      const u = getUpdater();
-      setTimeout(() => u.quitAndInstall(true, true), HANDOFF_MS);
+      setTimeout(() => install(readyVersion), HANDOFF_MS);
       return true;
     }
     installWhenReady = true;

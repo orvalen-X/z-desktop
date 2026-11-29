@@ -20,6 +20,7 @@ const { createSpan } = require('./span');
 const { randomBytes } = require('node:crypto');
 const { createNavigationGuard, isPageFile, noticeAction, updatedAction } = require('./navGuard');
 const { justUpdated, updatedNotes, updatedName } = require('./updated');
+const { createHandOver } = require('./handover');
 const { createWinKeys, isLeaveFullscreen } = require('./winKeys');
 const { createErrorLog } = require('./errorLog');
 const pkg = require('../package.json');
@@ -319,6 +320,31 @@ async function fetchLatestRelease() {
   return res.json();
 }
 
+// Layer 3 (O 29.11): on Windows, Z Setup shows the install from 10% while Z is closed (handover.js).
+const handOverToSetup = createHandOver({
+  platform: process.platform,
+  packaged: app.isPackaged,
+  resourcesPath: process.resourcesPath,
+  tempDir: () => app.getPath('temp'),
+  pid: process.pid,
+  fs,
+  spawn,
+  log: (...a) => console.warn('[z-desktop]', ...a),
+});
+
+// The display Z's update screen is on, in screen pixels: the main display in span mode, else the one Z's window is on.
+function updateDisplayRect() {
+  try {
+    const id = span && span.active() ? span.mainId() : null;
+    const d =
+      (id && screen.getAllDisplays().find((x) => String(x.id) === id)) ||
+      (win && !win.isDestroyed() ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay());
+    return typeof screen.dipToScreenRect === 'function' ? screen.dipToScreenRect(null, d.bounds) : d.bounds;
+  } catch {
+    return null;
+  }
+}
+
 const updates = createUpdates({
   app,
   version: app.getVersion(),
@@ -328,6 +354,8 @@ const updates = createUpdates({
   openExternal: (url) => shell.openExternal(url),
   ask,
   notice: (v, manual) => showNotice(v, manual),
+  handOver: (v) =>
+    handOverToSetup(v, { lang: lang(), dark: nativeTheme.shouldUseDarkColors, name: updatedName(pkg.zReleaseName, v), rect: updateDisplayRect() }),
   prefs,
   savePrefs,
   strings: t,
