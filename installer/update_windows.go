@@ -48,11 +48,26 @@ func runUpdate(u *UpdateArgs) {
 	}
 	hwnd := windows.HWND(uintptr(w.Window()))
 	coverDisplay(hwnd, u.X, u.Y, u.W, u.H)
+	coverOtherDisplays(screenRect{u.X, u.Y, u.W, u.H}, u.Dark, logf)
 
 	var once sync.Once
 	var shown atomic.Bool
 	var closing sync.Once
 	closeWin := func() { closing.Do(func() { w.Dispatch(func() { w.Terminate() }) }) }
+	// the covers' own life (cover.go, Audit-2 F1 on #56): coverMax at most, gone when late, all of Z Setup gone when Z is back
+	dropCovers := func() { w.Dispatch(removeCovers) }
+	time.AfterFunc(coverMax, dropCovers)
+	go func() {
+		back := backPath(u.Ready)
+		for {
+			if _, err := os.Stat(back); err == nil {
+				logf("Z is back: closing")
+				closeWin()
+				return
+			}
+			time.Sleep(250 * time.Millisecond)
+		}
+	}()
 	guardWindow(func(d time.Duration, f func()) { time.AfterFunc(d, f) }, shown.Load, func() {
 		logf("closing by its own limit")
 		closeWin()
@@ -76,6 +91,9 @@ func runUpdate(u *UpdateArgs) {
 					Now:     time.Now,
 					Sleep:   time.Sleep,
 					Report: func(s UpdateState) {
+						if s.Phase == "late" {
+							dropCovers()
+						}
 						b, _ := json.Marshal(s)
 						eval("zu.state(" + string(b) + ")")
 					},
