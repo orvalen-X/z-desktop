@@ -242,3 +242,23 @@ func (u *UpdateWatch) late() string {
 	}
 	return "late"
 }
+
+// The window has no frame, no buttons and is above everything, so it must close by itself whatever happens:
+// within UpdateShownWait if its page never says it is up (Z installs anyway after 5 seconds), and after
+// UpdateHardCap in any case (longer than the longest watch: 3 minutes to install, then 45 + 30 seconds for Z to
+// open). Audit-2 F1 on #49.
+const (
+	UpdateShownWait = 15 * time.Second
+	UpdateHardCap   = 6 * time.Minute
+)
+
+// guardWindow arranges both limits. after is time.AfterFunc in the program; shown tells whether the page said it
+// is up; close closes the window (safe to call more than once).
+func guardWindow(after func(time.Duration, func()), shown func() bool, close func()) {
+	after(UpdateShownWait, func() {
+		if !shown() {
+			close()
+		}
+	})
+	after(UpdateHardCap, close)
+}

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"unsafe"
@@ -48,10 +49,18 @@ func runUpdate(u *UpdateArgs) {
 	coverDisplay(hwnd, u.X, u.Y, u.W, u.H)
 
 	var once sync.Once
+	var shown atomic.Bool
+	var closing sync.Once
+	closeWin := func() { closing.Do(func() { w.Dispatch(func() { w.Terminate() }) }) }
+	guardWindow(func(d time.Duration, f func()) { time.AfterFunc(d, f) }, shown.Load, func() {
+		logf("closing by its own limit")
+		closeWin()
+	})
 	eval := func(js string) { w.Dispatch(func() { w.Eval(js) }) }
 	// The page has drawn its first frame: tell Z (it then installs), and start following the install.
 	must(w.Bind("zuShown", func() {
 		once.Do(func() {
+			shown.Store(true)
 			if f, err := os.OpenFile(u.Ready, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600); err == nil {
 				f.Close()
 			} else {
@@ -70,7 +79,7 @@ func runUpdate(u *UpdateArgs) {
 					Log: func(s string) { logf("%s", s) },
 				}
 				watch.Run()
-				w.Dispatch(func() { w.Terminate() })
+				closeWin()
 			}()
 		})
 	}))
