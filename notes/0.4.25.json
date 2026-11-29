@@ -1,34 +1,34 @@
 {
   "en": [
-    "On Windows, from the next update on, the install screen takes over from Z's update screen with no empty moment in between"
+    "On Windows, from the next update on, the install screen keeps drawing while Z's update screen is still over it"
   ],
   "he": [
-    "ב-Windows, מהעדכון הבא, מסך ההתקנה מחליף את מסך העדכון של Z בלי רגע ריק באמצע"
+    "ב-Windows, מהעדכון הבא, מסך ההתקנה ממשיך להצטייר גם כשמסך העדכון של Z עוד מעליו"
   ],
   "es": [
-    "En Windows, desde la próxima actualización, la pantalla de instalación sustituye a la de actualización de Z sin un momento vacío"
+    "En Windows, desde la próxima actualización, la pantalla de instalación sigue dibujándose bajo la de actualización de Z"
   ],
   "ar": [
-    "على Windows، بدءًا من التحديث القادم، تحل شاشة التثبيت محل شاشة تحديث Z دون لحظة فارغة بينهما"
+    "على Windows، بدءًا من التحديث القادم، تواصل شاشة التثبيت الرسم وشاشة تحديث Z ما زالت فوقها"
   ],
   "ru": [
-    "В Windows со следующего обновления экран установки сменяет экран обновления Z без пустого момента между ними"
+    "В Windows со следующего обновления экран установки продолжает отрисовываться, пока над ним ещё экран обновления Z"
   ],
   "fixes": {
     "en": [
-      "The install screen keeps drawing while Z's window is still over it, and the taskbar no longer shows over Z as it hands over"
+      "From the next update on, Z hides its windows before it lets go of the top, so the taskbar is not drawn over Z"
     ],
     "he": [
-      "מסך ההתקנה ממשיך להצטייר גם כשחלון Z עוד מעליו, ושורת המשימות כבר לא מופיעה מעל Z ברגע המעבר"
+      "מהעדכון הבא, Z מסתיר את החלונות שלו לפני שהוא יורד מהשכבה העליונה, כך ששורת המשימות לא מצוירת מעליו"
     ],
     "es": [
-      "La pantalla de instalación sigue dibujándose bajo la ventana de Z, y la barra de tareas ya no aparece sobre Z en el traspaso"
+      "Desde la próxima actualización, Z oculta sus ventanas antes de dejar la capa superior, y la barra de tareas no se dibuja sobre Z"
     ],
     "ar": [
-      "تواصل شاشة التثبيت الرسم وهي تحت نافذة Z، ولم يعد شريط المهام يظهر فوق Z لحظة التسليم"
+      "بدءًا من التحديث القادم، يخفي Z نوافذه قبل أن يترك الطبقة العليا، فلا يُرسم شريط المهام فوقه"
     ],
     "ru": [
-      "Экран установки продолжает отрисовываться под окном Z, а панель задач больше не появляется поверх Z при передаче"
+      "Со следующего обновления Z скрывает свои окна до того, как уходит с верхнего слоя, и панель задач не рисуется поверх Z"
     ]
   }
 }
