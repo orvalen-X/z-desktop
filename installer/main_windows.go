@@ -36,6 +36,7 @@ type app struct {
 	running   bool
 	autostart bool
 	quitting  bool
+	started   time.Time // the install began (the minimum counts from here, minshow.go)
 }
 
 func main() {
@@ -112,6 +113,14 @@ func (a *app) eval(js string) {
 }
 
 func (a *app) progress(p Progress) {
+	// O 29.11: at least MinShow on the screen; the bar and "ready" never run ahead of it
+	a.mu.Lock()
+	el := time.Since(a.started)
+	a.mu.Unlock()
+	if p.Phase == PhaseReady && el < MinShow {
+		p.Phase = PhaseInstall
+	}
+	p.P = capByTime(p.P, el, MinShow, 0)
 	b, _ := json.Marshal(p)
 	a.eval("zs.progress(" + string(b) + ")")
 }
@@ -124,7 +133,7 @@ func (a *app) start() {
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	a.cancel, a.running = cancel, true
+	a.cancel, a.running, a.started = cancel, true, time.Now()
 	a.mu.Unlock()
 
 	go func() {
@@ -167,7 +176,13 @@ func (a *app) start() {
 func (a *app) finish() {
 	a.mu.Lock()
 	on := a.autostart
+	started := a.started
 	a.mu.Unlock()
+	// installed: the screen stays until the minimum is over, the bar filling with the time (O 29.11)
+	for time.Since(started) < MinShow {
+		a.progress(Progress{Phase: PhaseInstall, P: 1})
+		time.Sleep(250 * time.Millisecond)
+	}
 	a.eval("zs.ready()")
 	exe := waitForInstalledZ(10 * time.Second)
 	if exe == "" {
