@@ -7,7 +7,8 @@
 //
 // How it is installed:
 //   Windows and Linux AppImage: downloaded in the background and checked against the SHA-512 in the release.
-//     It installs only when the person clicks "Restart now"; with "Later", Z asks again on the next start.
+//     It installs only when the person clicks "Update and open" on Z's notice (O 29.11, notice.html; the system box
+//     "Restart now" only when Z cannot show the notice); with "Later", Z asks again on the next start.
 //   At start (O 28.11): Z first asks, in a short check, whether a newer version is ready. If it is, a Z screen offers
 //     it ("Update and open" / "Open without updating") before Z loads; see launchCheck/installNow and update.html.
 //     No network, a slow answer or no update: Z opens as before. "Open without updating" asks again next start.
@@ -107,7 +108,7 @@ function updateMode({ platform, isPackaged, appImage }) {
   return 'notify';
 }
 
-function createUpdates({ app, version, platform, env, fetchLatest, openExternal, ask, prefs, savePrefs, strings, log }) {
+function createUpdates({ app, version, platform, env, fetchLatest, openExternal, ask, notice, prefs, savePrefs, strings, log }) {
   const mode = updateMode({ platform, isPackaged: app.isPackaged, appImage: !!env.APPIMAGE });
   let timer = null;
   let updater = null;
@@ -180,6 +181,9 @@ function createUpdates({ app, version, platform, env, fetchLatest, openExternal,
     if (readyVersion === v && !again) return;
     readyVersion = v;
     if (deferred && !again) return;
+    // Z is running: Z's own notice (notice.html, O 29.11) in place of the system box, when the app can show it. Its
+    // "Update and open" goes through installNow (the update screen), its "Later" asks again next start.
+    if (notice && notice(v) === true) return;
     const s = strings();
     const choice = await ask('info', s.updReadyTitle.replace('{v}', v), s.updReadyBody, [s.updRestart, s.updLater]);
     // Silent install, then Z opens again by itself.

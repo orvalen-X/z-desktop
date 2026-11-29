@@ -57,6 +57,8 @@ const STRINGS = {
     ulPrep: 'הכנה',
     ulPrepSub: 'הורדה והכנה של {name}',
     ulNoOff: 'נא לא לכבות את המחשב. הכול קורה לבד.',
+    znTitle: 'גרסה חדשה של Z מוכנה',
+    znBody: 'ההורדה הסתיימה. ההתקנה לוקחת כחצי דקה, ואז Z נפתח מחדש בעצמו.',
   },
   en: {
     dir: 'ltr',
@@ -112,6 +114,8 @@ const STRINGS = {
     ulPrep: 'Preparing',
     ulPrepSub: 'Downloading and preparing {name}',
     ulNoOff: "Please don't turn off your computer. It all happens by itself.",
+    znTitle: 'A new version of Z is ready',
+    znBody: 'The download is done. Installing takes about half a minute, then Z opens again by itself.',
   },
   es: {
     dir: 'ltr',
@@ -167,6 +171,8 @@ const STRINGS = {
     ulPrep: 'Preparando',
     ulPrepSub: 'Descargando y preparando {name}',
     ulNoOff: 'No apagues el ordenador. Todo ocurre solo.',
+    znTitle: 'Una nueva versión de Z está lista',
+    znBody: 'La descarga terminó. La instalación tarda medio minuto y luego Z se vuelve a abrir solo.',
   },
   ar: {
     dir: 'rtl',
@@ -222,6 +228,8 @@ const STRINGS = {
     ulPrep: 'تحضير',
     ulPrepSub: 'تنزيل {name} وتحضيره',
     ulNoOff: 'يُرجى عدم إطفاء الحاسوب. كل شيء يحدث تلقائيًا.',
+    znTitle: 'إصدار جديد من Z جاهز',
+    znBody: 'اكتمل التنزيل. يستغرق التثبيت نحو نصف دقيقة، ثم يُفتح Z من تلقاء نفسه.',
   },
   ru: {
     dir: 'ltr',
@@ -277,6 +285,8 @@ const STRINGS = {
     ulPrep: 'Подготовка',
     ulPrepSub: 'Загрузка и подготовка {name}',
     ulNoOff: 'Не выключайте компьютер. Всё произойдёт само.',
+    znTitle: 'Новая версия Z готова',
+    znBody: 'Загрузка завершена. Установка занимает около полуминуты, потом Z откроется сам.',
   },
 };
 
