@@ -1,0 +1,34 @@
+{
+  "en": [
+    "On Windows, every screen is covered in the install screen's own color from the moment the update starts"
+  ],
+  "he": [
+    "ב-Windows, כל המסכים מכוסים בצבע של מסך ההתקנה מהרגע שהעדכון מתחיל"
+  ],
+  "es": [
+    "En Windows, todas las pantallas quedan cubiertas con el color de la pantalla de instalación desde que empieza la actualización"
+  ],
+  "ar": [
+    "على Windows، تُغطّى كل الشاشات بلون شاشة التثبيت منذ لحظة بدء التحديث"
+  ],
+  "ru": [
+    "В Windows все экраны закрыты цветом экрана установки с самого начала обновления"
+  ],
+  "fixes": {
+    "en": [
+      "The installer's own window now starts under that cover"
+    ],
+    "he": [
+      "החלון של תוכנת ההתקנה נפתח עכשיו מתחת לכיסוי הזה"
+    ],
+    "es": [
+      "La ventana del instalador ahora empieza bajo esa capa"
+    ],
+    "ar": [
+      "تبدأ نافذة المثبّت الآن تحت هذا الغطاء"
+    ],
+    "ru": [
+      "Окно установщика теперь открывается под этим покрытием"
+    ]
+  }
+}
