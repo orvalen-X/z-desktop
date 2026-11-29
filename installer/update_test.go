@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -67,6 +68,13 @@ type fakeUpd struct {
 	shownOld  bool
 	anyZ      string
 	instUntil time.Duration // the installer runs until then (0 = not running)
+	waitAt    time.Duration // after install, the new Z starts and waits for the screen (0 = never waits)
+	held      bool          // the screen still holds Z back
+}
+
+// ZWaiting: Z started and waits while held; once let go its window comes up a moment later.
+func (f *fakeUpd) ZWaiting() bool {
+	return f.waitAt > 0 && f.held && !f.installed.IsZero() && f.now.Sub(f.installed) >= f.waitAt
 }
 
 func (f *fakeUpd) InstallerRunning() bool { return f.instUntil > 0 && f.now.Sub(f.start) < f.instUntil }
@@ -84,6 +92,9 @@ func (f *fakeUpd) AnyZ() string { return f.anyZ }
 func (f *fakeUpd) WindowShown(exe string) bool {
 	if len(f.launched) > 0 {
 		return true
+	}
+	if f.waitAt > 0 {
+		return !f.held && !f.installed.IsZero() && f.now.Sub(f.installed) >= f.waitAt
 	}
 	if exe == f.anyZ && f.installAt == 0 {
 		return f.shownOld
@@ -221,5 +232,105 @@ func TestUpdateWatchNeverOpensZWhileTheInstallerRuns(t *testing.T) {
 	f = &fakeUpd{installAt: 10 * time.Second, instUntil: 70 * time.Second, showAt: 66 * time.Second}
 	if got, _ := runWatch(f); got != "ok" || len(f.launched) != 0 {
 		t.Fatalf("installer finishing: got %s, launched %v", got, f.launched)
+	}
+}
+
+func runWatchMin(f *fakeUpd) (string, []UpdateState, time.Duration) {
+	f.start = time.Date(2026, 11, 29, 15, 0, 0, 0, time.UTC)
+	f.now = f.start
+	f.held = true
+	var states []UpdateState
+	var releasedAt time.Duration
+	w := &UpdateWatch{
+		Version: "0.4.11", Sys: f, Min: MinShow,
+		Now:    func() time.Time { return f.now },
+		Sleep:  func(d time.Duration) { f.now = f.now.Add(d) },
+		Report: func(s UpdateState) { states = append(states, s) },
+		Release: func() {
+			if f.held {
+				f.held = false
+				releasedAt = f.now.Sub(f.start)
+			}
+		},
+	}
+	return w.Run(), states, releasedAt
+}
+
+func TestUpdateWatchMinimum(t *testing.T) {
+	// a fast install (5 s), Z starts and waits at 7 s: let go only at 30 s, then the screen ends when Z shows
+	f := &fakeUpd{installAt: 5 * time.Second, waitAt: 2 * time.Second}
+	got, states, rel := runWatchMin(f)
+	if got != "ok" || len(f.launched) != 0 {
+		t.Fatalf("got %s, launched %v", got, f.launched)
+	}
+	if rel < MinShow || rel > MinShow+time.Second {
+		t.Fatalf("Z let go at %v, want the minimum", rel)
+	}
+	last := 0.0
+	for _, s := range states[:len(states)-1] {
+		if s.P < last {
+			t.Fatalf("the bar went back: %v after %v", s.P, last)
+		}
+		last = s.P
+	}
+	if p := states[len(states)/4].P; p >= 0.5 {
+		t.Fatalf("the bar ran ahead of the time: %v at a quarter", p)
+	}
+	if end := states[len(states)-1]; end.Phase != "ok" || end.P != 1 {
+		t.Fatalf("ends at 100%%: %+v", end)
+	}
+	// a slow install (50 s): no extra wait, Z is let go as soon as it waits
+	f = &fakeUpd{installAt: 50 * time.Second, waitAt: 2 * time.Second}
+	got, _, rel = runWatchMin(f)
+	if got != "ok" || rel < 52*time.Second || rel > 53*time.Second {
+		t.Fatalf("slow install: got %s, let go at %v", got, rel)
+	}
+	// a Z that never waits (it shows at once): the screen still stays the minimum, then ends
+	f = &fakeUpd{installAt: 5 * time.Second, showAt: time.Second}
+	got, _, _ = runWatchMin(f)
+	if got != "ok" || f.now.Sub(f.start) < MinShow {
+		t.Fatalf("Z that did not wait: got %s after %v", got, f.now.Sub(f.start))
+	}
+	// late: Z is let go before the Z that is there is opened
+	f = &fakeUpd{anyZ: `C:\Z\Z.exe`}
+	got, _, rel = runWatchMin(f)
+	if got != "late" || rel == 0 || len(f.launched) != 1 {
+		t.Fatalf("late: got %s, let go at %v, launched %v", got, rel, f.launched)
+	}
+}
+
+func TestCapByTime(t *testing.T) {
+	if capByTime(0.9, 0, MinShow, 0.1) != 0.1 || capByTime(0.9, MinShow/2, MinShow, 0.1) != 0.55 || capByTime(1, time.Hour, MinShow, 0.1) != 1 {
+		t.Fatal("cap")
+	}
+	if capByTime(0.3, time.Hour, MinShow, 0.1) != 0.3 || capByTime(0.7, 0, 0, 0.1) != 0.7 {
+		t.Fatal("never above the real value; no minimum leaves it")
+	}
+}
+
+func TestHoldFiles(t *testing.T) {
+	dir := t.TempDir()
+	if zWaiting(dir) {
+		t.Fatal("empty")
+	}
+	if err := writeHold(dir, 4242); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(holdPath(dir)); string(b) != "4242" {
+		t.Fatalf("hold %q", b)
+	}
+	_ = os.WriteFile(filepath.Join(dir, "waiting-x"), nil, 0o600)
+	_ = os.WriteFile(filepath.Join(dir, "waiting-"), nil, 0o600)
+	if zWaiting(dir) {
+		t.Fatal("only waiting-<number>")
+	}
+	_ = os.WriteFile(filepath.Join(dir, "waiting-77"), nil, 0o600)
+	if !zWaiting(dir) {
+		t.Fatal("waiting")
+	}
+	dropHold(dir)
+	dropHold(dir)
+	if _, err := os.Stat(holdPath(dir)); !os.IsNotExist(err) {
+		t.Fatal("dropped")
 	}
 }

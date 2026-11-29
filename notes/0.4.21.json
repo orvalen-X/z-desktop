@@ -1,0 +1,34 @@
+{
+  "en": [
+    "From the next update on, the install screen stays up at least 30 seconds; a first install from the site does so too"
+  ],
+  "he": [
+    "מהעדכון הבא, מסך ההתקנה נשאר לפחות 30 שניות, וכך גם בהתקנה ראשונה מהאתר"
+  ],
+  "es": [
+    "Desde la próxima actualización, la pantalla de instalación se queda al menos 30 segundos, y también en la primera instalación"
+  ],
+  "ar": [
+    "بدءًا من التحديث القادم، تبقى شاشة التثبيت 30 ثانية على الأقل، وكذلك في التثبيت الأول من الموقع"
+  ],
+  "ru": [
+    "Со следующего обновления экран установки держится не меньше 30 секунд, как и при первой установке с сайта"
+  ],
+  "fixes": {
+    "en": [
+      "From the next update on, the new Z waits behind the install screen and comes up when it ends"
+    ],
+    "he": [
+      "מהעדכון הבא, Z החדש ממתין מאחורי מסך ההתקנה, ועולה כשהמסך נגמר"
+    ],
+    "es": [
+      "Desde la próxima actualización, el nuevo Z espera detrás de la pantalla de instalación y aparece cuando termina"
+    ],
+    "ar": [
+      "بدءًا من التحديث القادم، ينتظر Z الجديد خلف شاشة التثبيت ويظهر عند انتهائها"
+    ],
+    "ru": [
+      "Со следующего обновления новая Z ждёт за экраном установки и появляется, когда он закрывается"
+    ]
+  }
+}

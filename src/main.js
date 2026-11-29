@@ -21,6 +21,7 @@ const { randomBytes } = require('node:crypto');
 const { createNavigationGuard, isPageFile, noticeAction, updatedAction } = require('./navGuard');
 const { justUpdated, updatedNotes, updatedName } = require('./updated');
 const { createHandOver, tellBack } = require('./handover');
+const { waitForSetup } = require('./setuphold');
 const { createWinKeys, isLeaveFullscreen } = require('./winKeys');
 const { createErrorLog } = require('./errorLog');
 const pkg = require('../package.json');
@@ -1583,7 +1584,9 @@ function startExtend() {
   });
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  // Z Setup's update screen is still up (its minimum, O 29.11): no window of Z before it ends (setuphold.js)
+  await waitForSetup({ platform: process.platform, packaged: app.isPackaged, tempDir: () => app.getPath('temp'), pid: process.pid, fs, log: (...a) => console.warn('[z-desktop]', ...a) });
   app.userAgentFallback = userAgent();
   loadPrefs();
   // `--one-display` at start: span mode off before any window is made (no restart needed).
