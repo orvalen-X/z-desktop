@@ -1,18 +1,18 @@
 {
   "en": [
-    "On Windows, every update now shows its progress on the screen until Z opens again"
+    "On Windows, updates now show their progress on the screen until Z opens again"
   ],
   "he": [
-    "ב-Windows, כל עדכון מראה עכשיו את ההתקדמות על המסך עד ש-Z נפתח שוב"
+    "ב-Windows, עדכונים מראים עכשיו את ההתקדמות על המסך עד ש-Z נפתח שוב"
   ],
   "es": [
-    "En Windows, cada actualización muestra ahora el progreso en pantalla hasta que Z se vuelve a abrir"
+    "En Windows, las actualizaciones muestran ahora el progreso en pantalla hasta que Z se vuelve a abrir"
   ],
   "ar": [
-    "على Windows، يعرض كل تحديث الآن تقدّمه على الشاشة حتى يُفتح Z من جديد"
+    "على Windows، تعرض التحديثات الآن تقدّمها على الشاشة حتى يُفتح Z من جديد"
   ],
   "ru": [
-    "В Windows каждое обновление теперь показывает ход установки на экране, пока Z снова не откроется"
+    "В Windows обновления теперь показывают ход установки на экране, пока Z снова не откроется"
   ],
   "fixes": {
     "en": [
