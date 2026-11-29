@@ -48,6 +48,7 @@ func runUpdate(u *UpdateArgs) {
 	}
 	hwnd := windows.HWND(uintptr(w.Window()))
 	coverDisplay(hwnd, u.X, u.Y, u.W, u.H)
+	coverOtherDisplays(screenRect{u.X, u.Y, u.W, u.H}, u.Dark, logf)
 
 	var once sync.Once
 	var shown atomic.Bool
