@@ -164,6 +164,7 @@ test('updates: every reader and the release run use the one files repo, z-deskto
   assert.ok(wf.includes('FILES_REPO: orvalen-X/z-desktop-releases') && wf.includes('FILES_TOKEN: ${{ secrets.Z_RELEASES_TOKEN }}'));
   assert.ok(/GH_TOKEN="\$FILES_TOKEN" gh release create "\$tag" out\/\* --repo "\$FILES_REPO" --draft /.test(wf), 'files repo draft');
   assert.ok(/gh release create "\$tag" out\/\* --repo "\$REPO" --draft --target "\$SHA"/.test(wf), 'old installs still find it here');
+  assert.ok(wf.includes('clear_draft "$FILES_REPO" "$FILES_TOKEN"') && wf.includes('clear_draft "$REPO" "$GH_TOKEN"') && /if \[ "\$state" = "false" \]; then/.test(wf), 'published: refused; draft: removed and made again');
 });
 test('updates: download link stays on the Releases page', () => {
   const ok = 'https://github.com/orvalen-X/z-desktop-releases/releases/tag/v0.2.1';
