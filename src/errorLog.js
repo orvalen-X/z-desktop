@@ -4,44 +4,83 @@
 // hiding the Dock once, and the installed app has no console to read the error from).
 // - Only what Z's page logs as an error, and when its page process goes away. Nothing else.
 // - The file stays on this computer: nothing here sends it anywhere. Someone helping on the computer reads it.
-// - Small and bounded: one line each (cut to 4 KB), at most 256 KB, then the older half moves to errors.1.log.
+// - Small and bounded: one line each (cut to 4 KB), at most 30 a minute, at most 256 KB, then the file moves to
+//   errors.1.log. Sign-in secrets in addresses or text are replaced with [redacted].
 // - A failed write never stops Z.
 
 const MAX_BYTES = 256 * 1024;
 const MAX_LINE = 4096;
 const FILE = 'errors.log';
+// at most this many lines a minute; a storm (a render loop) writes one 'N more dropped' line instead (Closure S2)
+const MAX_PER_MINUTE = 30;
+const MINUTE_MS = 60000;
 const OLD = 'errors.1.log';
 
 function oneLine(s) {
   return String(s == null ? '' : s).replace(/[\r\n]+/g, ' ⏎ ').slice(0, MAX_LINE);
 }
 
-function createErrorLog({ fs, path, dir, now = () => new Date(), maxBytes = MAX_BYTES }) {
+// Sign-in secrets never go to the file (Closure S1): a session token can sit in an address (?access_token=…) or in
+// an error's text (Bearer …).
+const SECRET = /((?:access_token|refresh_token|id_token|token|key|api_key|apikey|password|secret|code)=)[^&\s"'#]+/gi;
+const BEARER = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/g;
+function redact(s) {
+  return String(s == null ? '' : s).replace(SECRET, '$1[redacted]').replace(BEARER, '$1 [redacted]');
+}
+// a script's address without its query or hash
+function bareUrl(u) {
+  return String(u || '').split(/[?#]/)[0].slice(0, 200);
+}
+
+function createErrorLog({ fs, path, dir, now = () => new Date(), maxBytes = MAX_BYTES, perMinute = MAX_PER_MINUTE }) {
   const file = path.join(dir, FILE);
   const old = path.join(dir, OLD);
   let ready = false;
+  let windowStart = -Infinity;
+  let inWindow = 0;
+  let dropped = 0;
+
+  function append(line) {
+    let size = 0;
+    try {
+      size = fs.statSync(file).size;
+    } catch {
+      size = 0;
+    }
+    if (size >= maxBytes) {
+      try {
+        fs.rmSync(old, { force: true });
+      } catch {
+        /* nothing to remove */
+      }
+      fs.renameSync(file, old);
+    }
+    fs.appendFileSync(file, line);
+  }
 
   function write(kind, text) {
+    const at = now();
+    const t = at.getTime();
+    if (t - windowStart >= MINUTE_MS) {
+      windowStart = t;
+      inWindow = 0;
+    }
+    if (inWindow >= perMinute) {
+      dropped++;
+      return false;
+    }
+    inWindow++;
     try {
       if (!ready) {
         fs.mkdirSync(dir, { recursive: true });
         ready = true;
       }
-      let size = 0;
-      try {
-        size = fs.statSync(file).size;
-      } catch {
-        size = 0;
+      const stamp = at.toISOString();
+      if (dropped) {
+        append(`${stamp} dropped ${dropped} more in the minute before\n`);
+        dropped = 0;
       }
-      if (size >= maxBytes) {
-        try {
-          fs.rmSync(old, { force: true });
-        } catch {
-          /* nothing to remove */
-        }
-        fs.renameSync(file, old);
-      }
-      fs.appendFileSync(file, `${now().toISOString()} ${kind} ${oneLine(text)}\n`);
+      append(`${stamp} ${kind} ${oneLine(redact(text))}\n`);
       return true;
     } catch {
       return false;
@@ -51,7 +90,7 @@ function createErrorLog({ fs, path, dir, now = () => new Date(), maxBytes = MAX_
   // Electron 45: one details object (level, message, lineNumber, sourceId).
   function consoleMessage(details) {
     if (!details || details.level !== 'error') return false;
-    const where = details.sourceId ? ` @${String(details.sourceId).slice(0, 200)}:${Number(details.lineNumber) || 0}` : '';
+    const where = details.sourceId ? ` @${bareUrl(details.sourceId)}:${Number(details.lineNumber) || 0}` : '';
     return write('error', `${details.message || ''}${where}`);
   }
 
@@ -71,4 +110,4 @@ function createErrorLog({ fs, path, dir, now = () => new Date(), maxBytes = MAX_
   return { attach, consoleMessage, processGone, write, file };
 }
 
-module.exports = { createErrorLog, MAX_BYTES, MAX_LINE };
+module.exports = { createErrorLog, redact, MAX_BYTES, MAX_LINE, MAX_PER_MINUTE };

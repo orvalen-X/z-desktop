@@ -1457,7 +1457,7 @@ console.log('\nall checks passed');
 
 // ---------- the page's errors, kept on this computer (O 29.11) ----------
 {
-  const { createErrorLog, MAX_LINE } = require('../src/errorLog.js');
+  const { createErrorLog, redact, MAX_LINE, MAX_PER_MINUTE } = require('../src/errorLog.js');
   const fsx = require('node:fs');
   const os = require('node:os');
   const pathx = require('node:path');
@@ -1479,6 +1479,27 @@ console.log('\nall checks passed');
     // a long message is cut
     log.write('error', 'y'.repeat(MAX_LINE * 2));
     assert.ok(fsx.readFileSync(log.file, 'utf8').split('\n').every((l) => l.length <= MAX_LINE + 40));
+    fsx.rmSync(dir, { recursive: true, force: true });
+  });
+  test('error log: sign-in secrets never reach the file, and a storm writes one dropped line (Closure S1, S2)', () => {
+    const dir = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'zerr-'));
+    let t = Date.parse('2026-11-29T12:00:00Z');
+    const log = createErrorLog({ fs: fsx, path: pathx, dir, now: () => new Date(t) });
+    log.consoleMessage({ level: 'error', message: 'GET https://x.base44.app/api?access_token=eyJabc.def&x=1 failed, Authorization: Bearer eyJ.zzz key=sk_live_9', sourceId: 'https://orvalen.me/app.js?access_token=eyJsecret#h', lineNumber: 3 });
+    const one = fsx.readFileSync(log.file, 'utf8');
+    assert.ok(!/eyJ|sk_live/.test(one), 'no token in the file');
+    assert.ok(/access_token=\[redacted\]&x=1/.test(one) && /Bearer \[redacted\]/.test(one) && /key=\[redacted\]/.test(one));
+    assert.ok(/ @https:\/\/orvalen\.me\/app\.js:3\n$/.test(one), 'the script address without query or hash');
+    assert.equal(redact('token=abc'), 'token=[redacted]');
+    // 30 a minute, the rest counted and told once in the next minute
+    for (let i = 0; i < 100; i++) log.write('error', 'loop ' + i);
+    const lines = () => fsx.readFileSync(log.file, 'utf8').split('\n').filter(Boolean);
+    assert.equal(lines().length, MAX_PER_MINUTE);
+    t += 60000;
+    log.write('error', 'next minute');
+    const tail = lines().slice(-2);
+    assert.ok(/ dropped 71 more in the minute before$/.test(tail[0]), tail[0]);
+    assert.ok(/ error next minute$/.test(tail[1]));
     fsx.rmSync(dir, { recursive: true, force: true });
   });
   test('error log: a failed write never throws', () => {
