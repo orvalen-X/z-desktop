@@ -1,0 +1,34 @@
+{
+  "en": [
+    "From the next update on, with more than one screen on Windows, the install screen also covers the other screens"
+  ],
+  "he": [
+    "מהעדכון הבא והלאה, ב-Windows עם יותר ממסך אחד, מסך ההתקנה מכסה גם את המסכים האחרים"
+  ],
+  "es": [
+    "Desde la próxima actualización, en Windows con varias pantallas, la pantalla de instalación cubre también las demás"
+  ],
+  "ar": [
+    "من التحديث القادم فصاعدًا، على Windows مع أكثر من شاشة، تغطي شاشة التثبيت الشاشات الأخرى أيضًا"
+  ],
+  "ru": [
+    "Начиная со следующего обновления, в Windows с несколькими экранами экран установки закрывает и остальные"
+  ],
+  "fixes": {
+    "en": [
+      "From the next update on, no white flash on the other screens while Z updates"
+    ],
+    "he": [
+      "מהעדכון הבא והלאה, אין הבזק לבן במסכים האחרים בזמן ש-Z מתעדכן"
+    ],
+    "es": [
+      "Desde la próxima actualización, sin destello blanco en las otras pantallas mientras Z se actualiza"
+    ],
+    "ar": [
+      "من التحديث القادم فصاعدًا، لا وميض أبيض على الشاشات الأخرى أثناء تحديث Z"
+    ],
+    "ru": [
+      "Начиная со следующего обновления, на других экранах нет белой вспышки во время обновления Z"
+    ]
+  }
+}
