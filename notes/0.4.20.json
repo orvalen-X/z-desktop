@@ -1,18 +1,18 @@
 {
   "en": [
-    "On Windows, the install screen comes up in its own color, with no white flash, and Z leaves your other screens alone"
+    "On Windows, the install screen comes up in its own color, and Z leaves your other screens alone"
   ],
   "he": [
-    "ב-Windows מסך ההתקנה עולה בצבע שלו, בלי הבזק לבן, ו-Z לא נוגע בשאר המסכים"
+    "ב-Windows מסך ההתקנה עולה בצבע שלו, ו-Z לא נוגע בשאר המסכים"
   ],
   "es": [
-    "En Windows, la pantalla de instalación aparece en su color, sin destello blanco, y Z no toca tus otras pantallas"
+    "En Windows, la pantalla de instalación aparece en su color, y Z no toca tus otras pantallas"
   ],
   "ar": [
-    "على Windows تظهر شاشة التثبيت بلونها، دون وميض أبيض، ولا يلمس Z شاشاتك الأخرى"
+    "على Windows تظهر شاشة التثبيت بلونها، ولا يلمس Z شاشاتك الأخرى"
   ],
   "ru": [
-    "В Windows экран установки появляется в своём цвете, без белой вспышки, а остальные экраны Z не трогает"
+    "В Windows экран установки появляется в своём цвете, а остальные экраны Z не трогает"
   ],
   "fixes": {
     "en": [
