@@ -1,0 +1,34 @@
+{
+  "en": [
+    "On Windows, Z now closes quietly behind the install screen while it updates"
+  ],
+  "he": [
+    "ב-Windows, Z נסגר עכשיו בשקט מאחורי מסך ההתקנה בזמן העדכון"
+  ],
+  "es": [
+    "En Windows, Z ahora se cierra en silencio detrás de la pantalla de instalación mientras se actualiza"
+  ],
+  "ar": [
+    "على Windows، يُغلق Z الآن بهدوء خلف شاشة التثبيت أثناء التحديث"
+  ],
+  "ru": [
+    "В Windows Z теперь тихо закрывается за экраном установки во время обновления"
+  ],
+  "fixes": {
+    "en": [
+      "No white flash over the install screen during the update"
+    ],
+    "he": [
+      "אין יותר הבזק לבן מעל מסך ההתקנה בזמן העדכון"
+    ],
+    "es": [
+      "Ya no hay un destello blanco sobre la pantalla de instalación durante la actualización"
+    ],
+    "ar": [
+      "لم يعد هناك وميض أبيض فوق شاشة التثبيت أثناء التحديث"
+    ],
+    "ru": [
+      "Больше нет белой вспышки поверх экрана установки во время обновления"
+    ]
+  }
+}
