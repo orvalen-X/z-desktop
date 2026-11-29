@@ -22,23 +22,23 @@
   "fixes": {
     "en": [
       "Update messages never appear over the lock screen; Z waits until it is unlocked",
-      "Every new version is checked file by file before it is published, so you always get a complete, verified update"
+      "Every new version is checked file by file before it is published, so an incomplete version is never published"
     ],
     "he": [
       "הודעות העדכון לעולם לא מופיעות מעל מסך הנעילה; Z מחכה עד שהוא נפתח",
-      "כל גרסה חדשה נבדקת קובץ אחרי קובץ לפני שהיא מתפרסמת, כך שתמיד מגיע עדכון שלם ומאומת"
+      "כל גרסה חדשה נבדקת קובץ אחרי קובץ לפני שהיא מתפרסמת, כך שגרסה חסרה לעולם לא יוצאת"
     ],
     "es": [
       "Los avisos de actualización nunca aparecen sobre la pantalla de bloqueo; Z espera a que se desbloquee",
-      "Cada versión nueva se comprueba archivo por archivo antes de publicarse, así siempre recibes una actualización completa y verificada"
+      "Cada versión nueva se comprueba archivo por archivo antes de publicarse, así nunca se publica una versión incompleta"
     ],
     "ar": [
       "لا تظهر رسائل التحديث أبدًا فوق شاشة القفل؛ ينتظر Z حتى يُفتح",
-      "يُفحص كل إصدار جديد ملفًا ملفًا قبل نشره، لتحصل دائمًا على تحديث كامل وموثّق"
+      "يُفحص كل إصدار جديد ملفًا ملفًا قبل نشره، فلا يُنشر أبدًا إصدار ناقص"
     ],
     "ru": [
       "Сообщения об обновлении никогда не появляются поверх экрана блокировки; Z ждёт разблокировки",
-      "Каждая новая версия проверяется файл за файлом перед публикацией, поэтому обновление всегда полное и проверенное"
+      "Каждая новая версия проверяется файл за файлом перед публикацией, поэтому неполная версия никогда не выходит"
     ]
   }
 }
