@@ -349,10 +349,10 @@ test('autostart: Windows registers with --autostart, Mac without arguments', () 
 }
 
 // ---------- the page API: only these names, and the release name travels with the version ----------
-test('preload exposes only the full-screen, autostart, display and extend calls', () => {
+test('preload exposes only the full-screen, autostart, display, extend and update calls', () => {
   const src = readFileSyncSafe('src/preload.js');
-  for (const ch of src.match(/'zd:[a-z:]+'/g)) assert.ok(["'zd:fs'", "'zd:fs:get'", "'zd:fs:set'", "'zd:fs:toggle'", "'zd:autostart:get'", "'zd:autostart:set'", "'zd:displays'", "'zd:displays:get'", "'zd:displays:identify'", "'zd:displays:settings'", "'zd:displays:surface'", "'zd:displays:main'", "'zd:desks:set'", "'zd:lock'", "'zd:lock:get'", "'zd:lock:set'", "'zd:lock:request'", "'zd:lock:activity'", "'zd:window:send'", "'zd:window:arrived'", "'zd:window:receive'", "'zd:window:drag'", "'zd:window:drop'", "'zd:window:live'", "'zd:span:get'", "'zd:span:set'", "'zd:span:ready'", "'zd:span:origin'", "'zd:keys:get'", "'zd:keys:set'", "'zd:keys:oslock'"].includes(ch), ch);
-  assert.ok(/api: 10,/.test(src), 'api 10');
+  for (const ch of src.match(/'zd:[a-z:]+'/g)) assert.ok(["'zd:fs'", "'zd:fs:get'", "'zd:fs:set'", "'zd:fs:toggle'", "'zd:autostart:get'", "'zd:autostart:set'", "'zd:displays'", "'zd:displays:get'", "'zd:displays:identify'", "'zd:displays:settings'", "'zd:displays:surface'", "'zd:displays:main'", "'zd:desks:set'", "'zd:lock'", "'zd:lock:get'", "'zd:lock:set'", "'zd:lock:request'", "'zd:lock:activity'", "'zd:window:send'", "'zd:window:arrived'", "'zd:window:receive'", "'zd:window:drag'", "'zd:window:drop'", "'zd:window:live'", "'zd:span:get'", "'zd:span:set'", "'zd:span:ready'", "'zd:span:origin'", "'zd:keys:get'", "'zd:keys:set'", "'zd:keys:oslock'", "'zd:update'", "'zd:update:get'", "'zd:update:install'"].includes(ch), ch);
+  assert.ok(/api: 11,/.test(src), 'api 11');
   assert.ok(!/require\('(?!electron')/.test(src), 'preload requires only electron');
 });
 test('span: Z learns where its page really starts from the window and its view, not from window.screenX (api 10)', () => {
@@ -382,9 +382,9 @@ test('main checks every Z request comes from Z itself', () => {
   const src = readFileSyncSafe('src/main.js');
   const handlers = src.match(/ipcMain\.handle\('zd:[a-z:]+', \([^)]*\) =>\s*\(?\s*from(Main)?Z\(e\)/g) || [];
   assert.equal(handlers.length, (src.match(/ipcMain\.handle\(/g) || []).length);
-  assert.equal(handlers.length, 25);
+  assert.equal(handlers.length, 27);
   // What only Z's own window decides: extend on/off, span mode, the one-time window names, the main display, autostart, the lock.
-  for (const ch of ['zd:desks:set', 'zd:displays:surface', 'zd:displays:main', 'zd:autostart:set', 'zd:lock:set', 'zd:span:set', 'zd:span:ready', 'zd:span:origin', 'zd:keys:set']) {
+  for (const ch of ['zd:update:install', 'zd:desks:set', 'zd:displays:surface', 'zd:displays:main', 'zd:autostart:set', 'zd:lock:set', 'zd:span:set', 'zd:span:ready', 'zd:span:origin', 'zd:keys:set']) {
     assert.ok(new RegExp(`ipcMain\\.handle\\('${ch}', \\([^)]*\\) =>\\s*\\(?\\s*fromMainZ\\(e\\)`).test(src), ch);
   }
   // Asking to lock and reporting activity come only from a Z on an extra display, and go only to Z's own window.
@@ -1857,6 +1857,59 @@ test('hand-over: the update installs after it, whatever it answered; packed for 
   assert.ok(readFileSyncSafe('scripts/collect-windows.mjs').includes("join('build', 'zsetup', 'ZSetup.exe')"));
 });
 
+test('waiting update (L2b): pending() after the download or the find, told to Z, installed only through the update screen', async () => {
+  const { EventEmitter } = await import('node:events');
+  const Module = require('node:module');
+  const key = require.resolve('electron-updater');
+  const saved = require.cache[key];
+  try {
+    const fake = Object.assign(new EventEmitter(), { checkForUpdates: async () => ({ updateInfo: { version: '0.5.0' } }), quitAndInstall() {} });
+    const m = new Module(key);
+    m.exports = { autoUpdater: fake };
+    m.loaded = true;
+    require.cache[key] = m;
+    delete require.cache[require.resolve('../src/updates.js')];
+    const { createUpdates, RELEASES_PAGE } = require('../src/updates.js');
+    let told = 0;
+    const base = { app: { isPackaged: true }, version: '0.4.9', env: {}, openExternal() {}, ask: async () => 1, notice: () => true, changed: () => told++,
+      prefs: {}, savePrefs() {}, strings: () => i18nEn, log() {} };
+    const win = createUpdates({ ...base, platform: 'win32', fetchLatest: async () => null });
+    assert.equal(win.pending(), null, 'nothing before the download');
+    await win.launchCheck(200);
+    assert.equal(win.pending(), null, 'found is not ready');
+    fake.emit('update-downloaded', { version: '0.5.0' });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual(win.pending(), { version: '0.5.0', mode: 'install' });
+    assert.equal(told, 1, 'Z is told once');
+    fake.emit('update-downloaded', { version: '0.5.0' });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(told, 1, 'the same version again: not told again');
+    told = 0;
+    const mac = createUpdates({ ...base, platform: 'darwin', fetchLatest: async () => ({ tag_name: 'v0.5.1', html_url: RELEASES_PAGE + 'tag/v0.5.1' }) });
+    await mac.checkNow();
+    assert.deepEqual(mac.pending(), { version: '0.5.1', mode: 'download', url: RELEASES_PAGE + 'tag/v0.5.1' });
+    assert.equal(told, 1);
+    const evil = createUpdates({ ...base, platform: 'darwin', fetchLatest: async () => ({ tag_name: 'v0.5.1', html_url: 'https://evil.example/x' }) });
+    await evil.checkNow();
+    assert.equal(evil.pending().url, RELEASES_PAGE + 'latest', 'the download link stays on the releases page');
+    const old = createUpdates({ ...base, platform: 'darwin', fetchLatest: async () => ({ tag_name: 'v0.4.9', html_url: RELEASES_PAGE }) });
+    await old.checkNow();
+    assert.equal(old.pending(), null, 'the same version is not waiting');
+  } finally {
+    if (saved) require.cache[key] = saved;
+    else delete require.cache[key];
+    delete require.cache[require.resolve('../src/updates.js')];
+  }
+  const main = readFileSyncSafe('src/main.js');
+  assert.ok(/ipcMain\.handle\('zd:update:get', \(e\) => \(fromZ\(e\) \? updateState\(\) : \{ pending: null \}\)\);/.test(main), 'only Z reads it');
+  assert.ok(/ipcMain\.handle\('zd:update:install', \(e\) => \(fromMainZ\(e\) \? installFromZ\(\) : false\)\);/.test(main), "only Z's own window asks to install");
+  assert.ok(/function installFromZ\(\) \{\n\s+const p = updates\.pending\(\);\n[^\n]+\n\s+if \(!cfg\.isAppUrl\(zView\.webContents\.getURL\(\)\) \|\| spanBooting \|\| lockMirror\.get\(\)\.locked !== false\) return false;\n\s+if \(p\.mode === 'download'\)/.test(main), 'never over the lock, the sign-in or the boot screen, also for download (Audit-2 F1 on #52)');
+  assert.ok(/if \(onUpdatePage\(\)\) return false;[\s\S]{0,400}updates\.defer\(\);[^\n]*\n\s+showUpdateScreen\(p\.version, rel, true\);/.test(main), 'install: the same update screen as the notice');
+  assert.ok(/if \(p\.mode === 'download'\) \{\n\s+shell\.openExternal\(p\.url\);/.test(main), 'download: the release page');
+  assert.ok(/changed: \(\) => sendUpdateState\(\),/.test(main));
+  const pre = readFileSyncSafe('src/preload.js');
+  assert.ok(/api: 11,/.test(pre) && /update: Object\.freeze\(\{\n\s+get: \(\) => ipcRenderer\.invoke\('zd:update:get'\),\n\s+install: \(\) => ipcRenderer\.invoke\('zd:update:install'\),\n\s+onChange: \(fn\) => subscribe\(updateListeners, fn\),/.test(pre));
+});
 await Promise.all(pending);
 if (failed) {
   console.log(`\n${failed} failed`);
