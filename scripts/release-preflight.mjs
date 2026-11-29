@@ -7,7 +7,8 @@
 // - SHA256SUMS.txt naming every installer with its right SHA-256
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 export function preflight(dir, version, releaseName) {
   const problems = [];
@@ -46,7 +47,9 @@ export function preflight(dir, version, releaseName) {
   return problems;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Run as a script (the release step): compared as file URLs, so a path with spaces or non-ASCII letters still runs
+// every check (Closure-old C on #46 r2).
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   const [dir, version, releaseName] = process.argv.slice(2);
   const problems = preflight(dir, version, releaseName);
   if (problems.length) {
