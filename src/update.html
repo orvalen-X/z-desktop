@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-seR2Pa4BW+GjPM+1uhM/3F4yU8sbMCvWSmoKI7LHqlc='; img-src data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-JqzAkBorE+9FeSrH61vX1ro+5geAsPLXEsCWdv2ifU4='; img-src data:">
 <title>Z</title>
 <!--
   The update screen at start (O 28.11, sketch B, approved): before Z loads, when a newer version is ready.
@@ -76,19 +76,35 @@
   .sub { position: absolute; left: 0; right: 0; top: calc(var(--t) + 312px); text-align: center; font-size: 12px; color: var(--mut); }
   .nooff { position: absolute; left: 0; right: 0; bottom: 30px; display: flex; justify-content: center; align-items: center; gap: 7px; font-size: 12px; color: var(--mut); }
   .nooff svg { width: 14px; height: 14px; }
-  @media (prefers-reduced-motion: reduce) { .glow { animation: none; } .hzfill { transition: none; } }
+  /* Coming from Z's boot screen at start (O 29.11, the reverse of the install screen's move, sketch
+     https://claude.ai/artifact/2SuyM8DHX2MpmizELPZrsj): the page opens in the boot screen's look, with its Z where the
+     boot screen's Z is (src/boot.html: 26vmin at 42vh, the glow 2.4 times it), and that Z shrinks into this page's Z
+     while the boot sky fades into this page and the words come in. */
+  .sky { position: fixed; inset: 0; background: radial-gradient(90% 70% at 50% 0%, #26272c, #121316 55%, #0a0a0c); opacity: 0; pointer-events: none; }
+  :root.enter .sky { opacity: 1; }
+  :root.enter #offer > :not(svg), :root.enter .brand, :root.enter #w0 { opacity: 0; }
+  :root.enter #edge0 { stroke-width: 1.2; stroke: rgba(255,255,255,.24); }
+  :root.enter #empty0 { fill: rgba(255,255,255,.06); }
+  :root.entering #offer > svg, :root.entering .glow { transition: transform .9s cubic-bezier(.65,0,.35,1); }
+  :root.entering .sky { transition: opacity .6s ease .3s; }
+  :root.entering #offer > :not(svg), :root.entering .brand, :root.entering #w0 { transition: opacity .45s ease .55s; }
+  :root.entering #edge0 { transition: stroke-width .9s cubic-bezier(.65,0,.35,1), stroke .6s ease .3s; }
+  :root.entering #empty0 { transition: fill .6s ease .3s; }
+  @media (prefers-reduced-motion: reduce) { .glow { animation: none; } .hzfill { transition: none; }
+    :root.entering #offer > svg, :root.entering .glow, :root.entering .sky, :root.entering #offer > :not(svg), :root.entering .brand, :root.entering #w0, :root.entering #edge0, :root.entering #empty0 { transition: none; } }
 </style>
 </head>
 <body>
+<div class="sky" aria-hidden="true"></div>
 <div class="glow" aria-hidden="true"></div>
 <div class="brand" aria-hidden="true">Z BY ORVALEN</div>
 
 <main id="offer" class="stage">
-  <svg viewBox="0 0 100 100" aria-hidden="true">
+  <svg viewBox="0 0 100 100" aria-hidden="true" id="offerZ">
     <defs><clipPath id="zc"><polygon points="14,14 86,14 86,27 37,73 86,73 86,86 14,86 14,73 63,27 14,27"/></clipPath>
       <linearGradient id="zg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb36b"/><stop offset=".3" stop-color="#ff780b"/><stop offset=".75" stop-color="#c94b00"/></linearGradient></defs>
-    <g clip-path="url(#zc)"><rect width="100" height="100" fill="var(--empty)"/><g id="w0" transform="translate(0 80.5)"><path d="M0 3Q12.5 0 25 3T50 3T75 3T100 3T125 3T150 3T175 3T200 3V40H0Z" fill="url(#zg)"/></g></g>
-    <polygon points="14,14 86,14 86,27 37,73 86,73 86,86 14,86 14,73 63,27 14,27" fill="none" stroke="var(--edge)" stroke-width=".8" stroke-linejoin="round"/>
+    <g clip-path="url(#zc)"><rect id="empty0" width="100" height="100" fill="var(--empty)"/><g id="w0" transform="translate(0 80.5)"><path d="M0 3Q12.5 0 25 3T50 3T75 3T100 3T125 3T150 3T175 3T200 3V40H0Z" fill="url(#zg)"/></g></g>
+    <polygon id="edge0" points="14,14 86,14 86,27 37,73 86,73 86,86 14,86 14,73 63,27 14,27" fill="none" stroke="var(--edge)" stroke-width=".8" stroke-linejoin="round"/>
   </svg>
   <h1 id="title"></h1>
   <p class="lead" id="lead"></p>
@@ -201,6 +217,23 @@
     phase = 'gone';
     ask('later');
   });
+  // At start, after Z's boot screen (main.js startZ): its Z shrinks into this page's Z (the CSS above). The first frame
+  // is the boot screen's own; the move starts on the next one.
+  if (q.get('enter') === 'boot' && q.get('auto') !== '1') {
+    var w = innerWidth, h = innerHeight, size = 0.26 * Math.min(w, h);
+    var t = Math.max(24, h / 2 - 190);
+    root.classList.add('enter');
+    $('offerZ').style.transform = 'translateY(' + (0.42 * h - (t + 66)) + 'px) scale(' + size / 132 + ')';
+    document.querySelector('.glow').style.transform = 'translateY(' + (0.42 * h - (t + 76)) + 'px) scale(' + 2.4 * size / 420 + ')';
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        root.classList.add('entering');
+        root.classList.remove('enter');
+        $('offerZ').style.transform = '';
+        document.querySelector('.glow').style.transform = '';
+      });
+    });
+  }
   // From the notice inside a running Z (notice.html): "Update and open" was pressed there, so the flow starts at once.
   if (q.get('auto') === '1') $('go').click();
   else $('go').focus();

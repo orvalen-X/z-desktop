@@ -1284,7 +1284,7 @@ test('update notice: only over Z\'s own open page, never over the lock; "Update 
   assert.ok(!/lockReported/.test(main), 'no "not told yet = open"');
   assert.ok(/else spanBootEnd\(\);\n(\s+\/\/[^\n]*\n)\s+hideNotice\(\);/.test(main) && /if \(details && details\.isMainFrame && !details\.isSameDocument\) \{\n\s+lockMirror\.reset\(\);/.test(main), 'a new page of Z: locked again, the card goes until Z is open again');
   assert.ok(/ipcMain\.handle\('zd:lock:set', \(e, state\) => \(fromMainZ\(e\) \? setLock\(state\) : lockMirror\.get\(\)\)\);/.test(main) && /const r = lockMirror\.set\(state\);\n\s+syncNotice\(\);/.test(main) && /send: \(state\) => \{[\s\S]{0,200}syncNotice\(\);/.test(main), 'it follows the lock');
-  assert.ok(/updates\.defer\(\);[^\n]*\n\s+showUpdateScreen\(v, rel, true\);/.test(main) && /\.\.\.\(auto \? \{ auto: '1' \} : \{\}\)/.test(main), 'update: the screen, started');
+  assert.ok(/updates\.defer\(\);[^\n]*\n\s+showUpdateScreen\(v, rel, true\);/.test(main) && /\.\.\.\(auto \? \{ auto: '1' \} : \{ enter: 'boot' \}\)/.test(main), 'update: the screen, started');
   assert.ok(/noticeFor = null;\n\s+hideNotice\(\);\n[^\n]*focus\(\);[^\n]*\n\s+\} else if \(a\.what === 'update'\)/.test(main), 'later: closed, asked again next start');
   assert.ok(/notice: \(v, manual\) => showNotice\(v, manual\),/.test(main) && /if \(notice && notice\(v, again\) === true\) return;/.test(readFileSyncSafe('src/updates.js')));
   const page = readFileSyncSafe('src/update.html');

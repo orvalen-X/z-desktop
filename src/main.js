@@ -471,7 +471,8 @@ function showUpdateScreen(v, rel, auto) {
       nooff: s.ulNoOff,
       // URLSearchParams turns an array into repeated keys: n=…&n=…
       n: same ? localNotes(rel.body, lang()) : [],
-      ...(auto ? { auto: '1' } : {}),
+      // not started from the notice: Z's boot screen is on the screen, and its Z shrinks into the page's (O 29.11)
+      ...(auto ? { auto: '1' } : { enter: 'boot' }),
     },
   });
 }
