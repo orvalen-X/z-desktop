@@ -110,6 +110,9 @@ jobs:
           set -euo pipefail
           version="$(node -p "require('./package.json').version")"
           tag="v${version}"
+          # The title people see on the site and the update screen: the release name first, then the site adds the
+          # number ("Z - DNA" -> "Z - DNA · 0.4.9", O 29.11). Without zReleaseName in package.json: "Z <version>".
+          title="$(node -p "const n = String(require('./package.json').zReleaseName || '').trim(); n ? 'Z - ' + n : 'Z ' + require('./package.json').version")"
           if [ -z "$FILES_TOKEN" ]; then
             echo "::error::The secret Z_RELEASES_TOKEN (environment release) is missing, so nothing was made."
             exit 1
@@ -154,5 +157,5 @@ jobs:
           } > notes.md
           # The files repo first: it is the one everything reads from 0.4.8 on. Its tag sits on that repo's own
           # main (a README), so no commit of this repo, and no author in it, is shown there.
-          GH_TOKEN="$FILES_TOKEN" gh release create "$tag" out/* --repo "$FILES_REPO" --draft --title "Z ${version}" --notes-file notes.md
-          gh release create "$tag" out/* --repo "$REPO" --draft --target "$SHA" --title "Z ${version}" --notes-file notes.md
+          GH_TOKEN="$FILES_TOKEN" gh release create "$tag" out/* --repo "$FILES_REPO" --draft --title "$title" --notes-file notes.md
+          gh release create "$tag" out/* --repo "$REPO" --draft --target "$SHA" --title "$title" --notes-file notes.md
