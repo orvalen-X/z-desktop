@@ -1900,6 +1900,18 @@ test('install screen minimum: the new Z waits while Z Setup holds, never for a s
   assert.ok(readFileSyncSafe('src/preload.js').includes("requestAnimationFrame(() => requestAnimationFrame(() => ipcRenderer.send('zd:painted')))"), 'two frames after the page is parsed');
   assert.ok(main.includes('  if (paintForSetup) zView.webContents.setBackgroundThrottling(false);') && main.includes('      if (!wc.isDestroyed()) wc.setBackgroundThrottling(true);'), 'Z draws under the covering screen, only until it said so (Closure-old S2)');
 });
+test("the boot screen's Z: one place for the install screen, the update screen and src/boot.html (Audit-2 NIT, Closure-old C1 on #63)", () => {
+  // src/boot.html is the target of the install screen's move and the start of the update screen's: 26vmin at 42vh, glow 2.4x
+  const boot = readFileSyncSafe('src/boot.html');
+  assert.ok(boot.includes('--z: 26vmin;') && boot.includes('--cy: 42vh;') && boot.includes('width: calc(var(--z) * 2.4);'), 'boot.html geometry');
+  const inst = readFileSyncSafe('installer/ui/update.html');
+  assert.ok(inst.includes('var size = 0.26 * Math.min(w, h), k = size / 176, dy = 0.42 * h - (t + 88);') && inst.includes("(0.42 * h - (t + 76)) + 'px) scale(' + (2.4 * size / 420)"), 'install screen: the same place');
+  assert.ok(/width: 176px; height: 176px;/.test(inst) && /top: calc\(var\(--t\) \+ 76px\); width: 420px;/.test(inst));
+  const upd = readFileSyncSafe('src/update.html');
+  assert.ok(upd.includes('size = 0.26 * Math.min(w, h);') && upd.includes("(0.42 * h - (t + 66)) + 'px) scale(' + size / 132") && upd.includes("(0.42 * h - (t + 76)) + 'px) scale(' + 2.4 * size / 420"), 'update screen: the same place');
+  assert.ok(/#offer > svg \{ width: 132px; height: 132px; \}/.test(upd) && /top: calc\(var\(--t\) \+ 76px\); width: 420px;/.test(upd));
+  for (const page of [inst, upd]) assert.ok(page.includes('max(24px, calc(50vh - 190px))') && page.includes('Math.max(24, h / 2 - 190)'), 'one top');
+});
 test('hand-over: the update installs after it, whatever it answered; packed for Windows and built first', async () => {
   const main = readFileSyncSafe('src/main.js');
   assert.ok(/handOver: async \(v\) => \{\n\s+const up = await handOverToSetup\(v, \{\n\s+lang: lang\(\),\n\s+dark: nativeTheme\.shouldUseDarkColors,\n\s+name: updatedName\(pkg\.zReleaseName, v\),\n\s+rect: updateDisplayRect\(\),\n\s+\}\);/.test(main));

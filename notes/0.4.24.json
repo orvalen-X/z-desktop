@@ -1,0 +1,34 @@
+{
+  "en": [
+    "On Windows, this is the first update where the install screen's Z grows into Z's loading screen as Z opens"
+  ],
+  "he": [
+    "ב-Windows, זה העדכון הראשון שבו ה-Z של מסך ההתקנה גדל אל מסך הטעינה של Z כש-Z נפתח"
+  ],
+  "es": [
+    "En Windows, es la primera actualización en la que la Z de la pantalla de instalación crece hasta la pantalla de carga de Z al abrirse"
+  ],
+  "ar": [
+    "على Windows، هذا أول تحديث يكبر فيه حرف Z في شاشة التثبيت ليصبح شاشة تحميل Z عند فتحه"
+  ],
+  "ru": [
+    "В Windows это первое обновление, в котором Z на экране установки вырастает в экран загрузки Z при его открытии"
+  ],
+  "fixes": {
+    "en": [
+      "A check keeps the boot screen's Z in the same place on every screen of the update"
+    ],
+    "he": [
+      "בדיקה שומרת שה-Z של מסך הטעינה יהיה באותו מקום בכל מסכי העדכון"
+    ],
+    "es": [
+      "Una comprobación mantiene la Z de la pantalla de carga en el mismo lugar en todas las pantallas de la actualización"
+    ],
+    "ar": [
+      "فحص يُبقي حرف Z لشاشة التحميل في المكان نفسه في كل شاشات التحديث"
+    ],
+    "ru": [
+      "Проверка следит, чтобы Z экрана загрузки стояла на одном месте на всех экранах обновления"
+    ]
+  }
+}
