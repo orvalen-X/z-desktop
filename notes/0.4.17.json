@@ -16,19 +16,19 @@
   ],
   "fixes": {
     "en": [
-      "No white flash on the other screens during the update"
+      "The other screens stay covered during the update"
     ],
     "he": [
-      "אין הבזק לבן במסכים האחרים בזמן העדכון"
+      "המסכים האחרים נשארים מכוסים בזמן העדכון"
     ],
     "es": [
-      "Sin destello blanco en las otras pantallas durante la actualización"
+      "Las otras pantallas quedan cubiertas durante la actualización"
     ],
     "ar": [
-      "لا وميض أبيض على الشاشات الأخرى أثناء التحديث"
+      "تبقى الشاشات الأخرى مغطاة أثناء التحديث"
     ],
     "ru": [
-      "Нет белой вспышки на других экранах во время обновления"
+      "Остальные экраны остаются закрытыми во время обновления"
     ]
   }
 }
