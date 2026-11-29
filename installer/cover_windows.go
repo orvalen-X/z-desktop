@@ -18,6 +18,11 @@ var (
 	procDefWindowProcW      = user32.NewProc("DefWindowProcW")
 	procEnumDisplayMonitors = user32.NewProc("EnumDisplayMonitors")
 	procGetModuleHandleW    = kernel32.NewProc("GetModuleHandleW")
+	procDestroyWindow       = user32.NewProc("DestroyWindow")
+	procLoadCursorW         = user32.NewProc("LoadCursorW")
+	procDeleteObject        = gdi32.NewProc("DeleteObject")
+	covers                  []uintptr
+	coverBrush              uintptr
 	coverProc               = syscall.NewCallback(coverWndProc)
 	coverMonitors           []screenRect
 	coverMonitorCb          = syscall.NewCallback(func(_, _ uintptr, r *[4]int32, _ uintptr) uintptr {
@@ -33,6 +38,7 @@ const (
 	swpNoActivate   = 0x0010
 	wmMouseActivate = 0x0021
 	maNoActivate    = 3
+	idcArrow        = 32512
 )
 
 type wndClassEx struct {
@@ -69,8 +75,10 @@ func coverOtherDisplays(main screenRect, dark bool, logf func(string, ...any)) {
 	}
 	inst, _, _ := procGetModuleHandleW.Call(0)
 	brush, _, _ := procCreateSolidBrush.Call(uintptr(coverColor(dark)))
+	coverBrush = brush
+	cursor, _, _ := procLoadCursorW.Call(0, idcArrow) // the normal pointer over a cover (Closure-old C2 on #56)
 	name, _ := windows.UTF16PtrFromString("ZSetupCover")
-	wc := wndClassEx{WndProc: coverProc, Instance: inst, Background: brush, ClassName: name}
+	wc := wndClassEx{WndProc: coverProc, Instance: inst, Cursor: cursor, Background: brush, ClassName: name}
 	wc.Size = uint32(unsafe.Sizeof(wc))
 	if atom, _, err := procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc))); atom == 0 {
 		logf("covers: no window class: %v", err)
@@ -84,6 +92,21 @@ func coverOtherDisplays(main screenRect, dark bool, logf func(string, ...any)) {
 			continue
 		}
 		procSetWindowPos.Call(h, hwndTopmost, uintptr(d.X), uintptr(d.Y), uintptr(d.W), uintptr(d.H), swpNoActivate|swpShowWindow)
+		covers = append(covers, h)
 	}
 	logf("covered %d other display(s)", len(others))
+}
+
+// removeCovers takes the covers off the screen; on the window thread (w.Dispatch). Safe to call more than once.
+func removeCovers() {
+	for _, h := range covers {
+		procDestroyWindow.Call(h)
+	}
+	if len(covers) > 0 {
+		covers = nil
+		if coverBrush != 0 {
+			procDeleteObject.Call(coverBrush)
+			coverBrush = 0
+		}
+	}
 }

@@ -1,5 +1,11 @@
 package main
 
+import (
+	"path/filepath"
+	"strings"
+	"time"
+)
+
 // O 29.11: while Z Setup shows the update on the display Z's update screen was on, every other display is covered
 // too, in the screen's own dark (or light) color, so nothing behind it (Z leaving, the desktop, another app) shows
 // there for a moment. The covers are plain windows painted by Windows itself, with no web page to load first.
@@ -39,4 +45,14 @@ func coverColor(dark bool) uint32 {
 		return 0x0C0A0A
 	}
 	return 0xEAE7E7
+}
+
+// The covers have a life of their own (Audit-2 F1 on #56): they go at the latest coverMax after they are up, when the
+// update says it is late, or at once when Z says it is back (the install did not start, main.js hideForInstall).
+const coverMax = 60 * time.Second
+
+// backPath is the file Z leaves when it comes back on its own: next to the "ready" file, back-<Z's pid>. Z Setup then
+// closes, covers and all, so nothing stays over Z.
+func backPath(ready string) string {
+	return filepath.Join(filepath.Dir(ready), "back-"+strings.TrimPrefix(filepath.Base(ready), "ready-"))
 }

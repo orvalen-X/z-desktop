@@ -34,7 +34,7 @@ function createHandOver({ platform, packaged, resourcesPath, tempDir, pid, fs, s
       fs.mkdirSync(dir, { recursive: true });
       // copies and answers left by earlier updates
       for (const f of fs.readdirSync(dir)) {
-        if (/^ZSetup-update-\d+\.exe$/.test(f) || /^ready-\d+$/.test(f)) {
+        if (/^ZSetup-update-\d+\.exe$/.test(f) || /^(ready|back)-\d+$/.test(f)) {
           try {
             fs.rmSync(path.join(dir, f), { force: true });
           } catch {
@@ -63,4 +63,15 @@ function createHandOver({ platform, packaged, resourcesPath, tempDir, pid, fs, s
   };
 }
 
-module.exports = { createHandOver, setupArgs, READY_WAIT_MS };
+// Z came back on its own (the install did not start, main.js hideForInstall): Z Setup sees this file next to "ready"
+// and closes, so its screen and its covers never stay over Z (installer/cover.go backPath, Audit-2 F1 on #56).
+function tellBack({ tempDir, pid, fs }) {
+  try {
+    const temp = typeof tempDir === 'function' ? tempDir() : tempDir;
+    if (temp) fs.writeFileSync(path.join(temp, 'ZSetup', `back-${pid}`), '');
+  } catch {
+    /* no Z Setup folder: nothing to tell */
+  }
+}
+
+module.exports = { createHandOver, setupArgs, tellBack, READY_WAIT_MS };

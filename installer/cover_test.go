@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"path/filepath"
+	"testing"
+)
 
 func TestOthersToCover(t *testing.T) {
 	main := screenRect{0, 0, 2560, 1440}
@@ -20,5 +23,12 @@ func TestOthersToCover(t *testing.T) {
 	}
 	if coverColor(true) != 0x0C0A0A || coverColor(false) != 0xEAE7E7 {
 		t.Fatal("colors")
+	}
+}
+
+func TestBackPath(t *testing.T) {
+	dir := filepath.Join("T", "ZSetup")
+	if got := backPath(filepath.Join(dir, "ready-42")); got != filepath.Join(dir, "back-42") {
+		t.Fatalf("got %q", got)
 	}
 }
