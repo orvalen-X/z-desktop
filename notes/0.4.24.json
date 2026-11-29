@@ -1,0 +1,34 @@
+{
+  "en": [
+    "On Windows, from this update on, the install screen's Z grows into Z's loading screen as Z opens"
+  ],
+  "he": [
+    "ב-Windows, מהעדכון הזה, ה-Z של מסך ההתקנה גדל אל מסך הטעינה של Z כש-Z נפתח"
+  ],
+  "es": [
+    "En Windows, desde esta actualización, la Z de la pantalla de instalación crece hasta la pantalla de carga de Z al abrirse"
+  ],
+  "ar": [
+    "على Windows، بدءًا من هذا التحديث، يكبر حرف Z في شاشة التثبيت ليصبح شاشة تحميل Z عند فتحه"
+  ],
+  "ru": [
+    "В Windows с этого обновления Z на экране установки вырастает в экран загрузки Z при его открытии"
+  ],
+  "fixes": {
+    "en": [
+      "The install screen now waits until Z's loading screen is drawn under it before it goes"
+    ],
+    "he": [
+      "מסך ההתקנה מחכה עכשיו עד שמסך הטעינה של Z מצויר מתחתיו, ורק אז יורד"
+    ],
+    "es": [
+      "La pantalla de instalación ahora espera a que la pantalla de carga de Z esté dibujada debajo antes de irse"
+    ],
+    "ar": [
+      "تنتظر شاشة التثبيت الآن حتى تُرسم شاشة تحميل Z تحتها قبل أن تختفي"
+    ],
+    "ru": [
+      "Экран установки теперь ждёт, пока под ним отрисуется экран загрузки Z, и только потом уходит"
+    ]
+  }
+}
