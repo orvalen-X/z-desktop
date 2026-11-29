@@ -54,6 +54,13 @@ function noticeAction(url, noticeFile, platform) {
   return null;
 }
 
+// The "Z was updated" card (updated.html) asks only by opening its own page with ?do=ok ("Continue").
+function updatedAction(url, updatedFile, platform) {
+  if (!isPageFile(url, updatedFile, platform)) return null;
+  const query = String(url).split('#')[0].split('?')[1] || '';
+  return new URLSearchParams(query).get('do') === 'ok' ? 'ok' : null;
+}
+
 function createNavigationGuard({ cfg, offlineUrl, openOutside, explainGoogle, updateFile, onUpdateAction }) {
   return function onNavigate(event, url) {
     if (event && event.isMainFrame === false) return;
@@ -71,4 +78,4 @@ function createNavigationGuard({ cfg, offlineUrl, openOutside, explainGoogle, up
   };
 }
 
-module.exports = { createNavigationGuard, updateAction, noticeAction, isPageFile };
+module.exports = { createNavigationGuard, updateAction, noticeAction, updatedAction, isPageFile };
