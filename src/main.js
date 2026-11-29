@@ -311,13 +311,20 @@ function ask(type, message, detail, buttons) {
   }).then(({ response }) => response);
 }
 
+let lastRelease = null;
+
 async function fetchLatestRelease() {
   const res = await net.fetch(RELEASES_API, {
     headers: { Accept: 'application/vnd.github+json', 'User-Agent': `ZDesktop/${app.getVersion()}` },
   });
   if (res.status === 404) return null; // nothing published yet
   if (!res.ok) throw new Error(`releases ${res.status}`);
-  return res.json();
+  const rel = await res.json();
+  if (rel && typeof rel === 'object' && (!lastRelease || lastRelease.tag_name !== rel.tag_name || lastRelease.name !== rel.name || lastRelease.body !== rel.body)) {
+    lastRelease = rel; // its name and notes for Z's Settings row (L2b)
+    if (updates.pending()) sendUpdateState();
+  }
+  return rel;
 }
 
 // Layer 3 (O 29.11): on Windows, Z Setup shows the install from 10% while Z is closed (handover.js).
@@ -354,6 +361,7 @@ const updates = createUpdates({
   openExternal: (url) => shell.openExternal(url),
   ask,
   notice: (v, manual) => showNotice(v, manual),
+  changed: () => sendUpdateState(),
   handOver: (v) =>
     handOverToSetup(v, { lang: lang(), dark: nativeTheme.shouldUseDarkColors, name: updatedName(pkg.zReleaseName, v), rect: updateDisplayRect() }),
   prefs,
@@ -446,6 +454,51 @@ function onUpdateScreen(what) {
   };
   updateStall = setTimeout(giveUp, UPDATE_STALL_MS);
   updates.installNow({ progress: report, fail: giveUp });
+}
+
+// ---------- the waiting update, for Z's top bar and Settings (L2b, O 29.11, sketch approved 1:1) ----------
+// After "Later" the update is not lost: Z shows a counter on its updates icon and a "Z for desktop" row in
+// Settings > System updates. Its button does what the notice's does: "Update and open" (the update screen, which
+// installs at once) on Windows and the AppImage; "Download" (the release page) where the app cannot install itself.
+
+// What Z draws: null, or the waiting version with its name, mode ('install' | 'download') and notes in Z's language.
+function updateState() {
+  const p = updates.pending();
+  if (!p) return { pending: null };
+  const rel = lastRelease && typeof lastRelease.tag_name === 'string' && lastRelease.tag_name.replace(/^v/, '') === p.version ? lastRelease : null;
+  return {
+    pending: {
+      version: p.version,
+      from: app.getVersion(),
+      name: noticeName(rel, p.version),
+      fromName: updatedName(pkg.zReleaseName, app.getVersion()),
+      mode: p.mode,
+      notes: rel ? localNotes(rel.body, lang()) : [],
+    },
+  };
+}
+
+function sendUpdateState() {
+  const st = updateState();
+  if (zView && !zView.webContents.isDestroyed()) zView.webContents.send('zd:update', st);
+  if (desks) desks.each((wc) => wc.send('zd:update', st));
+}
+
+// Z's button. true when the update screen (or the download page) opens.
+function installFromZ() {
+  const p = updates.pending();
+  if (!p || !win || win.isDestroyed() || !zView || zView.webContents.isDestroyed()) return false;
+  if (p.mode === 'download') {
+    shell.openExternal(p.url);
+    return true;
+  }
+  if (onUpdatePage()) return false;
+  const rel = lastRelease && typeof lastRelease.tag_name === 'string' && lastRelease.tag_name.replace(/^v/, '') === p.version ? lastRelease : null;
+  noticeFor = null;
+  hideNotice();
+  updates.defer(); // the update screen is the offer now: no system box on top of it
+  showUpdateScreen(p.version, rel, true);
+  return true;
 }
 
 // ---------- the update notice inside a running Z (O 29.11, sketch approved 1:1) ----------
@@ -1097,6 +1150,8 @@ function listenToZ() {
   // api 9: the Windows key in full screen. Only Z's own window switches it.
   ipcMain.handle('zd:keys:get', (e) => (fromZ(e) ? winKeysState() : NO_WIN_KEYS));
   ipcMain.handle('zd:keys:set', (e, on) => (fromMainZ(e) && typeof on === 'boolean' ? setWinKeys(on) : winKeysState()));
+  ipcMain.handle('zd:update:get', (e) => (fromZ(e) ? updateState() : { pending: null }));
+  ipcMain.handle('zd:update:install', (e) => (fromZ(e) ? installFromZ() : false));
   ipcMain.handle('zd:autostart:get', (e) => (fromZ(e) ? autostart.get() : { supported: false, enabled: false }));
   ipcMain.handle('zd:autostart:set', (e, on) =>
     fromMainZ(e) && typeof on === 'boolean' ? autostart.set(on) : { supported: false, enabled: false },

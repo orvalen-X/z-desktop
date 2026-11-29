@@ -108,12 +108,22 @@ function updateMode({ platform, isPackaged, appImage }) {
   return 'notify';
 }
 
-function createUpdates({ app, version, platform, env, fetchLatest, openExternal, ask, notice, handOver, prefs, savePrefs, strings, log }) {
+function createUpdates({ app, version, platform, env, fetchLatest, openExternal, ask, notice, handOver, changed, prefs, savePrefs, strings, log }) {
   const mode = updateMode({ platform, isPackaged: app.isPackaged, appImage: !!env.APPIMAGE });
   let timer = null;
   let updater = null;
   let busy = false;
   let readyVersion = null;
+  // notify mode (macOS, DEB): the newest version found and its download page, for Z's "Download" (L2b, O 29.11)
+  let available = null;
+  const tell = () => {
+    if (typeof changed !== 'function') return;
+    try {
+      changed();
+    } catch (e) {
+      log('update state listener failed', e && e.message);
+    }
+  };
   // "Open without updating" at start: no other offer in this run unless the person asks (menu); next start asks again.
   let deferred = false;
   // "Update and open" pressed before the download finished: install the moment it is ready.
@@ -137,6 +147,10 @@ function createUpdates({ app, version, platform, env, fetchLatest, openExternal,
       return;
     }
     const v = parseVersion(tag).join('.');
+    if (!available || available.version !== v) {
+      available = { version: v, url: safeReleaseUrl(rel.html_url) };
+      tell();
+    }
     if (!manual && prefs.updSkipped === v) return;
     const s = strings();
     const choice = await ask('info', s.updAvailTitle.replace('{v}', v), s.updAvailBody, [s.updDownload, s.updLater]);
@@ -189,12 +203,16 @@ function createUpdates({ app, version, platform, env, fetchLatest, openExternal,
     if (!v) return;
     if (installWhenReady) {
       readyVersion = v;
+      tell();
       if (onProgress) onProgress(100);
       setTimeout(() => install(v), HANDOFF_MS);
       return;
     }
     if (readyVersion === v && !again) return;
-    readyVersion = v;
+    if (readyVersion !== v) {
+      readyVersion = v;
+      tell();
+    }
     if (deferred && !again) return;
     // Z is running: Z's own notice (notice.html, O 29.11) in place of the system box, when the app can show it. Its
     // "Update and open" goes through installNow (the update screen), its "Later" asks again next start.
@@ -291,6 +309,12 @@ function createUpdates({ app, version, platform, env, fetchLatest, openExternal,
     checkNow: () => check(true),
     launchCheck,
     installNow,
+    // The update that waits for the person (L2b): install mode once downloaded, notify mode once found; null otherwise.
+    pending: () => {
+      if (mode === 'install' && readyVersion && isNewer(readyVersion, version)) return { version: readyVersion, mode: 'install' };
+      if (mode === 'notify' && available && isNewer(available.version, version)) return { version: available.version, mode: 'download', url: available.url };
+      return null;
+    },
     defer: () => {
       deferred = true;
       installWhenReady = false;
