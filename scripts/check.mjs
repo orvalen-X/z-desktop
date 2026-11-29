@@ -20,7 +20,7 @@ const test = (name, fn) => {
   }
 };
 
-for (const f of ['src/main.js', 'src/preload.js', 'src/config.js', 'src/i18n.js', 'src/permissions.js', 'src/updates.js', 'src/autostart.js', 'src/displays.js', 'src/navGuard.js', 'src/surfaces.js', 'src/desks.js', 'src/winKeys.js']) {
+for (const f of ['src/main.js', 'src/preload.js', 'src/config.js', 'src/i18n.js', 'src/permissions.js', 'src/updates.js', 'src/autostart.js', 'src/displays.js', 'src/navGuard.js', 'src/surfaces.js', 'src/desks.js', 'src/winKeys.js', 'src/errorLog.js']) {
   test(`syntax ${f}`, () => execFileSync(process.execPath, ['--check', f]));
 }
 
@@ -1487,10 +1487,104 @@ function readFileSyncSafe(f) {
   return require('node:fs').readFileSync(f, 'utf8');
 }
 
+// ---------- the page's errors, kept on this computer (O 29.11) ----------
+{
+  const { createErrorLog, redact, MAX_LINE, MAX_PER_MINUTE } = require('../src/errorLog.js');
+  const fsx = require('node:fs');
+  const os = require('node:os');
+  const pathx = require('node:path');
+  test('error log: only errors, one line each, bounded, on this computer only', () => {
+    const dir = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'zerr-'));
+    const log = createErrorLog({ fs: fsx, path: pathx, dir, now: () => new Date('2026-11-29T12:00:00Z'), maxBytes: 300 });
+    assert.equal(log.consoleMessage({ level: 'info', message: 'hello' }), false, 'info is not kept');
+    assert.equal(log.consoleMessage({ level: 'warning', message: 'w' }), false, 'warnings are not kept');
+    assert.equal(log.consoleMessage({ level: 'error', message: '[boundary:root] TypeError: x\n    at Dock', sourceId: 'https://orvalen.me/a.js', lineNumber: 7 }), true);
+    const first = fsx.readFileSync(log.file, 'utf8');
+    assert.equal(first.split('\n').filter(Boolean).length, 1, 'one line');
+    assert.ok(first.startsWith('2026-11-29T12:00:00.000Z error [boundary:root] TypeError: x ⏎     at Dock @https://orvalen.me/a.js:7'));
+    log.processGone({ reason: 'crashed', exitCode: 3 });
+    assert.ok(/ gone page process crashed 3\n$/.test(fsx.readFileSync(log.file, 'utf8')));
+    // past the limit, the older lines move to errors.1.log and a new file starts
+    for (let i = 0; i < 6; i++) log.write('error', 'x'.repeat(80));
+    assert.ok(fsx.existsSync(pathx.join(dir, 'errors.1.log')));
+    assert.ok(fsx.statSync(log.file).size < 300 + MAX_LINE);
+    // a long message is cut
+    log.write('error', 'y'.repeat(MAX_LINE * 2));
+    assert.ok(fsx.readFileSync(log.file, 'utf8').split('\n').every((l) => l.length <= MAX_LINE + 40));
+    fsx.rmSync(dir, { recursive: true, force: true });
+  });
+  test('error log: sign-in secrets never reach the file, and a storm writes one dropped line (Closure S1, S2)', () => {
+    const dir = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'zerr-'));
+    let t = Date.parse('2026-11-29T12:00:00Z');
+    const log = createErrorLog({ fs: fsx, path: pathx, dir, now: () => new Date(t) });
+    log.consoleMessage({ level: 'error', message: 'GET https://x.base44.app/api?access_token=eyJabc.def&x=1 failed, Authorization: Bearer eyJ.zzz key=sk_live_9', sourceId: 'https://orvalen.me/app.js?access_token=eyJsecret#h', lineNumber: 3 });
+    const one = fsx.readFileSync(log.file, 'utf8');
+    assert.ok(!/eyJ|sk_live/.test(one), 'no token in the file');
+    assert.ok(/access_token=\[redacted\]&x=1/.test(one) && /Bearer \[redacted\]/.test(one) && /key=\[redacted\]/.test(one));
+    assert.ok(/ @https:\/\/orvalen\.me\/app\.js:3\n$/.test(one), 'the script address without query or hash');
+    assert.equal(redact('token=abc'), 'token=[redacted]');
+    // 30 a minute, the rest counted and told once in the next minute
+    for (let i = 0; i < 100; i++) log.write('error', 'loop ' + i);
+    const lines = () => fsx.readFileSync(log.file, 'utf8').split('\n').filter(Boolean);
+    assert.equal(lines().length, MAX_PER_MINUTE);
+    t += 60000;
+    log.write('error', 'next minute');
+    const tail = lines().slice(-2);
+    assert.ok(/ dropped 71 more in the minute before$/.test(tail[0]), tail[0]);
+    assert.ok(/ error next minute$/.test(tail[1]));
+    fsx.rmSync(dir, { recursive: true, force: true });
+  });
+  test('error log: only Z\'s own top frame, no control characters, tokens in JSON or alone (Audit S2, N3; Closure N1)', () => {
+    const dir = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'zerr-'));
+    const log = createErrorLog({ fs: fsx, path: pathx, dir });
+    const handlers = {};
+    const main = { parent: null };
+    const wc = { mainFrame: main, on: (ev, fn) => (handlers[ev] = fn) };
+    log.attach(wc);
+    handlers['console-message']({ level: 'error', message: 'from an app frame', frame: { parent: main } });
+    assert.equal(fsx.existsSync(log.file), false, 'a frame inside Z is not Z');
+    handlers['console-message']({ level: 'error', message: 'zero\u0000esc\u001b[31mred\u2028sep', frame: main });
+    const line = fsx.readFileSync(log.file, 'utf8');
+    assert.ok(!/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(line.replace(/\n$/, '')), 'no control characters');
+    assert.equal(redact('{"access_token":"abc.def","x":1}'), '{"access_token":"[redacted]","x":1}');
+    assert.equal(redact('jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOjF9.sig-1 here'), 'jwt [redacted] here');
+    fsx.rmSync(dir, { recursive: true, force: true });
+  });
+  test('error log: a crash is written even in a storm, and more token shapes are hidden (Audit S2, S3 on r2)', () => {
+    const dir = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'zerr-'));
+    const log = createErrorLog({ fs: fsx, path: pathx, dir, now: () => new Date('2026-11-29T12:00:00Z') });
+    for (let i = 0; i < 40; i++) log.write('error', 'loop');
+    assert.equal(log.processGone({ reason: 'crashed', exitCode: 1 }), true);
+    const tail = fsx.readFileSync(log.file, 'utf8').split('\n').filter(Boolean).slice(-2);
+    assert.ok(/ dropped 10 more in the minute before$/.test(tail[0]), tail[0]);
+    assert.ok(/ gone page process crashed 1$/.test(tail[1]));
+    for (const [raw, safe] of [
+      ['token: eyJabcdefgh.x.y', 'token: [redacted]'],
+      ['x-api-key: sk_live_123', 'x-api-key: [redacted]'],
+      ['Authorization=Bearer%20abc.def', 'Authorization=Bearer%20[redacted]'],
+      ["{'apiKey': 'k1'}", "{'apiKey': '[redacted]'}"],
+      ['ok text stays', 'ok text stays'],
+      ['status code: 404', 'status code: 404'],
+      ['/auth?code=abc&state=1', '/auth?code=[redacted]&state=1'],
+    ]) assert.equal(redact(raw), safe, raw);
+    fsx.rmSync(dir, { recursive: true, force: true });
+  });
+  test('error log: a failed write never throws', () => {
+    const broken = { mkdirSync() { throw new Error('no disk'); } };
+    const log = createErrorLog({ fs: broken, path: pathx, dir: '/nope' });
+    assert.equal(log.write('error', 'x'), false);
+  });
+  test('error log: attached to Z\'s page, kept in userData/logs, and the module sends nothing', () => {
+    const main = readFileSyncSafe('src/main.js');
+    assert.ok(/errorLog = createErrorLog\(\{ fs, path, dir: path\.join\(app\.getPath\('userData'\), 'logs'\) \}\);\n  errorLog\.attach\(zView\.webContents\);/.test(main));
+    const src = readFileSyncSafe('src/errorLog.js');
+    assert.ok(!/require\('(node:)?(https?|net|electron)'\)|fetch\(|ipc/.test(src), 'no network, no IPC');
+  });
+}
+
 await Promise.all(pending);
 if (failed) {
   console.log(`\n${failed} failed`);
   process.exit(1);
 }
 console.log('\nall checks passed');
-
