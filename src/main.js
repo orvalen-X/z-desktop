@@ -18,7 +18,7 @@ const { createWindowMove } = require('./windowMove');
 const { createWindowLive } = require('./windowLive');
 const { createSpan } = require('./span');
 const { randomBytes } = require('node:crypto');
-const { createNavigationGuard, isPageFile } = require('./navGuard');
+const { createNavigationGuard, isPageFile, noticeAction } = require('./navGuard');
 const { createWinKeys, isLeaveFullscreen } = require('./winKeys');
 const { createErrorLog } = require('./errorLog');
 const pkg = require('../package.json');
@@ -38,6 +38,8 @@ const BOOT_FILE = path.join(__dirname, 'boot.html');
 // The update screen at start (O 28.11, sketch B): shown before Z loads when a newer version is ready.
 const UPDATE_FILE = path.join(__dirname, 'update.html');
 const onUpdatePage = () => !!zView && !zView.webContents.isDestroyed() && isPageFile(zView.webContents.getURL(), UPDATE_FILE);
+// The update notice inside a running Z (O 29.11): a card over Z once a newer version has downloaded in the background.
+const NOTICE_FILE = path.join(__dirname, 'notice.html');
 // "Update and open" pressed and the download stops moving for this long: Z opens instead (next start offers again).
 const UPDATE_STALL_MS = 90 * 1000;
 // Height of the window bar shown when Z leaves full screen (sketch 3). In full screen it is 0.
@@ -319,6 +321,7 @@ const updates = createUpdates({
   fetchLatest: fetchLatestRelease,
   openExternal: (url) => shell.openExternal(url),
   ask,
+  notice: (v, manual) => showNotice(v, manual),
   prefs,
   savePrefs,
   strings: t,
@@ -353,7 +356,13 @@ async function startZ() {
   if (!found) return loadZ();
   // The screen is the offer now: no system box about the same update on top of it (the download goes on).
   updates.defer();
-  const v = found.version;
+  showUpdateScreen(found.version, rel, false);
+}
+
+// The update screen in Z's view. auto: "Update and open" was already pressed on the notice inside Z, so the screen starts
+// the update at once (update.html, ?auto=1); otherwise it offers it first.
+function showUpdateScreen(v, rel, auto) {
+  if (!zView || zView.webContents.isDestroyed()) return;
   const same = rel && typeof rel.tag_name === 'string' && rel.tag_name.replace(/^v/, '') === v;
   const s = t();
   zView.webContents.loadFile(UPDATE_FILE, {
@@ -375,6 +384,7 @@ async function startZ() {
       nooff: s.ulNoOff,
       // URLSearchParams turns an array into repeated keys: n=…&n=…
       n: same ? localNotes(rel.body, lang()) : [],
+      ...(auto ? { auto: '1' } : {}),
     },
   });
 }
@@ -402,6 +412,158 @@ function onUpdateScreen(what) {
   };
   updateStall = setTimeout(giveUp, UPDATE_STALL_MS);
   updates.installNow({ progress: report, fail: giveUp });
+}
+
+// ---------- the update notice inside a running Z (O 29.11, sketch approved 1:1) ----------
+// Once a newer version has downloaded in the background (checked 30 seconds after start, then every 6 hours), a card
+// in the top corner of the main display says so, over Z, in place of the system box. It shows only over Z's own page
+// while Z is open (never over the lock, the boot logo, the update or the offline screen); while Z is locked it waits.
+// "Update and open" hands over to the update screen, which starts the update at once; "Later" closes it, and Z asks
+// again the next time it opens (or from "Check for updates" in the menu).
+
+// The card is 372 px wide with 16 px room around it for its shadow (notice.html); the view is exactly that size.
+const NOTICE_W = 404;
+// Under Z's own top bar.
+const NOTICE_TOP = 28;
+let noticeView = null;
+let noticeFor = null; // the version the notice offers, until "Update and open" or "Later"
+let noticeRel = null; // that version's release (name and notes): undefined while it is read, null if it could not be
+let noticeH = 0;
+let noticeFocus = false; // asked for from the menu ("Check for updates"): the card takes the keyboard once it shows
+
+// The release name, then the number: "Z - DNA · 0.4.9" (O 29.11, as on the download page).
+function noticeName(rel, v) {
+  const same = rel && typeof rel.tag_name === 'string' && rel.tag_name.replace(/^v/, '') === v;
+  const n = releaseTitle(same ? rel.name : null, v);
+  return n.endsWith(` ${v}`) && !n.endsWith(`· ${v}`) ? `${n.slice(0, -v.length - 1)} · ${v}` : n;
+}
+
+function noticeAllowed() {
+  if (!noticeFor || !win || win.isDestroyed() || !zView || zView.webContents.isDestroyed()) return false;
+  if (!cfg.isAppUrl(zView.webContents.getURL()) || spanBooting) return false;
+  // Only once Z's own page has said it is open: the lock starts locked on every new page and crash (lockMirror), so a
+  // lock screen or sign-in that has not spoken yet is never covered (O 28.11: the lock is always on top; Closure-old
+  // S1, Audit-2 F1 on #45). A Z page that never tells gets no card; the next start offers the update screen.
+  return lockMirror.get().locked === false;
+}
+
+// Z's own window tells its lock state: the notice follows it from now on (it waits while Z is locked).
+function setLock(state) {
+  const r = lockMirror.set(state);
+  syncNotice();
+  return r;
+}
+
+// Called by updates.js when a version is ready and Z is running: the notice takes the system box's place. manual: the
+// person asked ("Check for updates"), so the card also takes the keyboard and a screen reader reads it (Closure-old S2).
+function showNotice(v, manual) {
+  if (!win || win.isDestroyed()) return false;
+  if (manual) noticeFocus = true;
+  if (noticeFor === v) {
+    syncNotice();
+    focusNotice();
+    return true;
+  }
+  noticeFor = v;
+  noticeRel = undefined; // read below first (a few seconds at most), so the card opens with its name and notes
+  withTimeout(fetchLatestRelease().catch(() => null), LAUNCH_CHECK_MS)
+    .catch(() => null)
+    .then((rel) => {
+      if (noticeFor !== v) return;
+      noticeRel = rel || null;
+      syncNotice();
+    });
+  return true;
+}
+
+function hideNotice() {
+  const v = noticeView;
+  noticeView = null;
+  noticeH = 0;
+  if (!v) return;
+  try {
+    if (win && !win.isDestroyed()) win.contentView.removeChildView(v);
+    if (!v.webContents.isDestroyed()) v.webContents.close();
+  } catch {
+    /* the window is closing */
+  }
+}
+
+// Shows, places or hides the notice as Z's state allows (a new page, the lock, the layout).
+function syncNotice() {
+  if (!noticeAllowed() || noticeRel === undefined) return hideNotice();
+  if (!noticeView) makeNotice();
+  placeNotice();
+}
+
+function makeNotice() {
+  const v = noticeFor;
+  const s = t();
+  noticeView = new WebContentsView({ webPreferences: secureWebPreferences(false) });
+  noticeView.setBackgroundColor('#00000000');
+  noticeView.setVisible(false); // until the card tells its height
+  const wc = noticeView.webContents;
+  wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+  const onNavigate = (event, url) => {
+    event.preventDefault();
+    const a = noticeAction(url, NOTICE_FILE);
+    if (!a || !noticeView || wc !== noticeView.webContents) return;
+    if (a.what === 'size') {
+      noticeH = a.h;
+      placeNotice();
+      focusNotice();
+    } else if (a.what === 'later') {
+      noticeFor = null;
+      hideNotice();
+      if (zView && !zView.webContents.isDestroyed()) zView.webContents.focus(); // back to where the person was
+    } else if (a.what === 'update') {
+      const rel = noticeRel;
+      noticeFor = null;
+      hideNotice();
+      updates.defer(); // the update screen is the offer now: no system box on top of it
+      showUpdateScreen(v, rel, true);
+    }
+  };
+  wc.on('will-navigate', onNavigate);
+  wc.on('will-redirect', onNavigate);
+  wc.loadFile(NOTICE_FILE, {
+    query: {
+      lang: lang(),
+      dir: s.dir,
+      dark: nativeTheme.shouldUseDarkColors ? '1' : '0',
+      name: noticeName(noticeRel, v),
+      title: s.znTitle,
+      body: s.znBody,
+      notes: s.ulNotes,
+      update: s.ulUpdate,
+      later: s.updLater,
+      keep: s.ulKeep,
+      n: noticeRel ? localNotes(noticeRel.body, lang()) : [],
+    },
+  });
+  // Above Z's page, under the window bar.
+  win.contentView.addChildView(noticeView);
+  if (barView) win.contentView.addChildView(barView);
+}
+
+// The keyboard to the card's "Update and open", once, when the person asked from the menu and the card is showing.
+function focusNotice() {
+  if (!noticeFocus || !noticeView || !noticeH || noticeView.webContents.isDestroyed()) return;
+  noticeFocus = false;
+  noticeView.webContents.focus();
+  noticeView.webContents.executeJavaScript("document.getElementById('go').focus()", true).catch(() => {});
+}
+
+// The top corner of the main display, at the end of the reading direction (left in Hebrew and Arabic).
+function placeNotice() {
+  if (!noticeView || !win || win.isDestroyed() || !zView) return;
+  if (!noticeH) return noticeView.setVisible(false);
+  const box = span && span.active() ? span.mainBox(BAR_HEIGHT) : zView.getBounds();
+  if (!box) return noticeView.setVisible(false);
+  const w = Math.min(NOTICE_W, box.width);
+  const x = t().dir === 'rtl' ? box.x : box.x + box.width - w;
+  noticeView.setBounds({ x: Math.round(x), y: Math.round(box.y + NOTICE_TOP), width: Math.round(w), height: Math.min(noticeH, Math.max(0, box.height - NOTICE_TOP)) });
+  noticeView.setVisible(true);
 }
 
 // ---------- offline screen ----------
@@ -526,12 +688,14 @@ function layout() {
     zView.setBounds(box || { x: 0, y: 0, width, height });
     placeBootViews(box ? span.bootRects() : []);
     sendSpanOrigin();
+    syncNotice();
     return;
   }
   const bar = isFullscreen() ? 0 : BAR_HEIGHT;
   barView.setVisible(bar > 0);
   barView.setBounds({ x: 0, y: 0, width, height: bar });
   zView.setBounds({ x: 0, y: bar, width, height: Math.max(0, height - bar) });
+  syncNotice();
 }
 
 // Span mode: where Z's page starts on the system's desk (DIP), from the window's content and the page's own view. Z
@@ -729,7 +893,13 @@ function mainDisplayId() {
   }
 }
 // Extend, way A, layer 3: one lock for every display. Z's own window locks and unlocks; the others only show it.
-const lockMirror = createLockMirror({ send: (state) => desks && desks.each((wc) => wc.send('zd:lock', state)) });
+const lockMirror = createLockMirror({
+  send: (state) => {
+    if (desks) desks.each((wc) => wc.send('zd:lock', state));
+    // the update notice waits while Z is locked, and goes away when it locks
+    syncNotice();
+  },
+});
 // Extend, way A, layer 4: a window dragged off one display opens on the display under the cursor. Made with the
 // screen module, after the app is ready.
 let windowMove = null;
@@ -796,7 +966,7 @@ function listenToZ() {
   // Extend, way A: Z's own window turns a whole Z on every extra display on or off (its Multiple displays choice).
   // Layer 3: only Z's own window sets the lock; an extra display reads it, may ask to lock, and reports activity.
   ipcMain.handle('zd:lock:get', (e) => (fromZ(e) ? lockMirror.get() : { locked: true, profile: null }));
-  ipcMain.handle('zd:lock:set', (e, state) => (fromMainZ(e) ? lockMirror.set(state) : lockMirror.get()));
+  ipcMain.handle('zd:lock:set', (e, state) => (fromMainZ(e) ? setLock(state) : lockMirror.get()));
   ipcMain.handle('zd:lock:request', (e) => (fromZ(e) && !fromMainZ(e) ? askMainZ('zd:lock:request') : false));
   ipcMain.handle('zd:lock:activity', (e) =>
     fromZ(e) && !fromMainZ(e) && lockMirror.activity() ? askMainZ('zd:lock:activity') : false,
@@ -918,10 +1088,14 @@ function createWindow() {
       if (cfg.isAppUrl(details.url)) spanBootStart();
       else if (isPageFile(details.url, BOOT_FILE) || isPageFile(details.url, UPDATE_FILE)) spanBootStart(false);
       else spanBootEnd();
+      // the update notice goes until the new page is Z, open again
+      hideNotice();
     }
   });
   // A new page of Z (reload, sign-out) opens its own windows: the old page's are closed.
   zView.webContents.on('did-navigate', () => surfaces && surfaces.closeAll());
+  // Z's page is up: the update notice may show (when Z is open, see noticeAllowed).
+  zView.webContents.on('did-finish-load', () => syncNotice());
   // Z's page crashed: the windows it drew on would stay frozen over the other displays. Close them.
   zView.webContents.on('render-process-gone', () => surfaces && surfaces.closeAll());
   zView.webContents.on('render-process-gone', () => lockMirror.reset());
@@ -1016,6 +1190,7 @@ function createWindow() {
   });
   win.on('closed', () => {
     if (displays) displays.closeIdentify();
+    hideNotice();
     lockMirror.reset();
     if (surfaces) surfaces.closeAll();
     if (desks) desks.closeAll();

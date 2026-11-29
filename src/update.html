@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-zOXYzCgrLjkKPB6yDD9lDhZoTCg8SLWbRLXSuKXrADg='; img-src data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-seR2Pa4BW+GjPM+1uhM/3F4yU8sbMCvWSmoKI7LHqlc='; img-src data:">
 <title>Z</title>
 <!--
   The update screen at start (O 28.11, sketch B, approved): before Z loads, when a newer version is ready.
@@ -201,7 +201,9 @@
     phase = 'gone';
     ask('later');
   });
-  $('go').focus();
+  // From the notice inside a running Z (notice.html): "Update and open" was pressed there, so the flow starts at once.
+  if (q.get('auto') === '1') $('go').click();
+  else $('go').focus();
 })();
 </script>
 </body>
