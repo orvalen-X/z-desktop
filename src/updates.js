@@ -2,7 +2,7 @@
 
 // Keeps the app itself up to date. Z inside the window updates from the web on its own; this is only the wrapper.
 //
-// Where the update comes from: the public Releases page of orvalen-X/z-desktop. A version appears there only
+// Where the update comes from: the public Releases page of orvalen-X/z-desktop-releases (files only; the code is in z-desktop, O 29.11). A version appears there only
 // when Orvalen publishes it (the build makes a draft first), so a draft or a test build never reaches anyone.
 //
 // How it is installed:
@@ -14,8 +14,8 @@
 //   macOS and Linux DEB: a short notice with a Download button. macOS only installs signed updates, and a DEB
 //     is installed by the system's package tool. Both become automatic in the signing layer.
 
-const RELEASES_API = 'https://api.github.com/repos/orvalen-X/z-desktop/releases/latest';
-const RELEASES_PAGE = 'https://github.com/orvalen-X/z-desktop/releases/';
+const RELEASES_API = 'https://api.github.com/repos/orvalen-X/z-desktop-releases/releases/latest';
+const RELEASES_PAGE = 'https://github.com/orvalen-X/z-desktop-releases/releases/';
 const FIRST_CHECK_MS = 30 * 1000;
 const LAUNCH_CHECK_MS = 4000;
 const EVERY_MS = 6 * 60 * 60 * 1000;
