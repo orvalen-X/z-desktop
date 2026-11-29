@@ -171,3 +171,27 @@ func TestUpdateWatchLateWithZAlreadyOpenOrMissing(t *testing.T) {
 		t.Fatal("a failed open still ends")
 	}
 }
+
+func TestGuardWindowAlwaysCloses(t *testing.T) {
+	type timer struct {
+		d time.Duration
+		f func()
+	}
+	run := func(shown bool) (closes int, timers []timer) {
+		guardWindow(func(d time.Duration, f func()) { timers = append(timers, timer{d, f}) }, func() bool { return shown }, func() { closes++ })
+		for _, tm := range timers {
+			tm.f()
+		}
+		return
+	}
+	closes, timers := run(false)
+	if len(timers) != 2 || timers[0].d != UpdateShownWait || timers[1].d != UpdateHardCap || closes != 2 {
+		t.Fatalf("a page that never says it is up: closed %d times, timers %v", closes, timers)
+	}
+	if closes, _ := run(true); closes != 1 {
+		t.Fatalf("a page that is up still closes at the cap: %d", closes)
+	}
+	if UpdateHardCap <= 3*time.Minute+5*time.Second+45*time.Second+30*time.Second {
+		t.Fatal("the cap must be longer than the longest watch")
+	}
+}
