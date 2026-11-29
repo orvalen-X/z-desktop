@@ -1,4 +1,5 @@
-// Builds Z Setup (installer/), the small branded program the site offers: dist/Z-Setup.exe.
+// Builds Z Setup (installer/), the small branded program the site offers: dist/Z-Setup.exe, and the copy Z carries
+// for its updates (build/zsetup/ZSetup.exe). Runs before `npm run dist:win`.
 // It always installs the newest release, so the same name works from every release
 // (https://github.com/orvalen-X/z-desktop-releases/releases/latest/download/Z-Setup.exe).
 // The same file is also saved under the release's name and number, e.g. dist/Z-DNA-0.3.5.exe (O): the download
@@ -42,5 +43,9 @@ try {
 }
 // When signing is switched on, the signing step must sign this copy too (dist/*.exe), not only Z-Setup.exe.
 copyFileSync(out, named);
+// Z carries a copy for its updates (layer 3: Z Setup shows the install from 10%, installer/update.go), so this
+// runs before the Windows installers are built; electron-builder packs it as resources/ZSetup.exe.
+mkdirSync(join(root, 'build', 'zsetup'), { recursive: true });
+copyFileSync(out, join(root, 'build', 'zsetup', 'ZSetup.exe'));
 const mb = (statSync(out).size / 1048576).toFixed(1);
 console.log(`built ${out} and ${named} (${mb} MB)`);

@@ -21,6 +21,13 @@ take(join('dist', 'nsis-web'), (f) => /^Z-Web-Setup-.*\.exe$/.test(f), 1);
 take(join('dist', 'nsis-web'), (f) => /\.nsis\.7z$/.test(f), 2); // x64 and arm64
 take(join('dist', 'nsis-web'), (f) => /\.blockmap$/.test(f) || f === 'latest.yml', 0);
 take('dist-full', (f) => /^Z-Setup-.*\.exe$/.test(f), 1);
+// Z Setup was built first (npm run dist:setup): the site's copy is still here and Z carries its own (layer 3).
+for (const f of [join('dist', 'Z-Setup.exe'), join('build', 'zsetup', 'ZSetup.exe')]) {
+  if (!existsSync(f)) {
+    console.error(`${f} is missing: run npm run dist:setup before npm run dist:win`);
+    process.exit(1);
+  }
+}
 if (!existsSync(join('dist', 'latest.yml'))) {
   console.error('latest.yml is missing: the apps would not find updates');
   process.exit(1);

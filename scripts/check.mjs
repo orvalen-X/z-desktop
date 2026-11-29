@@ -1203,8 +1203,9 @@ test('update screen: notes/<version>.json exists for this version, five language
 test('update screen: a ready update installs after the hand-off pause, once, so the preparation shows first', () => {
   const src = readFileSyncSafe('src/updates.js');
   assert.ok(/const HANDOFF_MS = 1500;/.test(src));
-  assert.ok(/setTimeout\(\(\) => updater\.quitAndInstall\(true, true\), HANDOFF_MS\);/.test(src), 'press before the download ends');
-  assert.ok(/if \(installing\) return true;\n\s+installing = true;/.test(src) && /setTimeout\(\(\) => u\.quitAndInstall\(true, true\), HANDOFF_MS\);/.test(src), 'press after it');
+  assert.ok(/setTimeout\(\(\) => install\(v\), HANDOFF_MS\);/.test(src), 'press before the download ends');
+  assert.ok(/if \(installing\) return true;\n\s+installing = true;/.test(src) && /setTimeout\(\(\) => install\(readyVersion\), HANDOFF_MS\);/.test(src), 'press after it');
+  assert.equal((src.match(/quitAndInstall\(/g) || []).length, 1, 'one way to install: install(v), after the hand-over');
 });
 test('update screen: span mode keeps the start logo and the update screen on the main display, with no time limit', () => {
   const main = readFileSyncSafe('src/main.js');
@@ -1787,6 +1788,73 @@ test('updated: once (written down when it shows), only while Z is open, before t
   const html = readFileSyncSafe('src/updated.html');
   assert.equal((html.match(/<button/g) || []).length, 1, 'one button');
   assert.ok(/e\.key === 'Escape'\) e\.preventDefault\(\)/.test(html) && /li\.textContent = l/.test(html) && !/innerHTML/.test(html));
+});
+
+// ---------- layer 3: Z Setup shows the install from 10% (O 29.11) ----------
+test('hand-over: only the arguments Z Setup accepts, or none', () => {
+  const { setupArgs } = require('../src/handover.js');
+  const ok = { version: '0.4.11', lang: 'he', dark: true, name: 'Z - DNA · 0.4.11', rect: { x: -1920, y: 0, width: 1920.4, height: 1080 }, ready: 'C:\\T\\ZSetup\\ready-7' };
+  assert.deepEqual(setupArgs(ok), ['--update', '--version', '0.4.11', '--lang', 'he', '--dark', '1', '--name', 'Z - DNA · 0.4.11', '--rect', '-1920,0,1920,1080', '--ready', 'C:\\T\\ZSetup\\ready-7']);
+  assert.equal(setupArgs({ ...ok, version: '0.4.11-beta' }), null);
+  assert.equal(setupArgs({ ...ok, lang: 'fr' }), null);
+  assert.equal(setupArgs({ ...ok, name: 'Z "x"' }), null);
+  assert.equal(setupArgs({ ...ok, rect: null }), null);
+  assert.equal(setupArgs({ ...ok, rect: { x: 0, y: 0, width: 100, height: 100 } }), null);
+  assert.equal(setupArgs({ ...ok, dark: false })[6], '0');
+});
+test('hand-over: copies Z Setup to temp, starts it, and waits only until its window says it is up', async () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const { createHandOver } = require('../src/handover.js');
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'zho-'));
+  const res = path.join(base, 'res');
+  fs.mkdirSync(res);
+  fs.writeFileSync(path.join(res, 'ZSetup.exe'), 'MZ');
+  fs.mkdirSync(path.join(base, 'tmp', 'ZSetup'), { recursive: true });
+  fs.writeFileSync(path.join(base, 'tmp', 'ZSetup', 'ZSetup-update-1.exe'), 'old');
+  const calls = [];
+  const info = { lang: 'en', dark: false, name: 'Z - DNA · 0.4.11', rect: { x: 0, y: 0, width: 1920, height: 1080 } };
+  const make = (over) =>
+    createHandOver({ platform: 'win32', packaged: true, resourcesPath: res, tempDir: () => path.join(base, 'tmp'), pid: 42, fs, sleep: async () => {}, ...over });
+  const up = make({
+    spawn: (exe, args, opts) => {
+      calls.push({ exe, args, opts });
+      fs.writeFileSync(args[args.indexOf('--ready') + 1], '');
+      return { on() {}, unref() {} };
+    },
+  });
+  assert.equal(await up('0.4.11', info), true);
+  const dir = path.join(base, 'tmp', 'ZSetup');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].exe, path.join(dir, 'ZSetup-update-42.exe'), 'runs from temp, never from Z\'s folder');
+  assert.ok(fs.existsSync(calls[0].exe) && calls[0].opts.detached === true);
+  assert.ok(!fs.existsSync(path.join(dir, 'ZSetup-update-1.exe')), 'an earlier copy is removed');
+  assert.equal(calls[0].args[calls[0].args.indexOf('--ready') + 1], path.join(dir, 'ready-42'), 'the answer sits next to the copy');
+  let steps = 0;
+  const silent = make({ spawn: () => ({ on() {}, unref() {} }), sleep: async () => { steps++; } });
+  assert.equal(await silent('0.4.11', info), false, 'no answer: installs as before');
+  assert.equal(steps, 50, 'at most 5 seconds');
+  assert.equal(await make({ spawn: () => { throw new Error('blocked'); } })('0.4.11', info), false, 'cannot start: installs as before');
+  assert.equal(await make({ platform: 'linux', spawn: () => assert.fail('only Windows') })('0.4.11', info), false);
+  assert.equal(await make({ packaged: false, spawn: () => assert.fail('only the installed app') })('0.4.11', info), false);
+  fs.rmSync(path.join(res, 'ZSetup.exe'));
+  assert.equal(await make({ spawn: () => assert.fail('no copy, nothing to start') })('0.4.11', info), false);
+  fs.rmSync(base, { recursive: true, force: true });
+});
+test('hand-over: the update installs after it, whatever it answered; packed for Windows and built first', async () => {
+  const main = readFileSyncSafe('src/main.js');
+  assert.ok(/handOver: \(v\) =>\n\s+handOverToSetup\(v, \{ lang: lang\(\), dark: nativeTheme\.shouldUseDarkColors, name: updatedName\(pkg\.zReleaseName, v\), rect: updateDisplayRect\(\) \}\),/.test(main));
+  assert.ok(/screen\.dipToScreenRect\(null, d\.bounds\)/.test(main), 'screen pixels for Z Setup');
+  const src = readFileSyncSafe('src/updates.js');
+  assert.ok(/p\.catch\(\(e\) => log\('hand-over failed', e && e\.message\)\)\.then\(go\);/.test(src), 'installs after the hand-over, also when it fails');
+  const pkg = require('../package.json');
+  assert.deepEqual(pkg.build.win.extraResources, [{ from: 'build/zsetup/ZSetup.exe', to: 'ZSetup.exe' }]);
+  for (const wf of ['.github/workflows/release.yml', '.github/workflows/build.yml']) {
+    assert.ok(readFileSyncSafe(wf).includes('cmd: npm run dist:setup && npm run dist:win }'), `${wf}: Z Setup is built before Z`);
+  }
+  assert.ok(readFileSyncSafe('scripts/build-setup.mjs').includes("copyFileSync(out, join(root, 'build', 'zsetup', 'ZSetup.exe'));"));
+  assert.ok(readFileSyncSafe('scripts/collect-windows.mjs').includes("join('build', 'zsetup', 'ZSetup.exe')"));
 });
 
 await Promise.all(pending);

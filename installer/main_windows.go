@@ -39,6 +39,13 @@ type app struct {
 }
 
 func main() {
+	// Z hands an update's screen over with --update (update.go); bad arguments do nothing, and Z installs as before.
+	if u, err := ParseUpdateArgs(os.Args[1:], exeDir()); u != nil || err != nil {
+		if err == nil {
+			runUpdate(u)
+		}
+		return
+	}
 	runtime.LockOSThread()
 	a := &app{workDir: filepath.Join(os.TempDir(), "ZSetup")}
 	langs, _ := windows.GetUserPreferredUILanguages(windows.MUI_LANGUAGE_NAME)
@@ -83,6 +90,15 @@ func main() {
 	w.SetHtml(page)
 	w.Run()
 	w.Destroy()
+}
+
+// exeDir is the folder this program runs from ("" if unknown).
+func exeDir() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	return filepath.Dir(exe)
 }
 
 func must(err error) {
