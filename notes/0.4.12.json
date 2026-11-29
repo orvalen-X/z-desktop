@@ -1,0 +1,34 @@
+{
+  "en": [
+    "On Windows, every update now shows its progress on the screen until Z opens again"
+  ],
+  "he": [
+    "ב-Windows, כל עדכון מראה עכשיו את ההתקדמות על המסך עד ש-Z נפתח שוב"
+  ],
+  "es": [
+    "En Windows, cada actualización muestra ahora el progreso en pantalla hasta que Z se vuelve a abrir"
+  ],
+  "ar": [
+    "على Windows، يعرض كل تحديث الآن تقدّمه على الشاشة حتى يُفتح Z من جديد"
+  ],
+  "ru": [
+    "В Windows каждое обновление теперь показывает ход установки на экране, пока Z снова не откроется"
+  ],
+  "fixes": {
+    "en": [
+      "The install screen always closes by itself, even if the installer stops responding"
+    ],
+    "he": [
+      "מסך ההתקנה תמיד נסגר מעצמו, גם אם תוכנת ההתקנה מפסיקה להגיב"
+    ],
+    "es": [
+      "La pantalla de instalación siempre se cierra sola, aunque el instalador deje de responder"
+    ],
+    "ar": [
+      "تُغلق شاشة التثبيت دائمًا من تلقاء نفسها، حتى لو توقف المثبّت عن الاستجابة"
+    ],
+    "ru": [
+      "Экран установки всегда закрывается сам, даже если установщик перестал отвечать"
+    ]
+  }
+}
