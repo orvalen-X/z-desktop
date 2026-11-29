@@ -1,0 +1,34 @@
+{
+  "en": [
+    "After \"Later\", a waiting update shows as a number on Z's updates icon and in Settings, System updates, with a button to install it"
+  ],
+  "he": [
+    "אחרי \"אחר כך\", עדכון שממתין מופיע כמספר על אייקון העדכונים של Z ובהגדרות, בעדכוני מערכת, עם כפתור להתקנה"
+  ],
+  "es": [
+    "Tras \"Más tarde\", una actualización pendiente aparece como número en el icono de actualizaciones y en Ajustes, con un botón para instalarla"
+  ],
+  "ar": [
+    "بعد \"لاحقًا\"، يظهر التحديث المنتظر كرقم على أيقونة التحديثات وفي الإعدادات، تحديثات النظام، مع زر لتثبيته"
+  ],
+  "ru": [
+    "После «Позже» ожидающее обновление видно как число на значке обновлений Z и в настройках, в обновлениях системы, с кнопкой установки"
+  ],
+  "fixes": {
+    "en": [
+      "Installing from Settings works only while Z is open, never over the lock screen"
+    ],
+    "he": [
+      "ההתקנה מההגדרות פועלת רק כש-Z פתוח, ולעולם לא מעל מסך הנעילה"
+    ],
+    "es": [
+      "La instalación desde Ajustes solo funciona con Z abierto, nunca sobre la pantalla de bloqueo"
+    ],
+    "ar": [
+      "التثبيت من الإعدادات يعمل فقط عندما يكون Z مفتوحًا، ولا يعمل أبدًا فوق شاشة القفل"
+    ],
+    "ru": [
+      "Установка из настроек работает только при открытом Z и никогда поверх экрана блокировки"
+    ]
+  }
+}
