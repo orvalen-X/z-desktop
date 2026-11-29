@@ -1900,6 +1900,13 @@ test('install screen minimum: the new Z waits while Z Setup holds, never for a s
   assert.ok(readFileSyncSafe('src/preload.js').includes("requestAnimationFrame(() => requestAnimationFrame(() => ipcRenderer.send('zd:painted')))"), 'two frames after the page is parsed');
   assert.ok(main.includes('  if (paintForSetup) zView.webContents.setBackgroundThrottling(false);') && main.includes('      if (!wc.isDestroyed()) wc.setBackgroundThrottling(true);'), 'Z draws under the covering screen, only until it said so (Closure-old S2)');
 });
+test('start of an update: no taskbar over Z and no empty moment before Z Setup draws (O recording 29.11)', () => {
+  const main = readFileSyncSafe('src/main.js');
+  assert.ok(/const top = w\.isAlwaysOnTop\(\);\n(\s+\/\/[^\n]*\n)?\s+w\.hide\(\);\n\s+w\.setAlwaysOnTop\(false\);/.test(main), 'hidden before it stops sitting on top');
+  const upd = readFileSyncSafe('installer/update_windows.go');
+  assert.ok(upd.includes('os.Setenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", webviewArgs())'), 'the update screen keeps drawing while covered');
+  assert.ok(upd.indexOf('WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS') < upd.indexOf('webview2.NewWithOptions('), 'before the engine starts');
+});
 test("the boot screen's Z: one place for the install screen, the update screen and src/boot.html (Audit-2 NIT, Closure-old C1 on #63)", () => {
   // src/boot.html is the target of the install screen's move and the start of the update screen's: 26vmin at 42vh, glow 2.4x
   const boot = readFileSyncSafe('src/boot.html');
@@ -1979,7 +1986,7 @@ test('waiting update (L2b): pending() after the download or the find, told to Z,
   assert.ok(/changed: \(\) => sendUpdateState\(\),/.test(main));
   // O 29.11: Z leaves the screen behind Z Setup's screen, so nothing of Z flashes in front of it while Z quits
   assert.ok(/if \(up\) hideForInstall\(\);\n\s+return up;/.test(main), 'Z hides only once Z Setup is up');
-  assert.ok(/function hideForInstall\(\) \{[\s\S]{0,200}for \(const w of BaseWindow\.getAllWindows\(\)\)[\s\S]{0,160}w\.setAlwaysOnTop\(false\);\n\s+w\.hide\(\);/.test(main), 'every Z window hides and stops sitting above others');
+  assert.ok(/function hideForInstall\(\) \{[\s\S]{0,200}for \(const w of BaseWindow\.getAllWindows\(\)\)[\s\S]{0,260}w\.hide\(\);\n\s+w\.setAlwaysOnTop\(false\);/.test(main), 'every Z window hides and stops sitting above others');
   assert.ok(/const top = w\.isAlwaysOnTop\(\);[\s\S]{0,800}if \(top\) w\.setAlwaysOnTop\(true, 'screen-saver'\);/.test(main), 'a window that sat above others comes back above them');
   assert.ok(/\}, INSTALL_BACK_MS\)\.unref\(\);/.test(main) && /const INSTALL_BACK_MS = 30000;/.test(main), 'the windows come back if Z is still running');
   assert.ok(/function liftSpan\(\) \{\n\s+if \(installing \|\| /.test(main), 'nothing lifts Z back up while it installs');

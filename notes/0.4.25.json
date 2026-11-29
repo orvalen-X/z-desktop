@@ -1,0 +1,34 @@
+{
+  "en": [
+    "On Windows, from the next update on, the install screen takes over from Z's update screen with no empty moment in between"
+  ],
+  "he": [
+    "ב-Windows, מהעדכון הבא, מסך ההתקנה מחליף את מסך העדכון של Z בלי רגע ריק באמצע"
+  ],
+  "es": [
+    "En Windows, desde la próxima actualización, la pantalla de instalación sustituye a la de actualización de Z sin un momento vacío"
+  ],
+  "ar": [
+    "على Windows، بدءًا من التحديث القادم، تحل شاشة التثبيت محل شاشة تحديث Z دون لحظة فارغة بينهما"
+  ],
+  "ru": [
+    "В Windows со следующего обновления экран установки сменяет экран обновления Z без пустого момента между ними"
+  ],
+  "fixes": {
+    "en": [
+      "The install screen keeps drawing while Z's window is still over it, and the taskbar no longer shows over Z as it hands over"
+    ],
+    "he": [
+      "מסך ההתקנה ממשיך להצטייר גם כשחלון Z עוד מעליו, ושורת המשימות כבר לא מופיעה מעל Z ברגע המעבר"
+    ],
+    "es": [
+      "La pantalla de instalación sigue dibujándose bajo la ventana de Z, y la barra de tareas ya no aparece sobre Z en el traspaso"
+    ],
+    "ar": [
+      "تواصل شاشة التثبيت الرسم وهي تحت نافذة Z، ولم يعد شريط المهام يظهر فوق Z لحظة التسليم"
+    ],
+    "ru": [
+      "Экран установки продолжает отрисовываться под окном Z, а панель задач больше не появляется поверх Z при передаче"
+    ]
+  }
+}

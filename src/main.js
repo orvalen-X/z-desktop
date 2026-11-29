@@ -352,8 +352,9 @@ function hideForInstall() {
     try {
       if (w.isDestroyed() || !w.isVisible()) continue;
       const top = w.isAlwaysOnTop();
-      w.setAlwaysOnTop(false);
+      // hidden first: a window that stops sitting on top while still shown lets the taskbar over it for a moment
       w.hide();
+      w.setAlwaysOnTop(false);
       hidden.push({ w, top });
     } catch {
       /* the window is closing */

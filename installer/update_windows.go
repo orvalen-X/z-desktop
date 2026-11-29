@@ -52,6 +52,9 @@ func runUpdate(u *UpdateArgs) {
 	// and the page area starts in the screen's own color, never white (the engine reads this when it starts)
 	os.Setenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", webviewBackground(u.Dark))
 	defer os.Unsetenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR")
+	// and it keeps drawing while Z's window is still over it, so it is there the moment Z goes (start.go webviewArgs)
+	os.Setenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", webviewArgs())
+	defer os.Unsetenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS")
 
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		AutoFocus: true,
