@@ -1,0 +1,34 @@
+{
+  "en": [
+    "While an update installs, Z shows its progress on the screen until the new Z opens, instead of a blank pause"
+  ],
+  "he": [
+    "בזמן התקנת עדכון, Z מראה את ההתקדמות על המסך עד שה-Z החדש נפתח, במקום המתנה ריקה"
+  ],
+  "es": [
+    "Mientras se instala una actualización, Z muestra el progreso en la pantalla hasta que se abre el nuevo Z, en lugar de una pausa en blanco"
+  ],
+  "ar": [
+    "أثناء تثبيت التحديث، يعرض Z التقدّم على الشاشة حتى يُفتح Z الجديد، بدل انتظار فارغ"
+  ],
+  "ru": [
+    "Пока устанавливается обновление, Z показывает ход установки на экране, пока не откроется новый Z, вместо пустой паузы"
+  ],
+  "fixes": {
+    "en": [
+      "If an update does not finish, Z says so and opens the version you had"
+    ],
+    "he": [
+      "אם עדכון לא מסתיים, Z אומר זאת ופותח את הגרסה שהייתה מותקנת"
+    ],
+    "es": [
+      "Si una actualización no termina, Z lo indica y abre la versión que tenías"
+    ],
+    "ar": [
+      "إذا لم يكتمل التحديث، يخبرك Z بذلك ويفتح الإصدار الذي كان لديك"
+    ],
+    "ru": [
+      "Если обновление не завершилось, Z сообщает об этом и открывает прежнюю версию"
+    ]
+  }
+}
