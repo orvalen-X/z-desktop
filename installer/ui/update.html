@@ -7,7 +7,7 @@
   Z Setup in update mode (layer 3, O 29.11): the same screen as Z's own update screen (z-desktop src/update.html,
   sketch B approved 28.11), continuing from the 10% where Z handed it over: the Z fills ("tide"), the percent under
   it, the orange horizon, the step and "please don't turn off your computer". It closes the moment the new Z is on
-  the screen. If the update does not finish, it says so in one line and the Z that is there opens.
+  the screen. If the update takes too long, it says so in one line and Z opens again (the Z that is there, or the installer opens it when it ends).
   The program calls zu.init({lang, dark, name}) once and zu.state({phase, p}) as the install goes; the page calls
   zuShown() once its first frame is drawn, which tells Z it may close.
 -->
@@ -64,11 +64,11 @@
 <script>
 (function () {
   var W = {
-    he: { inst: 'התקנה', instSub: 'מתקין את {name}', open: 'Z נפתח', late: 'העדכון לא הסתיים', lateSub: 'Z נפתח בגרסה שהייתה מותקנת. אפשר לנסות שוב מאוחר יותר.', nooff: 'נא לא לכבות את המחשב. הכול קורה לבד.' },
-    en: { inst: 'Installing', instSub: 'Installing {name}', open: 'Opening Z', late: "The update didn't finish", lateSub: 'Z opens the version you had. You can try again later.', nooff: "Please don't turn off your computer. It all happens by itself." },
-    es: { inst: 'Instalando', instSub: 'Instalando {name}', open: 'Abriendo Z', late: 'La actualización no terminó', lateSub: 'Z se abre con la versión que tenías. Puedes volver a intentarlo más tarde.', nooff: 'No apagues el ordenador. Todo ocurre solo.' },
-    ar: { inst: 'التثبيت', instSub: 'جارٍ تثبيت {name}', open: 'جارٍ فتح Z', late: 'لم يكتمل التحديث', lateSub: 'يُفتح Z بالإصدار الذي كان لديك. يمكنك المحاولة لاحقًا.', nooff: 'يُرجى عدم إطفاء الحاسوب. كل شيء يحدث تلقائيًا.' },
-    ru: { inst: 'Установка', instSub: 'Устанавливается {name}', open: 'Z открывается', late: 'Обновление не завершилось', lateSub: 'Z откроется в прежней версии. Можно попробовать позже.', nooff: 'Не выключайте компьютер. Всё произойдёт само.' }
+    he: { inst: 'התקנה', instSub: 'מתקין את {name}', open: 'Z נפתח', late: 'העדכון נמשך יותר מדי זמן', lateSub: 'Z ייפתח שוב מעצמו. אפשר לנסות לעדכן שוב מאוחר יותר.', nooff: 'נא לא לכבות את המחשב. הכול קורה לבד.' },
+    en: { inst: 'Installing', instSub: 'Installing {name}', open: 'Opening Z', late: 'The update is taking too long', lateSub: 'Z opens again by itself. You can try to update again later.', nooff: "Please don't turn off your computer. It all happens by itself." },
+    es: { inst: 'Instalando', instSub: 'Instalando {name}', open: 'Abriendo Z', late: 'La actualización está tardando demasiado', lateSub: 'Z volverá a abrirse solo. Puedes intentar actualizar de nuevo más tarde.', nooff: 'No apagues el ordenador. Todo ocurre solo.' },
+    ar: { inst: 'التثبيت', instSub: 'جارٍ تثبيت {name}', open: 'جارٍ فتح Z', late: 'التحديث يستغرق وقتًا طويلًا', lateSub: 'سيُفتح Z من جديد تلقائيًا. يمكنك محاولة التحديث لاحقًا.', nooff: 'يُرجى عدم إطفاء الحاسوب. كل شيء يحدث تلقائيًا.' },
+    ru: { inst: 'Установка', instSub: 'Устанавливается {name}', open: 'Z открывается', late: 'Обновление идёт слишком долго', lateSub: 'Z снова откроется сам. Можно попробовать обновить позже.', nooff: 'Не выключайте компьютер. Всё произойдёт само.' }
   };
   var $ = function (id) { return document.getElementById(id); };
   var root = document.documentElement;
