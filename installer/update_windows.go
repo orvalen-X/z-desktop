@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -56,6 +57,8 @@ func runUpdate(u *UpdateArgs) {
 		logf("closing by its own limit")
 		closeWin()
 	})
+	// and if the window itself no longer answers, the program ends anyway (Audit-2 S2 on #49)
+	time.AfterFunc(UpdateHardCap+5*time.Second, func() { os.Exit(0) })
 	eval := func(js string) { w.Dispatch(func() { w.Eval(js) }) }
 	// The page has drawn its first frame: tell Z (it then installs), and start following the install.
 	must(w.Bind("zuShown", func() {
@@ -95,6 +98,30 @@ type winUpdateSys struct{}
 func (winUpdateSys) InstalledExe(version string) string { exe, _ := findZ(version); return exe }
 func (winUpdateSys) AnyZ() string                       { return findInstalledZ() }
 func (winUpdateSys) WindowShown(exe string) bool        { return zWindowShown(exe) }
+
+// InstallerRunning: a program runs from Z's updater's pending folder (%LOCALAPPDATA%\z-desktop-updater\pending,
+// electron-updater's cache for the package name "z-desktop"), which is where the update's installer runs from.
+func (winUpdateSys) InstallerRunning() bool {
+	base := os.Getenv("LOCALAPPDATA")
+	if base == "" {
+		return false
+	}
+	pending := filepath.Join(base, "z-desktop-updater", "pending") + string(filepath.Separator)
+	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return false
+	}
+	defer windows.CloseHandle(snap)
+	var e windows.ProcessEntry32
+	e.Size = uint32(unsafe.Sizeof(e))
+	for err = windows.Process32First(snap, &e); err == nil; err = windows.Process32Next(snap, &e) {
+		img := processImage(e.ProcessID)
+		if len(img) > len(pending) && strings.EqualFold(img[:len(pending)], pending) {
+			return true
+		}
+	}
+	return false
+}
 
 // Launch opens Z on its own, with no arguments (the "start with the computer" choice stays as it is).
 func (winUpdateSys) Launch(exe string) error {
