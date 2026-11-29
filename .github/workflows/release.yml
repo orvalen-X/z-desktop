@@ -1,14 +1,15 @@
-# Makes a new version of Z for desktop, as a DRAFT release. Nobody can see or download a draft.
-# Orvalen starts this by hand from main (Actions -> Release -> Run workflow), checks the draft,
-# and clicks "Publish release". Only then do the download page and the apps' update check see it.
+# Makes a new version of Z for desktop and publishes it, in one place only: the public files-only repo
+# orvalen-X/z-desktop-releases, where Z, Z Setup and the download page look (O 29.11: "one place, straight to live").
+# Orvalen starts this by hand from main (Actions -> Release -> Run workflow) and approves the run (environment
+# "release"); that approval is the publish, so the run first checks that every file the apps, Z Setup and the
+# download page need is there (scripts/release-preflight.mjs), or publishes nothing. Nothing is released in this repo
+# any more: installs of 0.4.7 and older find the last version published here (0.4.9), and from 0.4.8 on every
+# version looks in z-desktop-releases.
 #
-# Before the draft is made, Orvalen approves the run (environment "release").
-#
-# No signing. The build jobs can only read the repository. Only the last job may write, and all it does is attach
-# the files that were just built to a new draft release, in two places (O 29.11): the public files-only repo
-# orvalen-X/z-desktop-releases, where Z, Z Setup and the site look from 0.4.8 on, and this repo, where installs of
-# 0.4.7 and older still look until they have moved. Its one secret, Z_RELEASES_TOKEN (environment "release", so only
-# a run Orvalen approved can read it), may write the contents of z-desktop-releases and nothing else.
+# No signing. The build jobs can only read the repository. Only the last job writes, and only to z-desktop-releases,
+# with its one secret Z_RELEASES_TOKEN (environment "release", so only a run Orvalen approved can read it), which may
+# write the contents of z-desktop-releases and nothing else. The files are attached to a draft first and the draft is
+# published at the end of the same step, so nobody ever sees a release with only part of its files.
 name: Release
 
 on:
@@ -79,15 +80,16 @@ jobs:
             dist/latest*.yml
             dist/SHA256SUMS-*.txt
 
-  draft:
-    name: Draft release
+  publish:
+    name: Publish release
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # The "release" environment has Orvalen as required reviewer: the draft is made only after Orvalen approves.
+    # The "release" environment has Orvalen as required reviewer: nothing is published before Orvalen approves.
     environment: release
+    # It writes only with Z_RELEASES_TOKEN, to z-desktop-releases; this repo is only read.
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
@@ -99,11 +101,8 @@ jobs:
           path: out
           merge-multiple: true
 
-      - name: Create the draft
+      - name: Publish in z-desktop-releases
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
           FILES_REPO: orvalen-X/z-desktop-releases
           FILES_TOKEN: ${{ secrets.Z_RELEASES_TOKEN }}
         run: |
@@ -117,9 +116,9 @@ jobs:
             echo "::error::The secret Z_RELEASES_TOKEN (environment release) is missing, so nothing was made."
             exit 1
           fi
-          # Each version is published once, in both places. To make a new one, raise "version" in package.json first.
+          # Each version is published once. To make a new one, raise "version" in package.json first.
           # A draft left from a run that stopped half-way (Closure-old S1 on #40) is not a release yet: it is removed
-          # here (a draft has no tag), so running again makes both drafts afresh.
+          # here (a draft has no tag), so running again starts afresh.
           clear_draft() { # repo token
             local state
             state="$(GH_TOKEN="$2" gh release view "$tag" --repo "$1" --json isDraft --jq .isDraft 2>/dev/null || true)"
@@ -133,10 +132,11 @@ jobs:
             fi
           }
           clear_draft "$FILES_REPO" "$FILES_TOKEN"
-          clear_draft "$REPO" "$GH_TOKEN"
           cat out/SHA256SUMS-*.txt > out/SHA256SUMS.txt
           rm out/SHA256SUMS-*.txt
           ls -l out
+          # Straight to live, so a missing installer, update file or checksum stops the run here (Closure-old S1 on #46).
+          node scripts/release-preflight.mjs out "$version" "$(node -p "String(require('./package.json').zReleaseName || '').trim()")"
           # What is new, from notes/<version>.json (npm run check requires it, five languages): English as a list for
           # the page, and every language as one line in a z-notes block, which the update screen shows in the
           # person's language (O 28.11).
@@ -155,7 +155,8 @@ jobs:
             cat out/SHA256SUMS.txt
             echo '```'
           } > notes.md
-          # The files repo first: it is the one everything reads from 0.4.8 on. Its tag sits on that repo's own
-          # main (a README), so no commit of this repo, and no author in it, is shown there.
+          # Every file first, on a draft nobody sees; then published, as the latest. The tag sits on that repo's own main
+          # (a README), so no commit of this repo, and no author in it, is shown there.
           GH_TOKEN="$FILES_TOKEN" gh release create "$tag" out/* --repo "$FILES_REPO" --draft --title "$title" --notes-file notes.md
-          gh release create "$tag" out/* --repo "$REPO" --draft --target "$SHA" --title "$title" --notes-file notes.md
+          GH_TOKEN="$FILES_TOKEN" gh release edit "$tag" --repo "$FILES_REPO" --draft=false --latest
+          echo "Published $title ($tag) in $FILES_REPO."
