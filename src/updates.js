@@ -183,7 +183,7 @@ function createUpdates({ app, version, platform, env, fetchLatest, openExternal,
     if (deferred && !again) return;
     // Z is running: Z's own notice (notice.html, O 29.11) in place of the system box, when the app can show it. Its
     // "Update and open" goes through installNow (the update screen), its "Later" asks again next start.
-    if (notice && notice(v) === true) return;
+    if (notice && notice(v, again) === true) return;
     const s = strings();
     const choice = await ask('info', s.updReadyTitle.replace('{v}', v), s.updReadyBody, [s.updRestart, s.updLater]);
     // Silent install, then Z opens again by itself.
