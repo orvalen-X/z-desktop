@@ -47,13 +47,20 @@ function linuxSettingsTarget(env) {
   return LINUX_SETTINGS.find((t) => t.desktop.test(desktop)) || null;
 }
 
-function createDisplays({ screen, BrowserWindow, shell, spawn, platform, env, identifyFile, webPreferences, zWindow, send, timers }) {
+function createDisplays({ screen, BrowserWindow, shell, spawn, platform, env, identifyFile, webPreferences, zWindow, zMain, send, timers }) {
   const T = timers || { setTimeout, clearTimeout };
   let settleTimer = null;
   let identifyWins = [];
   let listening = false;
 
+  // The display Z is on. Span mode (one window over every display): the main display the app keeps (zMain), not the
+  // one the window overlaps most, which was always the largest (O 29.11: Main display stuck on Display 2).
   function zDisplayId() {
+    const own = typeof zMain === 'function' ? zMain() : null;
+    if (own != null) {
+      const found = screen.getAllDisplays().find((d) => String(d.id) === String(own));
+      if (found) return found.id;
+    }
     const w = zWindow();
     if (!w || w.isDestroyed()) return null;
     try {
@@ -76,6 +83,8 @@ function createDisplays({ screen, BrowserWindow, shell, spawn, platform, env, id
         canChange: false,
         // Extend (api 3): Z can draw on every display and choose its main display.
         canExtend: true,
+        // Span mode: hasZ marks Z's main display, which the page draws its own desk on.
+        spanMain: typeof zMain === 'function' && zMain() != null,
       },
     };
   }

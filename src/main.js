@@ -647,6 +647,25 @@ function fitSpan() {
   if (b) win.setBounds(b);
   layout();
 }
+// Span mode: the main display chosen by hand (O 29.11). The window stays over every display; only what sits on the main
+// display moves (the bar, the boot box, Z's own desk on its page). Saved on this computer; a display that is not
+// connected is refused.
+function spanSetMain(id) {
+  let found = null;
+  try {
+    found = screen.getAllDisplays().find((d) => String(d.id) === id) || null;
+  } catch {
+    found = null;
+  }
+  if (!found) return { ok: false };
+  if (prefs.mainDisplay !== String(found.id)) {
+    prefs.mainDisplay = String(found.id);
+    savePrefs();
+  }
+  fitSpan();
+  if (displays) displays.changed();
+  return { ok: true };
+}
 // While Z has the focus and is full screen, its window sits above the taskbars (Windows and Linux draw a taskbar
 // over a window that only covers it). Another app taking the focus lets them back.
 function liftSpan() {
@@ -697,6 +716,8 @@ function sendDisplays(snap) {
 let desks = null;
 // The display Z's own window is on now.
 function mainDisplayId() {
+  // span mode: the main display the app keeps (chosen in Settings, else the primary), not the one the window overlaps most
+  if (span && span.active()) return span.mainId();
   if (!win || win.isDestroyed()) return null;
   try {
     return String(screen.getDisplayMatching(win.getBounds()).id);
@@ -743,6 +764,7 @@ function startDisplays() {
     identifyFile: path.join(__dirname, 'identify.html'),
     webPreferences: secureWebPreferences(false),
     zWindow: () => win,
+    zMain: () => (span && span.active() ? span.mainId() : null),
     send: (snap) => {
       if (span && span.active()) fitSpan();
       if (surfaces) surfaces.prune();
@@ -801,8 +823,11 @@ function listenToZ() {
     fromMainZ(e) && surfaces && (typeof id === 'string' || typeof id === 'number') ? surfaces.prepare(String(id)) : null,
   );
   // The main display: Z's own window (and its Dock) moves there; remembered on this computer.
+  // Span mode: the window stays over every display and only Z's main display changes (spanSetMain).
   ipcMain.handle('zd:displays:main', (e, id) =>
-    fromMainZ(e) && surfaces && (typeof id === 'string' || typeof id === 'number') ? surfaces.moveMain(win, String(id)) : { ok: false },
+    fromMainZ(e) && surfaces && (typeof id === 'string' || typeof id === 'number')
+      ? span && span.active() ? spanSetMain(String(id)) : surfaces.moveMain(win, String(id))
+      : { ok: false },
   );
 }
 
