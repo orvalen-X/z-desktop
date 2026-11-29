@@ -20,6 +20,7 @@ var (
 	procGetModuleHandleW    = kernel32.NewProc("GetModuleHandleW")
 	procDestroyWindow       = user32.NewProc("DestroyWindow")
 	procLoadCursorW         = user32.NewProc("LoadCursorW")
+	procUpdateWindow        = user32.NewProc("UpdateWindow")
 	procDeleteObject        = gdi32.NewProc("DeleteObject")
 	covers                  []uintptr
 	coverBrush              uintptr
@@ -64,15 +65,12 @@ func coverWndProc(hwnd, msg, wp, lp uintptr) uintptr {
 	return r
 }
 
-// coverOtherDisplays puts a plain window, topmost and never focused, over every display but the update's (cover.go).
-// It runs on the window thread before the page loads, so the covers are up before Z is told it may close.
-func coverOtherDisplays(main screenRect, dark bool, logf func(string, ...any)) {
+// coverDisplays puts a plain window, topmost and never focused, over every display (cover.go toCover). It runs on
+// the window thread before Z Setup's own window is made, so that window starts under them.
+func coverDisplays(main screenRect, dark bool, logf func(string, ...any)) {
 	coverMonitors = nil
 	procEnumDisplayMonitors.Call(0, 0, coverMonitorCb, 0)
-	others := othersToCover(coverMonitors, main)
-	if len(others) == 0 {
-		return
-	}
+	all := toCover(coverMonitors, main)
 	inst, _, _ := procGetModuleHandleW.Call(0)
 	brush, _, _ := procCreateSolidBrush.Call(uintptr(coverColor(dark)))
 	coverBrush = brush
@@ -84,7 +82,7 @@ func coverOtherDisplays(main screenRect, dark bool, logf func(string, ...any)) {
 		logf("covers: no window class: %v", err)
 		return
 	}
-	for _, d := range others {
+	for _, d := range all {
 		h, _, err := procCreateWindowExW.Call(wsExTopmost|wsExToolWindow|wsExNoActivate, uintptr(unsafe.Pointer(name)), 0,
 			wsPopup|wsVisible, uintptr(d.X), uintptr(d.Y), uintptr(d.W), uintptr(d.H), 0, 0, inst, 0)
 		if h == 0 {
@@ -92,9 +90,10 @@ func coverOtherDisplays(main screenRect, dark bool, logf func(string, ...any)) {
 			continue
 		}
 		procSetWindowPos.Call(h, hwndTopmost, uintptr(d.X), uintptr(d.Y), uintptr(d.W), uintptr(d.H), swpNoActivate|swpShowWindow)
+		procUpdateWindow.Call(h) // painted now, before Z Setup's own window is made (Closure-old S1 on #58)
 		covers = append(covers, h)
 	}
-	logf("covered %d other display(s)", len(others))
+	logf("covered %d display(s)", len(covers))
 }
 
 // removeCovers takes the covers off the screen; on the window thread (w.Dispatch). Safe to call more than once.
