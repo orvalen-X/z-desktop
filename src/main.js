@@ -18,7 +18,8 @@ const { createWindowMove } = require('./windowMove');
 const { createWindowLive } = require('./windowLive');
 const { createSpan } = require('./span');
 const { randomBytes } = require('node:crypto');
-const { createNavigationGuard, isPageFile, noticeAction } = require('./navGuard');
+const { createNavigationGuard, isPageFile, noticeAction, updatedAction } = require('./navGuard');
+const { justUpdated, updatedNotes, updatedName } = require('./updated');
 const { createWinKeys, isLeaveFullscreen } = require('./winKeys');
 const { createErrorLog } = require('./errorLog');
 const pkg = require('../package.json');
@@ -40,6 +41,7 @@ const UPDATE_FILE = path.join(__dirname, 'update.html');
 const onUpdatePage = () => !!zView && !zView.webContents.isDestroyed() && isPageFile(zView.webContents.getURL(), UPDATE_FILE);
 // The update notice inside a running Z (O 29.11): a card over Z once a newer version has downloaded in the background.
 const NOTICE_FILE = path.join(__dirname, 'notice.html');
+const UPDATED_FILE = path.join(__dirname, 'updated.html');
 // "Update and open" pressed and the download stops moving for this long: Z opens instead (next start offers again).
 const UPDATE_STALL_MS = 90 * 1000;
 // Height of the window bar shown when Z leaves full screen (sketch 3). In full screen it is 0.
@@ -53,7 +55,8 @@ let zView = null;
 let barView = null;
 let offline = false;
 let retryTimer = null;
-let prefs = { lang: null, perms: {}, updSkipped: null, mainDisplay: null, span: false, winKeys: true };
+let prefs = { lang: null, perms: {}, updSkipped: null, mainDisplay: null, span: false, winKeys: true, lastRun: null };
+let prefsHad = false; // the preferences file was there before this start (Z ran here before)
 const RESET_ARG = '--reset-permissions';
 const UPDATE_ARG = '--check-updates';
 // Leaves span mode from outside Z's page (it may be offline): the taskbar menu on Windows, or `z --one-display`.
@@ -79,6 +82,9 @@ function loadPrefs() {
     if (p && p.span === true) prefs.span = true;
     // the Windows key is Z's in full screen unless the person switched it off (O 27.11)
     if (p && p.winKeys === false) prefs.winKeys = false;
+    // the version that ran last: its first start after an update says so once (updated.js)
+    if (p && typeof p.lastRun === 'string' && p.lastRun.length <= 20) prefs.lastRun = p.lastRun;
+    prefsHad = true;
   } catch {
     /* first run */
   }
@@ -439,7 +445,7 @@ function noticeName(rel, v) {
 }
 
 function noticeAllowed() {
-  if (!noticeFor || !win || win.isDestroyed() || !zView || zView.webContents.isDestroyed()) return false;
+  if (!noticeFor || updatedFor || !win || win.isDestroyed() || !zView || zView.webContents.isDestroyed()) return false;
   if (!cfg.isAppUrl(zView.webContents.getURL()) || spanBooting) return false;
   // Only once Z's own page has said it is open: the lock starts locked on every new page and crash (lockMirror), so a
   // lock screen or sign-in that has not spoken yet is never covered (O 28.11: the lock is always on top; Closure-old
@@ -491,6 +497,7 @@ function hideNotice() {
 
 // Shows, places or hides the notice as Z's state allows (a new page, the lock, the layout).
 function syncNotice() {
+  syncUpdated();
   if (!noticeAllowed() || noticeRel === undefined) return hideNotice();
   if (!noticeView) makeNotice();
   placeNotice();
@@ -564,6 +571,113 @@ function placeNotice() {
   const x = t().dir === 'rtl' ? box.x : box.x + box.width - w;
   noticeView.setBounds({ x: Math.round(x), y: Math.round(box.y + NOTICE_TOP), width: Math.round(w), height: Math.min(noticeH, Math.max(0, box.height - NOTICE_TOP)) });
   noticeView.setVisible(true);
+}
+
+// ---------- "Z was updated successfully": once, on the first start after an update ----------
+// (O 29.11, sketch approved 1:1: https://claude.ai/artifact/Gn5P7YpKxadXMVRY1Ba91H, board "Update installed".)
+// A card in the middle of Z's main display, over a dimmed Z, with this version's name, what is new and its fixes and
+// security work (notes/<version>.json, packed in the app), and one button, "Continue". It waits while Z is locked or
+// loading (the lock is always on top), and goes before the update notice. The version is written down the moment the
+// card shows, so no later start shows it again; in this run it stays until "Continue" (a lock hides it for a while).
+let updatedFor = null; // this version, from the first start after an update until "Continue"
+let updatedView = null;
+let updatedReady = false; // its page has loaded: until then it is not shown, so it never covers Z empty
+
+function updatedAllowed() {
+  if (!updatedFor || !win || win.isDestroyed() || !zView || zView.webContents.isDestroyed()) return false;
+  if (!cfg.isAppUrl(zView.webContents.getURL()) || spanBooting) return false;
+  return lockMirror.get().locked === false;
+}
+
+function hideUpdated() {
+  const v = updatedView;
+  updatedView = null;
+  updatedReady = false;
+  if (!v) return;
+  try {
+    if (win && !win.isDestroyed()) win.contentView.removeChildView(v);
+    if (!v.webContents.isDestroyed()) v.webContents.close();
+  } catch {
+    /* the window is closing */
+  }
+}
+
+function syncUpdated() {
+  if (!updatedAllowed()) return hideUpdated();
+  if (!updatedView) makeUpdated();
+  placeUpdated();
+}
+
+function makeUpdated() {
+  const v = updatedFor;
+  const s = t();
+  const lines = updatedNotes(v, lang());
+  if (prefs.lastRun !== v) {
+    prefs.lastRun = v; // shown: never again after this run
+    savePrefs();
+  }
+  updatedView = new WebContentsView({ webPreferences: secureWebPreferences(false) });
+  updatedView.setBackgroundColor('#00000000');
+  updatedView.setVisible(false); // until its page has loaded
+  const wc = updatedView.webContents;
+  wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+  const onNavigate = (event, url) => {
+    event.preventDefault();
+    if (updatedAction(url, UPDATED_FILE) !== 'ok' || !updatedView || wc !== updatedView.webContents) return;
+    updatedFor = null;
+    hideUpdated();
+    if (zView && !zView.webContents.isDestroyed()) zView.webContents.focus(); // on into Z
+    syncNotice(); // an update that is ready may now offer itself
+  };
+  wc.on('will-navigate', onNavigate);
+  wc.on('will-redirect', onNavigate);
+  // Shown once its page is there, and the card takes the keyboard, so "Continue" is one Enter away and a screen
+  // reader reads it.
+  wc.once('did-finish-load', () => {
+    if (!updatedView || updatedView.webContents !== wc) return;
+    updatedReady = true;
+    placeUpdated();
+    wc.focus();
+  });
+  // A page that does not load or a crash never leaves a clear layer over Z: the card gives up for this run
+  // (Audit-2 S1 on #47).
+  const giveUp = () => {
+    if (!updatedView || updatedView.webContents !== wc) return;
+    updatedFor = null;
+    hideUpdated();
+    syncNotice();
+  };
+  wc.on('did-fail-load', giveUp);
+  wc.on('render-process-gone', giveUp);
+  wc.loadFile(UPDATED_FILE, {
+    query: {
+      lang: lang(),
+      dir: s.dir,
+      dark: nativeTheme.shouldUseDarkColors ? '1' : '0',
+      name: updatedName(pkg.zReleaseName, v),
+      title: s.zuTitle,
+      body: s.zuBody,
+      notes: s.ulNotes,
+      fixes: s.zuFixes,
+      keep: s.zuKeep,
+      go: s.zuGo,
+      n: lines.n,
+      f: lines.f,
+    },
+  });
+  // Above Z's page, under the window bar.
+  win.contentView.addChildView(updatedView);
+  if (barView) win.contentView.addChildView(barView);
+}
+
+// All of Z's main display (the dim covers Z there), under the window bar.
+function placeUpdated() {
+  if (!updatedView || !win || win.isDestroyed() || !zView) return;
+  if (!updatedReady) return updatedView.setVisible(false);
+  const box = span && span.active() ? span.mainBox(BAR_HEIGHT) : zView.getBounds();
+  if (!box) return updatedView.setVisible(false);
+  updatedView.setBounds({ x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width), height: Math.round(box.height) });
+  updatedView.setVisible(true);
 }
 
 // ---------- offline screen ----------
@@ -1088,8 +1202,9 @@ function createWindow() {
       if (cfg.isAppUrl(details.url)) spanBootStart();
       else if (isPageFile(details.url, BOOT_FILE) || isPageFile(details.url, UPDATE_FILE)) spanBootStart(false);
       else spanBootEnd();
-      // the update notice goes until the new page is Z, open again
+      // the update notice and the "Z was updated" card go until the new page is Z, open again
       hideNotice();
+      hideUpdated();
     }
   });
   // A new page of Z (reload, sign-out) opens its own windows: the old page's are closed.
@@ -1191,6 +1306,7 @@ function createWindow() {
   win.on('closed', () => {
     if (displays) displays.closeIdentify();
     hideNotice();
+    hideUpdated();
     lockMirror.reset();
     if (surfaces) surfaces.closeAll();
     if (desks) desks.closeAll();
@@ -1348,6 +1464,12 @@ app.whenReady().then(() => {
   }
   // The file also marks this folder as Z's: the Windows uninstaller deletes the folder only when it finds it.
   if (!fs.existsSync(prefsPath())) savePrefs();
+  // The first start of a newer version than the one that ran before: Z says the update went well, once.
+  if (app.isPackaged && justUpdated({ prev: prefs.lastRun, cur: app.getVersion(), had: prefsHad })) updatedFor = app.getVersion();
+  else if (prefs.lastRun !== app.getVersion()) {
+    prefs.lastRun = app.getVersion();
+    savePrefs();
+  }
   hardenSession(session.defaultSession);
   // The installer passes the person's "start with the computer" checkbox once, on the first start.
   const startWithComputer = autostartFromArgs(process.argv);
