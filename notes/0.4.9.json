@@ -1,0 +1,22 @@
+{
+  "en": [
+    "When Z covers every display, you choose which one is the main display in Settings",
+    "Errors on Z's screens are kept in a small file on this computer to help fix them; nothing is sent anywhere"
+  ],
+  "he": [
+    "כש-Z פרוסה על כל המסכים, בוחרים בהגדרות איזה מסך יהיה הראשי",
+    "שגיאות במסכי Z נשמרות בקובץ קטן במחשב הזה כדי לעזור לתקן אותן, ושום דבר לא נשלח החוצה"
+  ],
+  "es": [
+    "Cuando Z ocupa todas las pantallas, eliges en Ajustes cuál es la principal",
+    "Los errores en las pantallas de Z se guardan en un archivo pequeño en este equipo para ayudar a corregirlos; no se envía nada"
+  ],
+  "ar": [
+    "عندما يغطي Z كل الشاشات، تختار من الإعدادات أي شاشة هي الرئيسية",
+    "تُحفظ أخطاء شاشات Z في ملف صغير على هذا الكمبيوتر للمساعدة في إصلاحها، ولا يُرسل أي شيء"
+  ],
+  "ru": [
+    "Когда Z занимает все экраны, основной экран выбирается в настройках",
+    "Ошибки на экранах Z сохраняются в небольшом файле на этом компьютере, чтобы их было проще исправить; ничего никуда не отправляется"
+  ]
+}
