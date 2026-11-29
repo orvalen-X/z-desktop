@@ -2,6 +2,7 @@ package main
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -26,6 +27,9 @@ func TestIsEngineWindow(t *testing.T) {
 func TestColors(t *testing.T) {
 	if webviewBackground(true) != "FF0A0A0C" || webviewBackground(false) != "FFE7E7EA" {
 		t.Fatal("engine colors")
+	}
+	if a := webviewArgs(); !strings.Contains(a, "--disable-features=CalculateNativeWinOcclusion") || !strings.Contains(a, "--disable-backgrounding-occluded-windows") {
+		t.Fatal("the page keeps drawing while covered")
 	}
 	if screenColor(true) != 0x0C0A0A || screenColor(false) != 0xEAE7E7 {
 		t.Fatal("colors")
