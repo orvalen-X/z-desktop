@@ -33,6 +33,7 @@ func capByTime(p float64, el, min time.Duration, from float64) float64 {
 //
 //	hold         this screen is up (its content: Z Setup's process id); gone = Z may come up
 //	waiting-<n>  the new Z (process n) has started and waits; Z removes it when it goes on (src/setuphold.js)
+//	booted-<n>   that Z has drawn its first frame on the screen (its boot screen): this screen may go (Closure-old M1)
 const holdName = "hold"
 
 func holdPath(dir string) string { return filepath.Join(dir, holdName) }
@@ -46,13 +47,20 @@ func writeHold(dir string, pid int) error {
 func dropHold(dir string) { _ = os.Remove(holdPath(dir)) }
 
 // zWaiting: a new Z waits for this screen (a waiting-<n> file in dir).
-func zWaiting(dir string) bool {
+func zWaiting(dir string) bool { return hasNumbered(dir, "waiting-") }
+
+// zBooted: the new Z has drawn its boot screen (a booted-<n> file in dir). Z's earlier answers are removed by Z
+// before every update (src/handover.js), so one here is this update's.
+func zBooted(dir string) bool { return hasNumbered(dir, "booted-") }
+
+// hasNumbered: a file named prefix<number> is in dir.
+func hasNumbered(dir, prefix string) bool {
 	ents, err := os.ReadDir(dir)
 	if err != nil {
 		return false
 	}
 	for _, e := range ents {
-		if n, ok := strings.CutPrefix(e.Name(), "waiting-"); ok && n != "" && strings.Trim(n, "0123456789") == "" {
+		if n, ok := strings.CutPrefix(e.Name(), prefix); ok && n != "" && strings.Trim(n, "0123456789") == "" {
 			return true
 		}
 	}

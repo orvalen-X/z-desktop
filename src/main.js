@@ -21,7 +21,7 @@ const { randomBytes } = require('node:crypto');
 const { createNavigationGuard, isPageFile, noticeAction, updatedAction } = require('./navGuard');
 const { justUpdated, updatedNotes, updatedName } = require('./updated');
 const { createHandOver, tellBack } = require('./handover');
-const { waitForSetup } = require('./setuphold');
+const { waitForSetup, tellBooted } = require('./setuphold');
 const { createWinKeys, isLeaveFullscreen } = require('./winKeys');
 const { createErrorLog } = require('./errorLog');
 const pkg = require('../package.json');
@@ -1084,6 +1084,21 @@ function liftSpan() {
   }
 }
 
+// After an update Z Setup's screen stays over the new Z until Z's window has drawn its first frame (Closure-old M1 on
+// 0.4.23): the preload of Z's view says it once per page (zd:painted); the first one of the run, from the top frame of
+// Z's own view, on the screen, is told to Z Setup. Nothing from the page itself, and nothing else is read or sent.
+function tellSetupWhenPainted() {
+  const onPainted = (event) => {
+    const wc = zView && zView.webContents;
+    if (!wc || event.sender !== wc || event.senderFrame !== wc.mainFrame) return;
+    ipcMain.removeListener('zd:painted', onPainted);
+    const tell = () => tellBooted({ tempDir: () => app.getPath('temp'), pid: process.pid, fs });
+    if (win && !win.isDestroyed() && !win.isVisible()) win.once('show', () => setTimeout(tell, 100));
+    else tell();
+  };
+  ipcMain.on('zd:painted', onPainted);
+}
+
 // ---------- requests from Z's page ----------
 
 // Only Z's own page may ask: the top frame of the Z view, on Z's address. App frames inside Z never get here
@@ -1586,7 +1601,9 @@ function startExtend() {
 
 app.whenReady().then(async () => {
   // Z Setup's update screen is still up (its minimum, O 29.11): no window of Z before it ends (setuphold.js)
-  await waitForSetup({ platform: process.platform, packaged: app.isPackaged, tempDir: () => app.getPath('temp'), pid: process.pid, fs, log: (...a) => console.warn('[z-desktop]', ...a) });
+  const held = await waitForSetup({ platform: process.platform, packaged: app.isPackaged, tempDir: () => app.getPath('temp'), pid: process.pid, fs, log: (...a) => console.warn('[z-desktop]', ...a) });
+  // and that screen goes the moment Z's own window has drawn its first frame (the boot screen) under it
+  if (held === 'waited') tellSetupWhenPainted();
   app.userAgentFallback = userAgent();
   loadPrefs();
   // `--one-display` at start: span mode off before any window is made (no restart needed).

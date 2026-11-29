@@ -47,6 +47,11 @@ function subscribe(set, fn) {
   };
 }
 
+// Z Setup's update screen (installer/update.go) stays over the new Z until Z has drawn its first frame. The page has
+// no part in it: the preload says so once per page, two animation frames after the page is parsed (frames run only
+// while the window is on the screen). main.js uses only the first one of a run, and only after Z waited for Z Setup.
+window.addEventListener('DOMContentLoaded', () => requestAnimationFrame(() => requestAnimationFrame(() => ipcRenderer.send('zd:painted'))), { once: true });
+
 const fsListeners = new Set();
 ipcRenderer.on('zd:fs', (_event, on) => fanOut(fsListeners, on === true));
 

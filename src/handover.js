@@ -34,7 +34,7 @@ function createHandOver({ platform, packaged, resourcesPath, tempDir, pid, fs, s
       fs.mkdirSync(dir, { recursive: true });
       // copies and answers left by earlier updates
       for (const f of fs.readdirSync(dir)) {
-        if (/^ZSetup-update-\d+\.exe$/.test(f) || /^(ready|back|waiting)-\d+$/.test(f)) {
+        if (/^ZSetup-update-\d+\.exe$/.test(f) || /^(ready|back|waiting|booted)-\d+$/.test(f)) {
           try {
             fs.rmSync(path.join(dir, f), { force: true });
           } catch {
