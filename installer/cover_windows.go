@@ -20,6 +20,7 @@ var (
 	procGetModuleHandleW    = kernel32.NewProc("GetModuleHandleW")
 	procDestroyWindow       = user32.NewProc("DestroyWindow")
 	procLoadCursorW         = user32.NewProc("LoadCursorW")
+	procUpdateWindow        = user32.NewProc("UpdateWindow")
 	procDeleteObject        = gdi32.NewProc("DeleteObject")
 	covers                  []uintptr
 	coverBrush              uintptr
@@ -89,6 +90,7 @@ func coverDisplays(main screenRect, dark bool, logf func(string, ...any)) {
 			continue
 		}
 		procSetWindowPos.Call(h, hwndTopmost, uintptr(d.X), uintptr(d.Y), uintptr(d.W), uintptr(d.H), swpNoActivate|swpShowWindow)
+		procUpdateWindow.Call(h) // painted now, before Z Setup's own window is made (Closure-old S1 on #58)
 		covers = append(covers, h)
 	}
 	logf("covered %d display(s)", len(covers))
