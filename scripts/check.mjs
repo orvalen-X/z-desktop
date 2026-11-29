@@ -1910,6 +1910,7 @@ test('waiting update (L2b): pending() after the download or the find, told to Z,
   // O 29.11: Z leaves the screen behind Z Setup's screen, so nothing of Z flashes in front of it while Z quits
   assert.ok(/if \(up\) hideForInstall\(\);\n\s+return up;/.test(main), 'Z hides only once Z Setup is up');
   assert.ok(/function hideForInstall\(\) \{[\s\S]{0,200}for \(const w of BaseWindow\.getAllWindows\(\)\)[\s\S]{0,160}w\.setAlwaysOnTop\(false\);\n\s+w\.hide\(\);/.test(main), 'every Z window hides and stops sitting above others');
+  assert.ok(/const top = w\.isAlwaysOnTop\(\);[\s\S]{0,800}if \(top\) w\.setAlwaysOnTop\(true, 'screen-saver'\);/.test(main), 'a window that sat above others comes back above them');
   assert.ok(/\}, INSTALL_BACK_MS\)\.unref\(\);/.test(main) && /const INSTALL_BACK_MS = 30000;/.test(main), 'the windows come back if Z is still running');
   assert.ok(/function liftSpan\(\) \{\n\s+if \(installing \|\| /.test(main), 'nothing lifts Z back up while it installs');
   const pre = readFileSyncSafe('src/preload.js');

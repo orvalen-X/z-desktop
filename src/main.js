@@ -350,18 +350,22 @@ function hideForInstall() {
   for (const w of BaseWindow.getAllWindows()) {
     try {
       if (w.isDestroyed() || !w.isVisible()) continue;
+      const top = w.isAlwaysOnTop();
       w.setAlwaysOnTop(false);
       w.hide();
-      hidden.push(w);
+      hidden.push({ w, top });
     } catch {
       /* the window is closing */
     }
   }
   setTimeout(() => {
     installing = false;
-    for (const w of hidden) {
+    // each window as it was, also the desks and surfaces lifted above the taskbars (Closure-old S1 on #54)
+    for (const { w, top } of hidden) {
       try {
-        if (!w.isDestroyed()) w.show();
+        if (w.isDestroyed()) continue;
+        w.show();
+        if (top) w.setAlwaysOnTop(true, 'screen-saver');
       } catch {
         /* closed meanwhile */
       }
