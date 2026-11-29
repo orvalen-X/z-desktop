@@ -295,7 +295,7 @@ test('autostart: Windows registers with --autostart, Mac without arguments', () 
 {
   const { readFileSync } = await import('node:fs');
   const { createHash } = await import('node:crypto');
-  for (const f of ['src/offline.html', 'src/titlebar.html', 'src/identify.html', 'src/update.html']) {
+  for (const f of ['src/offline.html', 'src/titlebar.html', 'src/identify.html', 'src/update.html', 'src/notice.html']) {
     test(`${f}: CSP hash matches its script`, () => {
       const html = readFileSync(f, 'utf8');
       const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
@@ -1159,6 +1159,96 @@ test('update screen: span mode keeps the start logo and the update screen on the
   assert.ok(/isPageFile\(details\.url, BOOT_FILE\) \|\| isPageFile\(details\.url, UPDATE_FILE\)\) spanBootStart\(false\)/.test(main));
   assert.ok(/bootTimer = limit \? setTimeout\(spanBootEnd, BOOT_MAX_MS\) : null;/.test(main));
   assert.ok(/n: same \? localNotes\(rel\.body, lang\(\)\) : \[\]/.test(main));
+});
+
+// ---------- the update notice inside a running Z (O 29.11, sketch approved 1:1) ----------
+test('update notice: only its own page and three words act (a height only 60–900)', () => {
+  const { noticeAction } = require('../src/navGuard.js');
+  const { pathToFileURL } = require('node:url');
+  const F = '/z/notice.html';
+  const U = pathToFileURL(F).href;
+  assert.deepEqual(noticeAction(U + '?do=update', F), { what: 'update' });
+  assert.deepEqual(noticeAction(U + '?do=later', F), { what: 'later' });
+  assert.deepEqual(noticeAction(U + '?do=size&h=312', F), { what: 'size', h: 312 });
+  for (const bad of ['?do=size&h=20', '?do=size&h=5000', '?do=size&h=1e2', '?do=size&h=-90', '?do=size', '?do=rm', ''])
+    assert.equal(noticeAction(U + bad, F), null, bad);
+  assert.equal(noticeAction('file:///z/update.html?do=update', F), null);
+  assert.equal(noticeAction('https://orvalen.me/z/notice.html?do=update', F), null);
+  const main = readFileSyncSafe('src/main.js');
+  assert.ok(/const onNavigate = \(event, url\) => \{\n\s+event\.preventDefault\(\);\n\s+const a = noticeAction\(url, NOTICE_FILE\);/.test(main), 'every navigation of the notice is stopped');
+  assert.ok(/wc\.setWindowOpenHandler\(\(\) => \(\{ action: 'deny' \}\)\);/.test(main) && /noticeView = new WebContentsView\(\{ webPreferences: secureWebPreferences\(false\) \}\);/.test(main), 'no preload, no windows');
+});
+test('update notice: a ready version shows Z\'s notice; the system box only when Z cannot show it; none after "later" at start', async () => {
+  const { EventEmitter } = await import('node:events');
+  const Module = require('node:module');
+  const key = require.resolve('electron-updater');
+  const saved = require.cache[key];
+  try {
+    const run = async ({ notice, defer }) => {
+      const fake = Object.assign(new EventEmitter(), { checkForUpdates: async () => ({ updateInfo: { version: '0.5.0' } }), quitAndInstall() {} });
+      const m = new Module(key);
+      m.exports = { autoUpdater: fake };
+      m.loaded = true;
+      require.cache[key] = m;
+      delete require.cache[require.resolve('../src/updates.js')];
+      const { createUpdates } = require('../src/updates.js');
+      const asked = [];
+      const shown = [];
+      const manual = [];
+      const u = createUpdates({ app: { isPackaged: true }, version: '0.4.9', platform: 'win32', env: {}, fetchLatest: async () => null, openExternal() {},
+        ask: async (type, title) => (asked.push(title), 1), notice: notice && ((v, m) => (shown.push(v), manual.push(!!m), notice(v))), prefs: {}, savePrefs() {}, strings: () => i18nEn, log() {} });
+      await u.launchCheck(200);
+      if (defer) u.defer();
+      fake.emit('update-downloaded', { version: '0.5.0' });
+      await new Promise((r) => setTimeout(r, 10));
+      return { asked, shown, manual, u };
+    };
+    let r = await run({ notice: () => true });
+    assert.deepEqual(r.shown, ['0.5.0']);
+    assert.deepEqual(r.asked, [], 'no system box under the notice');
+    r = await run({ notice: () => false });
+    assert.deepEqual(r.asked, [i18nEn.updReadyTitle.replace('{v}', '0.5.0')], 'no window: the box as before');
+    r = await run({});
+    assert.equal(r.asked.length, 1, 'no notice given: the box as before');
+    r = await run({ notice: () => true, defer: true });
+    assert.deepEqual(r.shown, [], '"Open without updating" at start: nothing more this run');
+    await r.u.checkNow();
+    assert.deepEqual(r.shown, ['0.5.0'], 'until the person asks from the menu');
+    assert.deepEqual(r.manual, [true], 'asked from the menu: the card takes the keyboard');
+    r = await run({ notice: () => true });
+    assert.deepEqual(r.manual, [false], 'found by itself: the card never takes the keyboard');
+  } finally {
+    if (saved) require.cache[key] = saved;
+    else delete require.cache[key];
+    delete require.cache[require.resolve('../src/updates.js')];
+  }
+});
+test('update notice: only over Z\'s own open page, never over the lock; "Update and open" starts the update screen at once', () => {
+  const main = readFileSyncSafe('src/main.js');
+  assert.ok(/if \(!cfg\.isAppUrl\(zView\.webContents\.getURL\(\)\) \|\| spanBooting\) return false;\n(\s+\/\/[^\n]*\n)+\s+return lockMirror\.get\(\)\.locked === false;\n\}/.test(main), 'Z page, not booting, open: unknown counts as locked');
+  assert.ok(!/lockReported/.test(main), 'no "not told yet = open"');
+  assert.ok(/else spanBootEnd\(\);\n(\s+\/\/[^\n]*\n)\s+hideNotice\(\);/.test(main) && /if \(details && details\.isMainFrame && !details\.isSameDocument\) \{\n\s+lockMirror\.reset\(\);/.test(main), 'a new page of Z: locked again, the card goes until Z is open again');
+  assert.ok(/ipcMain\.handle\('zd:lock:set', \(e, state\) => \(fromMainZ\(e\) \? setLock\(state\) : lockMirror\.get\(\)\)\);/.test(main) && /const r = lockMirror\.set\(state\);\n\s+syncNotice\(\);/.test(main) && /send: \(state\) => \{[\s\S]{0,200}syncNotice\(\);/.test(main), 'it follows the lock');
+  assert.ok(/updates\.defer\(\);[^\n]*\n\s+showUpdateScreen\(v, rel, true\);/.test(main) && /\.\.\.\(auto \? \{ auto: '1' \} : \{\}\)/.test(main), 'update: the screen, started');
+  assert.ok(/noticeFor = null;\n\s+hideNotice\(\);\n[^\n]*focus\(\);[^\n]*\n\s+\} else if \(a\.what === 'update'\)/.test(main), 'later: closed, asked again next start');
+  assert.ok(/notice: \(v, manual\) => showNotice\(v, manual\),/.test(main) && /if \(notice && notice\(v, again\) === true\) return;/.test(readFileSyncSafe('src/updates.js')));
+  const page = readFileSyncSafe('src/update.html');
+  assert.ok(/if \(q\.get\('auto'\) === '1'\) \$\('go'\)\.click\(\);\n\s+else \$\('go'\)\.focus\(\);/.test(page), 'the update screen starts by itself after the notice');
+  const n = readFileSyncSafe('src/notice.html');
+  assert.ok(/li\.textContent = l/.test(n) && !/innerHTML/.test(n), 'notes are plain text');
+  assert.ok(/q\.getAll\('n'\)\.slice\(0, 8\)/.test(n));
+});
+test('update notice: words in five languages; the name reads "Z - DNA · 0.4.9"', () => {
+  const { STRINGS } = require('../src/i18n.js');
+  for (const l of Object.keys(STRINGS)) for (const k of ['znTitle', 'znBody', 'ulNotes', 'ulUpdate', 'updLater', 'ulKeep']) assert.ok(STRINGS[l][k], `${l}.${k}`);
+  const main = readFileSyncSafe('src/main.js');
+  const src = main.slice(main.indexOf('function releaseTitle('), main.indexOf('\n}\n', main.indexOf('function releaseTitle(')) + 3) +
+    main.slice(main.indexOf('function noticeName('), main.indexOf('\n}\n', main.indexOf('function noticeName(')) + 3);
+  const noticeName = new Function(`${src}; return noticeName;`)();
+  assert.equal(noticeName({ tag_name: 'v0.4.9', name: 'Z - DNA' }, '0.4.9'), 'Z - DNA · 0.4.9');
+  assert.equal(noticeName({ tag_name: 'v0.4.9', name: 'Z · DNA · 0.4.9' }, '0.4.9'), 'Z · DNA · 0.4.9');
+  assert.equal(noticeName({ tag_name: 'v0.4.8', name: 'Z - DNA' }, '0.4.9'), 'Z · 0.4.9');
+  assert.equal(noticeName(null, '0.4.9'), 'Z · 0.4.9');
 });
 
 // ---------- one Z across all displays (span mode, api 8) ----------
