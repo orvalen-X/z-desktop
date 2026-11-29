@@ -1,0 +1,34 @@
+{
+  "en": [
+    "On Windows, from the next update on, Z closes quietly behind the install screen"
+  ],
+  "he": [
+    "ב-Windows, מהעדכון הבא והלאה, Z נסגר בשקט מאחורי מסך ההתקנה"
+  ],
+  "es": [
+    "En Windows, desde la próxima actualización, Z se cierra en silencio detrás de la pantalla de instalación"
+  ],
+  "ar": [
+    "على Windows، من التحديث القادم فصاعدًا، يُغلق Z بهدوء خلف شاشة التثبيت"
+  ],
+  "ru": [
+    "В Windows, начиная со следующего обновления, Z тихо закрывается за экраном установки"
+  ],
+  "fixes": {
+    "en": [
+      "In the next updates, Z no longer flashes over the install screen while it closes"
+    ],
+    "he": [
+      "בעדכונים הבאים, Z כבר לא מהבהב מעל מסך ההתקנה בזמן שהוא נסגר"
+    ],
+    "es": [
+      "En las próximas actualizaciones, Z ya no parpadea sobre la pantalla de instalación al cerrarse"
+    ],
+    "ar": [
+      "في التحديثات القادمة، لن يومض Z فوق شاشة التثبيت أثناء إغلاقه"
+    ],
+    "ru": [
+      "В следующих обновлениях Z больше не мелькает поверх экрана установки, пока закрывается"
+    ]
+  }
+}
