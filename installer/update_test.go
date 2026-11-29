@@ -279,6 +279,23 @@ func TestUpdateWatchMinimum(t *testing.T) {
 	if end := states[len(states)-1]; end.Phase != "ok" || end.P != 1 {
 		t.Fatalf("ends at 100%%: %+v", end)
 	}
+	gos := 0
+	for i, s := range states {
+		if s.Phase == "go" {
+			gos++
+			for _, after := range states[i+1 : len(states)-1] {
+				if after.Phase != "go" && after.Phase != "ok" {
+					t.Fatalf("after go only ok: %+v", after)
+				}
+			}
+		}
+	}
+	if gos != 1 {
+		t.Fatalf("go told %d times", gos)
+	}
+	if d := f.now.Sub(f.start) - rel; d < MorphTime || d < PaintTime {
+		t.Fatalf("closed %v after Z was let go, want the morph done and Z's window up %v", d, PaintTime)
+	}
 	// a slow install (50 s): no extra wait, Z is let go as soon as it waits
 	f = &fakeUpd{installAt: 50 * time.Second, waitAt: 2 * time.Second}
 	got, _, rel = runWatchMin(f)
