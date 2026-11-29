@@ -162,11 +162,13 @@ test('updates: every reader and the release run use the one files repo, z-deskto
   assert.ok(readFileSyncSafe('installer/setup.go').includes('releaseLatest = "https://github.com/orvalen-X/z-desktop-releases/releases/latest"'));
   const wf = readFileSyncSafe('.github/workflows/release.yml');
   assert.ok(wf.includes('FILES_REPO: orvalen-X/z-desktop-releases') && wf.includes('FILES_TOKEN: ${{ secrets.Z_RELEASES_TOKEN }}'));
-  assert.ok(/GH_TOKEN="\$FILES_TOKEN" gh release create "\$tag" out\/\* --repo "\$FILES_REPO" --draft /.test(wf), 'files repo draft');
-  assert.ok(/gh release create "\$tag" out\/\* --repo "\$REPO" --draft --target "\$SHA"/.test(wf), 'old installs still find it here');
-  assert.equal((wf.match(/--title "\$title"/g) || []).length, 2, 'both drafts carry the release name');
+  // one place, straight to live (O 29.11): every file on a draft first, then published as the latest, in the same step
+  assert.ok(/GH_TOKEN="\$FILES_TOKEN" gh release create "\$tag" out\/\* --repo "\$FILES_REPO" --draft --title "\$title" --notes-file notes\.md\n\s+GH_TOKEN="\$FILES_TOKEN" gh release edit "\$tag" --repo "\$FILES_REPO" --draft=false --latest\n/.test(wf), 'files first, then live');
+  assert.equal((wf.match(/gh release (create|edit)/g) || []).length, 2, 'nothing else is released');
+  assert.ok(!/--repo "\$REPO"|github\.token|contents: write/.test(wf), 'this repo is never written; installs of 0.4.7 and older find 0.4.8 here');
+  assert.equal((wf.match(/--title "\$title"/g) || []).length, 1, 'the release carries the release name');
   assert.ok(wf.includes("n ? 'Z - ' + n : 'Z ' + require('./package.json').version") && pkgJson.zReleaseName === 'DNA', 'title "Z - DNA", the site adds the number (O 29.11)');
-  assert.ok(wf.includes('clear_draft "$FILES_REPO" "$FILES_TOKEN"') && wf.includes('clear_draft "$REPO" "$GH_TOKEN"') && /if \[ "\$state" = "false" \]; then/.test(wf), 'published: refused; draft: removed and made again');
+  assert.ok(wf.includes('clear_draft "$FILES_REPO" "$FILES_TOKEN"') && !wf.includes('clear_draft "$REPO"') && /if \[ "\$state" = "false" \]; then/.test(wf), 'published: refused; draft: removed and made again');
 });
 test('updates: download link stays on the Releases page', () => {
   const ok = 'https://github.com/orvalen-X/z-desktop-releases/releases/tag/v0.2.1';
