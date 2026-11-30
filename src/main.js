@@ -858,7 +858,7 @@ function keepMainDisplay() {
   if (!win || win.isDestroyed() || !surfaces || surfaces.moving() || (span && span.active())) return;
   const want = surfaces.mainId();
   const here = mainDisplayId();
-  if (want && here && here !== want) surfaces.moveMain(win, want);
+  if (want && here && here !== want) surfaces.moveMain(win, want, { remember: false });
 }
 
 function rememberZLanguage() {
