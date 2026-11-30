@@ -1,0 +1,34 @@
+{
+  "en": [
+    "Settings ticks the main display as set, also after Z was dragged to another display"
+  ],
+  "he": [
+    "ההגדרות מסמנות את המסך שהוגדר כראשי, גם אחרי ש-Z נגרר למסך אחר"
+  ],
+  "es": [
+    "Ajustes marca la pantalla principal elegida, también después de arrastrar Z a otra pantalla"
+  ],
+  "ar": [
+    "تضع الإعدادات علامة على الشاشة الرئيسية المحددة، حتى بعد سحب Z إلى شاشة أخرى"
+  ],
+  "ru": [
+    "Настройки отмечают выбранный основной экран, даже если Z перетащили на другой экран"
+  ],
+  "fixes": {
+    "en": [
+      "Main display: Z opens on the display set as main in Settings, or on Windows' main display when none is chosen"
+    ],
+    "he": [
+      "מסך ראשי: Z נפתח על המסך שהוגדר כראשי בהגדרות, או על המסך הראשי של Windows כשלא נבחר מסך"
+    ],
+    "es": [
+      "Pantalla principal: Z se abre en la pantalla elegida como principal en Ajustes, o en la principal de Windows si no se eligió ninguna"
+    ],
+    "ar": [
+      "الشاشة الرئيسية: يفتح Z على الشاشة المحددة كرئيسية في الإعدادات، أو على الشاشة الرئيسية في Windows إن لم تُختر شاشة"
+    ],
+    "ru": [
+      "Основной экран: Z открывается на экране, выбранном основным в настройках, или на основном экране Windows, если выбора нет"
+    ]
+  }
+}
