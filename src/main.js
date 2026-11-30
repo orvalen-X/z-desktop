@@ -1110,11 +1110,11 @@ function tellSetupWhenPainted() {
 
 // ---------- requests from Z's page ----------
 
-// Only Z's own page may ask: the top frame of the Z view, on Z's address. App frames inside Z never get here
-// (the preload runs only in the top frame), and this check refuses them even if they tried.
-// The Z on another display (extend, way A) may ask too, except for what only Z's own window decides (fromMainZ).
-/** Whole seconds since the last input anywhere on the computer, or null when the system cannot say. */
+// Whole seconds since the last input anywhere on the computer (api 12, ZGems), or null when the system cannot say.
+// Linux Wayland has no global idle time (Electron answers 0, "never idle"), so it says null there.
+const IDLE_UNKNOWN = process.platform === 'linux' && String(process.env.XDG_SESSION_TYPE || '').toLowerCase() === 'wayland';
 function idleSeconds() {
+  if (IDLE_UNKNOWN) return null;
   try {
     const v = powerMonitor.getSystemIdleTime();
     return Number.isFinite(v) && v >= 0 ? Math.floor(v) : null;
@@ -1123,6 +1123,9 @@ function idleSeconds() {
   }
 }
 
+// Only Z's own page may ask: the top frame of the Z view, on Z's address. App frames inside Z never get here
+// (the preload runs only in the top frame), and this check refuses them even if they tried.
+// The Z on another display (extend, way A) may ask too, except for what only Z's own window decides (fromMainZ).
 function fromZ(event) {
   if (fromMainZ(event)) return true;
   const wc = event.sender;
