@@ -209,11 +209,15 @@ function createSurfaces({ screen, randomBytes, now, isMac, isWin, prefs, savePre
 
   // Move Z's window to a display and remember the choice. Full screen stays full screen. Already there: nothing moves.
   // The window is see-through while it travels, so the person sees one jump, not the steps in between.
-  function moveMain(win, displayId) {
+  // remember: false only puts Z back on its main display (the start check): nothing chosen stays nothing chosen, so a
+  // new system main display still wins later (Closure S1 on #67).
+  function moveMain(win, displayId, { remember = true } = {}) {
     const d = findDisplay(displayId);
     if (!d || !win || win.isDestroyed()) return { ok: false };
-    prefs.mainDisplay = String(d.id);
-    savePrefs();
+    if (remember) {
+      prefs.mainDisplay = String(d.id);
+      savePrefs();
+    }
     const here = typeof screen.getDisplayMatching === 'function' ? screen.getDisplayMatching(win.getBounds()) : null;
     // Z's page hears it once the window is there (a move is not a display change, so nothing else would tell it)
     const told = () => {
