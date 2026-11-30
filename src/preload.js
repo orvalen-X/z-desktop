@@ -80,7 +80,7 @@ contextBridge.exposeInMainWorld(
   'zDesktop',
   Object.freeze({
     isDesktopApp: true,
-    api: 11,
+    api: 12,
     platform: process.platform,
     version: arg('z-desktop-version'),
     release: arg('z-desktop-release'),
@@ -132,6 +132,9 @@ contextBridge.exposeInMainWorld(
     }),
     // api 11: the app's own update that waits for the person (after "Later"): { pending: null | { version, from, name,
     // fromName, mode: 'install' | 'download', notes } }; install() opens the update screen (or the download page)
+    // api 12: whole seconds since the last key, mouse or touch anywhere on the computer (ZGems counts real play time;
+    // a time only, nothing about what was pressed)
+    idle: Object.freeze({ seconds: () => ipcRenderer.invoke('zd:idle:seconds') }),
     update: Object.freeze({
       get: () => ipcRenderer.invoke('zd:update:get'),
       install: () => ipcRenderer.invoke('zd:update:install'),

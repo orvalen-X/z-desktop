@@ -1,0 +1,39 @@
+{
+  "en": [
+    "Play time in Zgames is counted fairly: Z knows when you are really at the computer",
+    "Z reads only the time since the last key or mouse move, never what was pressed"
+  ],
+  "he": [
+    "זמן המשחק ב-Zgames נספר בהגינות: Z יודע מתי באמת יושבים מול המחשב",
+    "Z קורא רק את הזמן מאז ההקשה או תנועת העכבר האחרונה, אף פעם לא מה שהוקש"
+  ],
+  "es": [
+    "El tiempo de juego en Zgames se cuenta con justicia: Z sabe cuándo estás de verdad frente al ordenador",
+    "Z solo lee el tiempo desde la última tecla o movimiento del ratón, nunca lo que se pulsó"
+  ],
+  "ar": [
+    "يُحتسب وقت اللعب في Zgames بإنصاف: يعرف Z متى تكون فعلًا أمام الحاسوب",
+    "يقرأ Z فقط الوقت منذ آخر ضغطة أو حركة للفأرة، ولا يقرأ أبدًا ما ضُغط"
+  ],
+  "ru": [
+    "Время игры в Zgames считается честно: Z знает, когда вы действительно за компьютером",
+    "Z читает только время с последнего нажатия или движения мыши, но не то, что нажато"
+  ],
+  "fixes": {
+    "en": [
+      "Only Z's own page can read this time; other sites and the games themselves get nothing"
+    ],
+    "he": [
+      "רק הדף של Z יכול לקרוא את הזמן הזה; אתרים אחרים והמשחקים עצמם לא מקבלים כלום"
+    ],
+    "es": [
+      "Solo la propia página de Z puede leer este tiempo; otros sitios y los juegos no reciben nada"
+    ],
+    "ar": [
+      "صفحة Z وحدها تستطيع قراءة هذا الوقت؛ المواقع الأخرى والألعاب نفسها لا تحصل على شيء"
+    ],
+    "ru": [
+      "Это время может прочитать только страница Z; другие сайты и сами игры не получают ничего"
+    ]
+  }
+}
