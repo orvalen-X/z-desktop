@@ -19,7 +19,7 @@ const NAME_PREFIX = 'zsurface-';
 const NAME_TTL_MS = 10000;
 const NAME_RE = /^zsurface-[0-9a-f]{32}$/;
 
-function createSurfaces({ screen, randomBytes, now, isMac, isWin, prefs, savePrefs, later }) {
+function createSurfaces({ screen, randomBytes, now, isMac, isWin, prefs, savePrefs, later, onMainMoved }) {
   const clock = now || Date.now;
   // One turn later: on Windows Electron sends enter-full-screen and leave-full-screen BEFORE the window changes
   // (NativeWindowViews::SetFullScreen notifies first, then calls widget()->SetFullscreen in the same call), so work
@@ -183,9 +183,25 @@ function createSurfaces({ screen, randomBytes, now, isMac, isWin, prefs, savePre
     return typeof id === 'string' && findDisplay(id) ? findDisplay(id) : null;
   }
 
-  // Where Z's window should start: the remembered display, if it is still connected.
+  // Z's main display: the one chosen in Settings while it is connected, else the system's main display (O 30.11: what is
+  // set as main is where Z is, one answer for the Settings tick and for where Z opens).
+  function main() {
+    const saved = savedMain();
+    if (saved) return saved;
+    try {
+      return typeof screen.getPrimaryDisplay === 'function' ? screen.getPrimaryDisplay() || null : null;
+    } catch {
+      return null;
+    }
+  }
+  function mainId() {
+    const d = main();
+    return d && d.id != null ? String(d.id) : null;
+  }
+
+  // Where Z's window should start: its main display.
   function startBounds() {
-    const d = savedMain();
+    const d = main();
     if (!d) return null;
     const a = d.workArea;
     return { x: a.x, y: a.y, width: a.width, height: a.height };
@@ -193,13 +209,24 @@ function createSurfaces({ screen, randomBytes, now, isMac, isWin, prefs, savePre
 
   // Move Z's window to a display and remember the choice. Full screen stays full screen. Already there: nothing moves.
   // The window is see-through while it travels, so the person sees one jump, not the steps in between.
-  function moveMain(win, displayId) {
+  // remember: false only puts Z back on its main display (the start check): nothing chosen stays nothing chosen, so a
+  // new system main display still wins later (Closure S1 on #67).
+  function moveMain(win, displayId, { remember = true } = {}) {
     const d = findDisplay(displayId);
     if (!d || !win || win.isDestroyed()) return { ok: false };
-    prefs.mainDisplay = String(d.id);
-    savePrefs();
+    if (remember) {
+      prefs.mainDisplay = String(d.id);
+      savePrefs();
+    }
     const here = typeof screen.getDisplayMatching === 'function' ? screen.getDisplayMatching(win.getBounds()) : null;
-    if (here && String(here.id) === String(d.id)) return { ok: true };
+    // Z's page hears it once the window is there (a move is not a display change, so nothing else would tell it)
+    const told = () => {
+      if (typeof onMainMoved === 'function') onMainMoved();
+    };
+    if (here && String(here.id) === String(d.id)) {
+      told();
+      return { ok: true };
+    }
     const a = d.workArea;
     const fade = (v) => {
       try {
@@ -214,6 +241,7 @@ function createSurfaces({ screen, randomBytes, now, isMac, isWin, prefs, savePre
       done = true;
       moving = false;
       fade(1);
+      told();
     };
     const place = () => {
       if (win.isDestroyed()) return;
@@ -252,6 +280,7 @@ function createSurfaces({ screen, randomBytes, now, isMac, isWin, prefs, savePre
     adopt,
     prune,
     closeAll,
+    mainId,
     startBounds,
     moveMain,
     setActive,

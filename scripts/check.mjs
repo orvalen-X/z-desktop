@@ -450,6 +450,21 @@ test('main checks every Z request comes from Z itself', () => {
     assert.equal(s.system.spanMain, true);
     assert.equal(mk('win32').snapshot().system.spanMain, false, 'outside span mode: as before');
   });
+  test('displays: the main display as set rides with the snapshot, also when Z is elsewhere (O 30.11)', () => {
+    let chosen = '1';
+    const m = createDisplays({
+      screen: fakeScreen, BrowserWindow: FakeWin, platform: 'win32', env: {}, identifyFile: 'identify.html', webPreferences: { sandbox: true },
+      shell: { openExternal: () => Promise.resolve() }, spawn: () => ({ on() {}, unref() {} }),
+      zWindow: () => ({ isDestroyed: () => false, getBounds: () => ({}) }), chosenMain: () => chosen,
+      send: () => {}, timers: fakeTimers,
+    });
+    const s = m.snapshot();
+    assert.equal(s.system.mainDisplay, '1');
+    assert.deepEqual(s.displays.map((d) => d.hasZ), [false, true], 'hasZ still says where the window is');
+    chosen = '9';
+    assert.equal(m.snapshot().system.mainDisplay, null, 'not connected: null');
+    assert.equal(mk('win32').snapshot().system.mainDisplay, null, 'older wiring: null');
+  });
   test('displays: odd values are cleaned', () => {
     const d = describe({ id: 3, label: 'x'.repeat(200), bounds: { x: NaN }, scaleFactor: 0, rotation: 45 }, 1, 2);
     assert.equal(d.label.length, 80); assert.equal(d.scaleFactor, 1); assert.equal(d.rotation, 0); assert.equal(d.bounds.x, 0);
@@ -658,6 +673,55 @@ test('main checks every Z request comes from Z itself', () => {
     const src = readFileSyncSafe('src/main.js');
     assert.ok(src.includes("if (!win.isMaximized() && !(surfaces && surfaces.moving())) win.maximize();"));
     assert.ok(src.includes("app.on('browser-window-blur', checkFocus);"));
+  });
+  test('main display (O 30.11): one answer for the tick and the start; Settings told after every choice', () => {
+    const turns = [];
+    const run = () => turns.splice(0).forEach((f) => f());
+    let told = 0;
+    let primary = list[1];
+    const p2 = { mainDisplay: null };
+    const s1 = createSurfaces({
+      screen: { getAllDisplays: () => list, getPrimaryDisplay: () => primary, getDisplayMatching: (b) => list.find((d) => d.bounds.x === b.x) },
+      randomBytes: (k) => Buffer.alloc(k, 1), isMac: false, prefs: p2, savePrefs: () => {},
+      later: (f) => turns.push(f), onMainMoved: () => (told += 1),
+    });
+    assert.equal(s1.mainId(), '2', 'nothing chosen: the system main display');
+    assert.deepEqual(s1.startBounds(), { x: 1920, y: 0, width: 1920, height: 1040 }, 'and Z opens there');
+    const back = {
+      b: { x: 0, y: 0, width: 1920, height: 1040 }, isDestroyed: () => false, getBounds: () => back.b, isFullScreen: () => false,
+      isMaximized: () => false, unmaximize() {}, maximize() {}, setBounds: (b) => (back.b = b), setOpacity() {}, once() {}, setFullScreen() {},
+    };
+    s1.moveMain(back, '2', { remember: false });
+    assert.equal(back.b.x, 1920, 'the start check puts Z back on its main display');
+    assert.equal(p2.mainDisplay, null, 'without saving the system main as a choice (Closure S1 on #67)');
+    told = 0;
+    const ev = {};
+    const win = {
+      b: { x: 0, y: 0, width: 1920, height: 1040 }, fs: true, isDestroyed: () => false, getBounds: () => win.b,
+      isFullScreen: () => win.fs, isMaximized: () => false, unmaximize() {}, maximize() {}, setBounds: (b) => (win.b = b),
+      setOpacity() {}, once: (k, f) => (ev[k] = f), setFullScreen: (on) => (win.fs = on),
+    };
+    s1.moveMain(win, '1');
+    assert.equal(p2.mainDisplay, '1', 'choosing the display Z is on already saves it (dragged there by hand)');
+    assert.equal(told, 1, 'and the page hears it');
+    assert.equal(s1.mainId(), '1');
+    s1.moveMain(win, '2');
+    assert.equal(told, 1, 'not before the window arrived');
+    ev['leave-full-screen']();
+    win.fs = false;
+    run();
+    ev['enter-full-screen']();
+    run();
+    assert.equal(told, 2, 'once the move is done');
+    list = [D(1, 0)];
+    primary = list[0];
+    assert.equal(s1.mainId(), '1', 'chosen display unplugged: the system main display');
+    list = [D(1, 0), D(2, 1920)];
+    const src = readFileSyncSafe('src/main.js');
+    assert.ok(src.includes('onMainMoved: () => displays && displays.changed(),'));
+    assert.ok(src.includes('else setTimeout(keepMainDisplay, KEEP_MAIN_MS);'));
+    assert.ok(src.includes('if (want && here && here !== want) surfaces.moveMain(win, want, { remember: false });'));
+    assert.ok(src.includes('chosenMain: () => (span && span.active() ? span.mainId() : surfaces ? surfaces.mainId() : null),'));
   });
   test('extend: main checks the blank window comes from Z view with a claimed name', () => {
     const src = readFileSyncSafe('src/main.js');
