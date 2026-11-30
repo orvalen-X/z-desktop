@@ -851,6 +851,16 @@ function loadZ() {
 
 // ---------- the Z window ----------
 
+// Main display only (not span mode): once Z's window shows, it is on Z's main display (the one chosen in Settings >
+// Displays > Main display, else the system's main display). O 30.11: Display 1 set as main, Z opened on the Mi.
+const KEEP_MAIN_MS = 600;
+function keepMainDisplay() {
+  if (!win || win.isDestroyed() || !surfaces || surfaces.moving() || (span && span.active())) return;
+  const want = surfaces.mainId();
+  const here = mainDisplayId();
+  if (want && here && here !== want) surfaces.moveMain(win, want, { remember: false });
+}
+
 function rememberZLanguage() {
   if (!zView || zView.webContents.isDestroyed() || !cfg.isAppUrl(zView.webContents.getURL())) return;
   zView.webContents
@@ -1217,6 +1227,8 @@ function startDisplays() {
     webPreferences: secureWebPreferences(false),
     zWindow: () => win,
     zMain: () => (span && span.active() ? span.mainId() : null),
+    // Z's main display as set (span: span.mainId; else the choice, or the system's main): the Settings tick follows it
+    chosenMain: () => (span && span.active() ? span.mainId() : surfaces ? surfaces.mainId() : null),
     send: (snap) => {
       if (span && span.active()) fitSpan();
       if (surfaces) surfaces.prune();
@@ -1404,6 +1416,8 @@ function createWindow() {
     win.show();
     // Some systems keep a new window inside one display: place it over all of them again once it shows.
     if (spanning) fitSpan();
+    // Main display only: Z is on its main display once it shows, also when Windows opened it elsewhere (O 30.11)
+    else setTimeout(keepMainDisplay, KEEP_MAIN_MS);
     zView.webContents.focus();
   };
   zView.webContents.once('dom-ready', show);
@@ -1602,7 +1616,16 @@ app.on('web-contents-created', (event, wc) => guardContents(wc));
 
 // Extend, way A and way B (not in span mode). Made after the app is ready.
 function startExtend() {
-  surfaces = createSurfaces({ screen, randomBytes, isMac, isWin: process.platform === 'win32', prefs, savePrefs });
+  surfaces = createSurfaces({
+    screen,
+    randomBytes,
+    isMac,
+    isWin: process.platform === 'win32',
+    prefs,
+    savePrefs,
+    // Settings hears at once where Z's window is after a main display choice (a move is not a display change)
+    onMainMoved: () => displays && displays.changed(),
+  });
   desks = createDesks({
     BrowserWindow,
     screen,

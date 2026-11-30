@@ -47,7 +47,7 @@ function linuxSettingsTarget(env) {
   return LINUX_SETTINGS.find((t) => t.desktop.test(desktop)) || null;
 }
 
-function createDisplays({ screen, BrowserWindow, shell, spawn, platform, env, identifyFile, webPreferences, zWindow, zMain, send, timers }) {
+function createDisplays({ screen, BrowserWindow, shell, spawn, platform, env, identifyFile, webPreferences, zWindow, zMain, chosenMain, send, timers }) {
   const T = timers || { setTimeout, clearTimeout };
   let settleTimer = null;
   let identifyWins = [];
@@ -70,6 +70,13 @@ function createDisplays({ screen, BrowserWindow, shell, spawn, platform, env, id
     }
   }
 
+  function mainChoice() {
+    const id = typeof chosenMain === 'function' ? chosenMain() : null;
+    if (id == null) return null;
+    const found = screen.getAllDisplays().find((d) => String(d.id) === String(id));
+    return found ? String(found.id) : null;
+  }
+
   function snapshot() {
     const primary = screen.getPrimaryDisplay();
     const zId = zDisplayId();
@@ -85,6 +92,9 @@ function createDisplays({ screen, BrowserWindow, shell, spawn, platform, env, id
         canExtend: true,
         // Span mode: hasZ marks Z's main display, which the page draws its own desk on.
         spanMain: typeof zMain === 'function' && zMain() != null,
+        // Z's main display as set (O 30.11), which may differ from where the window is now (dragged by hand): the id
+        // of a connected display, else null. Settings ticks this one; Z opens on it.
+        mainDisplay: mainChoice(),
       },
     };
   }
