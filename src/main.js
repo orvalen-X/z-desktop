@@ -1113,6 +1113,16 @@ function tellSetupWhenPainted() {
 // Only Z's own page may ask: the top frame of the Z view, on Z's address. App frames inside Z never get here
 // (the preload runs only in the top frame), and this check refuses them even if they tried.
 // The Z on another display (extend, way A) may ask too, except for what only Z's own window decides (fromMainZ).
+/** Whole seconds since the last input anywhere on the computer, or null when the system cannot say. */
+function idleSeconds() {
+  try {
+    const v = powerMonitor.getSystemIdleTime();
+    return Number.isFinite(v) && v >= 0 ? Math.floor(v) : null;
+  } catch {
+    return null;
+  }
+}
+
 function fromZ(event) {
   if (fromMainZ(event)) return true;
   const wc = event.sender;
@@ -1222,6 +1232,8 @@ function listenToZ() {
   ipcMain.handle('zd:keys:get', (e) => (fromZ(e) ? winKeysState() : NO_WIN_KEYS));
   ipcMain.handle('zd:keys:set', (e, on) => (fromMainZ(e) && typeof on === 'boolean' ? setWinKeys(on) : winKeysState()));
   ipcMain.handle('zd:update:get', (e) => (fromZ(e) ? updateState() : { pending: null }));
+  // api 12: OS idle seconds for ZGems (a time only); any Z may read it, nothing else
+  ipcMain.handle('zd:idle:seconds', (e) => (fromZ(e) ? idleSeconds() : null));
   ipcMain.handle('zd:update:install', (e) => (fromMainZ(e) ? installFromZ() : false));
   ipcMain.handle('zd:autostart:get', (e) => (fromZ(e) ? autostart.get() : { supported: false, enabled: false }));
   ipcMain.handle('zd:autostart:set', (e, on) =>
