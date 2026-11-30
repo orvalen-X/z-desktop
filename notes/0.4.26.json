@@ -1,0 +1,39 @@
+{
+  "en": [
+    "Z for desktop can now tell Zgames how long it has been since the last key or mouse move, for counting real play time",
+    "Z reads only that time, never what was pressed"
+  ],
+  "he": [
+    "Z למחשב יכול עכשיו לומר ל-Zgames כמה זמן עבר מאז ההקשה או תנועת העכבר האחרונה, כדי לספור זמן משחק אמיתי",
+    "Z קורא רק את הזמן הזה, אף פעם לא מה שהוקש"
+  ],
+  "es": [
+    "Z para escritorio ya puede decir a Zgames cuánto tiempo pasó desde la última tecla o movimiento del ratón, para contar el juego real",
+    "Z solo lee ese tiempo, nunca lo que se pulsó"
+  ],
+  "ar": [
+    "يستطيع Z لسطح المكتب الآن إخبار Zgames بالوقت منذ آخر ضغطة أو حركة للفأرة، لاحتساب وقت اللعب الحقيقي",
+    "يقرأ Z هذا الوقت فقط، ولا يقرأ أبدًا ما ضُغط"
+  ],
+  "ru": [
+    "Z для компьютера теперь может сообщить Zgames, сколько прошло с последнего нажатия или движения мыши, чтобы считать реальную игру",
+    "Z читает только это время, но не то, что нажато"
+  ],
+  "fixes": {
+    "en": [
+      "Only Z's own page can read this time; other sites and the games themselves get nothing"
+    ],
+    "he": [
+      "רק הדף של Z יכול לקרוא את הזמן הזה; אתרים אחרים והמשחקים עצמם לא מקבלים כלום"
+    ],
+    "es": [
+      "Solo la propia página de Z puede leer este tiempo; otros sitios y los juegos no reciben nada"
+    ],
+    "ar": [
+      "صفحة Z وحدها تستطيع قراءة هذا الوقت؛ المواقع الأخرى والألعاب نفسها لا تحصل على شيء"
+    ],
+    "ru": [
+      "Это время может прочитать только страница Z; другие сайты и сами игры не получают ничего"
+    ]
+  }
+}
