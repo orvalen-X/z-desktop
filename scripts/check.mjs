@@ -351,10 +351,10 @@ test('autostart: Windows registers with --autostart, Mac without arguments', () 
 // ---------- the page API: only these names, and the release name travels with the version ----------
 test('preload exposes only the full-screen, autostart, display, extend and update calls', () => {
   const src = readFileSyncSafe('src/preload.js');
-  for (const ch of src.match(/'zd:[a-z:]+'/g)) assert.ok(["'zd:fs'", "'zd:fs:get'", "'zd:fs:set'", "'zd:fs:toggle'", "'zd:autostart:get'", "'zd:autostart:set'", "'zd:displays'", "'zd:displays:get'", "'zd:displays:identify'", "'zd:displays:settings'", "'zd:displays:surface'", "'zd:displays:main'", "'zd:desks:set'", "'zd:lock'", "'zd:lock:get'", "'zd:lock:set'", "'zd:lock:request'", "'zd:lock:activity'", "'zd:window:send'", "'zd:window:arrived'", "'zd:window:receive'", "'zd:window:drag'", "'zd:window:drop'", "'zd:window:live'", "'zd:span:get'", "'zd:span:set'", "'zd:span:ready'", "'zd:span:origin'", "'zd:keys:get'", "'zd:keys:set'", "'zd:keys:oslock'", "'zd:update'", "'zd:update:get'", "'zd:update:install'", "'zd:painted'"].includes(ch), ch);
+  for (const ch of src.match(/'zd:[a-z:]+'/g)) assert.ok(["'zd:fs'", "'zd:fs:get'", "'zd:fs:set'", "'zd:fs:toggle'", "'zd:autostart:get'", "'zd:autostart:set'", "'zd:displays'", "'zd:displays:get'", "'zd:displays:identify'", "'zd:displays:settings'", "'zd:displays:surface'", "'zd:displays:main'", "'zd:desks:set'", "'zd:lock'", "'zd:lock:get'", "'zd:lock:set'", "'zd:lock:request'", "'zd:lock:activity'", "'zd:window:send'", "'zd:window:arrived'", "'zd:window:receive'", "'zd:window:drag'", "'zd:window:drop'", "'zd:window:live'", "'zd:span:get'", "'zd:span:set'", "'zd:span:ready'", "'zd:span:origin'", "'zd:keys:get'", "'zd:keys:set'", "'zd:keys:oslock'", "'zd:update'", "'zd:update:get'", "'zd:update:install'", "'zd:idle:seconds'", "'zd:painted'"].includes(ch), ch);
   // zd:painted is sent by the preload itself, never offered to the page (Z Setup's screen, Closure-old M1 on 0.4.23)
   assert.ok(!/zd:painted'[^\n]*\n?[^\n]*exposeInMainWorld/.test(src) && (src.match(/zd:painted/g) || []).length === 1);
-  assert.ok(/api: 11,/.test(src), 'api 11');
+  assert.ok(/api: 12,/.test(src), 'api 12');
   assert.ok(!/require\('(?!electron')/.test(src), 'preload requires only electron');
 });
 test('span: Z learns where its page really starts from the window and its view, not from window.screenX (api 10)', () => {
@@ -384,7 +384,7 @@ test('main checks every Z request comes from Z itself', () => {
   const src = readFileSyncSafe('src/main.js');
   const handlers = src.match(/ipcMain\.handle\('zd:[a-z:]+', \([^)]*\) =>\s*\(?\s*from(Main)?Z\(e\)/g) || [];
   assert.equal(handlers.length, (src.match(/ipcMain\.handle\(/g) || []).length);
-  assert.equal(handlers.length, 27);
+  assert.equal(handlers.length, 28);
   // What only Z's own window decides: extend on/off, span mode, the one-time window names, the main display, autostart, the lock.
   for (const ch of ['zd:update:install', 'zd:desks:set', 'zd:displays:surface', 'zd:displays:main', 'zd:autostart:set', 'zd:lock:set', 'zd:span:set', 'zd:span:ready', 'zd:span:origin', 'zd:keys:set']) {
     assert.ok(new RegExp(`ipcMain\\.handle\\('${ch}', \\([^)]*\\) =>\\s*\\(?\\s*fromMainZ\\(e\\)`).test(src), ch);
@@ -1994,7 +1994,18 @@ test('waiting update (L2b): pending() after the download or the find, told to Z,
   assert.ok(/function liftSpan\(\) \{\n\s+if \(installing \|\| /.test(main), 'nothing lifts Z back up while it installs');
   assert.ok(/installing = false;\n\s+tellBack\(\{ tempDir: \(\) => app\.getPath\('temp'\), pid: process\.pid, fs \}\);/.test(main), 'coming back tells Z Setup to close');
   const pre = readFileSyncSafe('src/preload.js');
-  assert.ok(/api: 11,/.test(pre) && /update: Object\.freeze\(\{\n\s+get: \(\) => ipcRenderer\.invoke\('zd:update:get'\),\n\s+install: \(\) => ipcRenderer\.invoke\('zd:update:install'\),\n\s+onChange: \(fn\) => subscribe\(updateListeners, fn\),/.test(pre));
+  assert.ok(/api: 12,/.test(pre) && /update: Object\.freeze\(\{\n\s+get: \(\) => ipcRenderer\.invoke\('zd:update:get'\),\n\s+install: \(\) => ipcRenderer\.invoke\('zd:update:install'\),\n\s+onChange: \(fn\) => subscribe\(updateListeners, fn\),/.test(pre));
+});
+// ---------- OS idle time for ZGems (api 12): a time only, from any Z, never from another page ----------
+test('idle: the page reads OS idle seconds through one call, and only Z gets an answer', () => {
+  const pre = readFileSyncSafe('src/preload.js');
+  const main = readFileSyncSafe('src/main.js');
+  assert.ok(/idle: Object\.freeze\(\{ seconds: \(\) => ipcRenderer\.invoke\('zd:idle:seconds'\) \}\),/.test(pre), 'one call, no arguments');
+  assert.ok(/ipcMain\.handle\('zd:idle:seconds', \(e\) => \(fromZ\(e\) \? idleSeconds\(\) : null\)\);/.test(main), 'only Z reads it');
+  assert.ok(/function idleSeconds\(\) \{\n\s+if \(IDLE_UNKNOWN\) return null;\n\s+try \{\n\s+const v = powerMonitor\.getSystemIdleTime\(\);\n\s+return Number\.isFinite\(v\) && v >= 0 \? Math\.floor\(v\) : null;/.test(main), 'whole seconds or null');
+  assert.ok(/^const \{[^}]*\bpowerMonitor\b[^}]*\} = require\('electron'\);/m.test(main), 'powerMonitor comes from electron (else the try hides a ReferenceError and the answer is always null)');
+  assert.ok(/const IDLE_UNKNOWN = process\.platform === 'linux' && String\(process\.env\.XDG_SESSION_TYPE \|\| ''\)\.toLowerCase\(\) === 'wayland';/.test(main), 'Wayland has no global idle time: null, never a fake 0');
+  assert.ok(main.indexOf('function idleSeconds()') < main.indexOf('// Only Z\'s own page may ask'), "fromZ's comment stays on fromZ");
 });
 await Promise.all(pending);
 if (failed) {
