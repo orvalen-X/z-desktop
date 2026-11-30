@@ -2002,7 +2002,10 @@ test('idle: the page reads OS idle seconds through one call, and only Z gets an 
   const main = readFileSyncSafe('src/main.js');
   assert.ok(/idle: Object\.freeze\(\{ seconds: \(\) => ipcRenderer\.invoke\('zd:idle:seconds'\) \}\),/.test(pre), 'one call, no arguments');
   assert.ok(/ipcMain\.handle\('zd:idle:seconds', \(e\) => \(fromZ\(e\) \? idleSeconds\(\) : null\)\);/.test(main), 'only Z reads it');
-  assert.ok(/function idleSeconds\(\) \{\n\s+try \{\n\s+const v = powerMonitor\.getSystemIdleTime\(\);\n\s+return Number\.isFinite\(v\) && v >= 0 \? Math\.floor\(v\) : null;/.test(main), 'whole seconds or null');
+  assert.ok(/function idleSeconds\(\) \{\n\s+if \(IDLE_UNKNOWN\) return null;\n\s+try \{\n\s+const v = powerMonitor\.getSystemIdleTime\(\);\n\s+return Number\.isFinite\(v\) && v >= 0 \? Math\.floor\(v\) : null;/.test(main), 'whole seconds or null');
+  assert.ok(/^const \{[^}]*\bpowerMonitor\b[^}]*\} = require\('electron'\);/m.test(main), 'powerMonitor comes from electron (else the try hides a ReferenceError and the answer is always null)');
+  assert.ok(/const IDLE_UNKNOWN = process\.platform === 'linux' && String\(process\.env\.XDG_SESSION_TYPE \|\| ''\)\.toLowerCase\(\) === 'wayland';/.test(main), 'Wayland has no global idle time: null, never a fake 0');
+  assert.ok(main.indexOf('function idleSeconds()') < main.indexOf('// Only Z\'s own page may ask'), "fromZ's comment stays on fromZ");
 });
 await Promise.all(pending);
 if (failed) {

@@ -1,23 +1,23 @@
 {
   "en": [
-    "Play time in Zgames is counted fairly: Z knows when you are really at the computer",
-    "Z reads only the time since the last key or mouse move, never what was pressed"
+    "Z for desktop can now tell Zgames how long it has been since the last key or mouse move, for counting real play time",
+    "Z reads only that time, never what was pressed"
   ],
   "he": [
-    "זמן המשחק ב-Zgames נספר בהגינות: Z יודע מתי באמת יושבים מול המחשב",
-    "Z קורא רק את הזמן מאז ההקשה או תנועת העכבר האחרונה, אף פעם לא מה שהוקש"
+    "Z למחשב יכול עכשיו לומר ל-Zgames כמה זמן עבר מאז ההקשה או תנועת העכבר האחרונה, כדי לספור זמן משחק אמיתי",
+    "Z קורא רק את הזמן הזה, אף פעם לא מה שהוקש"
   ],
   "es": [
-    "El tiempo de juego en Zgames se cuenta con justicia: Z sabe cuándo estás de verdad frente al ordenador",
-    "Z solo lee el tiempo desde la última tecla o movimiento del ratón, nunca lo que se pulsó"
+    "Z para escritorio ya puede decir a Zgames cuánto tiempo pasó desde la última tecla o movimiento del ratón, para contar el juego real",
+    "Z solo lee ese tiempo, nunca lo que se pulsó"
   ],
   "ar": [
-    "يُحتسب وقت اللعب في Zgames بإنصاف: يعرف Z متى تكون فعلًا أمام الحاسوب",
-    "يقرأ Z فقط الوقت منذ آخر ضغطة أو حركة للفأرة، ولا يقرأ أبدًا ما ضُغط"
+    "يستطيع Z لسطح المكتب الآن إخبار Zgames بالوقت منذ آخر ضغطة أو حركة للفأرة، لاحتساب وقت اللعب الحقيقي",
+    "يقرأ Z هذا الوقت فقط، ولا يقرأ أبدًا ما ضُغط"
   ],
   "ru": [
-    "Время игры в Zgames считается честно: Z знает, когда вы действительно за компьютером",
-    "Z читает только время с последнего нажатия или движения мыши, но не то, что нажато"
+    "Z для компьютера теперь может сообщить Zgames, сколько прошло с последнего нажатия или движения мыши, чтобы считать реальную игру",
+    "Z читает только это время, но не то, что нажато"
   ],
   "fixes": {
     "en": [
