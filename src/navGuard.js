@@ -4,8 +4,9 @@ const path = require('path');
 const { fileURLToPath } = require('url');
 
 // Where a page inside the Z window may go.
-// The top of the window (Z itself) stays on Z: anything else is stopped and opens in the person's browser,
-// and Google sign-in gets a short explanation instead.
+// The top of the window (Z itself) stays on Z: anything else is stopped and opens in the person's browser.
+// Z's Google sign-in (its start on Z's own address included) is stopped too and handed to onGoogle(url): the sign-in
+// runs in the person's browser and comes back to the app (browserSignin.js).
 // A frame inside Z (a site shown in ZeuS, an app) navigates and follows server redirects like in any browser:
 // it cannot move the window (ZeuS frames have no allow-top-navigation, and a top navigation is a main-frame
 // navigation, which this guard still stops), and its own headers decide whether it may show inside Z.
@@ -61,7 +62,7 @@ function updatedAction(url, updatedFile, platform) {
   return new URLSearchParams(query).get('do') === 'ok' ? 'ok' : null;
 }
 
-function createNavigationGuard({ cfg, offlineUrl, openOutside, explainGoogle, updateFile, onUpdateAction }) {
+function createNavigationGuard({ cfg, offlineUrl, openOutside, onGoogle, updateFile, onUpdateAction }) {
   return function onNavigate(event, url) {
     if (event && event.isMainFrame === false) return;
     const what = updateAction(url, updateFile);
@@ -71,10 +72,14 @@ function createNavigationGuard({ cfg, offlineUrl, openOutside, explainGoogle, up
       return;
     }
     if (String(url).split('?')[0] === offlineUrl) return;
+    if (cfg.isGoogleSignIn(url)) {
+      event.preventDefault();
+      onGoogle(url);
+      return;
+    }
     if (cfg.isInWindowUrl(url)) return;
     event.preventDefault();
-    if (cfg.isGoogleSignIn(url)) explainGoogle();
-    else openOutside(url);
+    openOutside(url);
   };
 }
 
