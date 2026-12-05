@@ -1,0 +1,34 @@
+{
+  "en": [
+    "Sign in with Google: it opens in your browser and comes back to the app signed in"
+  ],
+  "he": [
+    "כניסה עם Google: נפתחת בדפדפן וחוזרת לאפליקציה מחוברת"
+  ],
+  "es": [
+    "Entrar con Google: se abre en tu navegador y vuelve a la app con la sesión iniciada"
+  ],
+  "ar": [
+    "تسجيل الدخول باستخدام Google: يفتح في المتصفح ويعود إلى التطبيق وأنت مسجّل الدخول"
+  ],
+  "ru": [
+    "Вход через Google: открывается в браузере и возвращается в приложение уже с выполненным входом"
+  ],
+  "fixes": {
+    "en": [
+      "Google sign-in no longer ends in the browser's Z: the sign-in returns to the installed app"
+    ],
+    "he": [
+      "כניסה עם Google כבר לא נגמרת ב-Z של הדפדפן: הכניסה חוזרת לאפליקציה המותקנת"
+    ],
+    "es": [
+      "Entrar con Google ya no termina en el Z del navegador: la sesión vuelve a la app instalada"
+    ],
+    "ar": [
+      "لم يعد تسجيل الدخول باستخدام Google ينتهي في Z داخل المتصفح: يعود تسجيل الدخول إلى التطبيق المثبّت"
+    ],
+    "ru": [
+      "Вход через Google больше не заканчивается в Z в браузере: вход возвращается в установленное приложение"
+    ]
+  }
+}

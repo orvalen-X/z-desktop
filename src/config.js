@@ -8,9 +8,12 @@ const START_URL = 'https://orvalen.me/';
 // Z itself, exact hosts only (no subdomains). The marketing site is not here on purpose: the window shows Z.
 const APP_HOSTS = ['orvalen.me'];
 
-// Google blocks sign-in inside embedded browsers such as this one.
-// Until the browser sign-in layer lands, these get a short explanation instead.
+// Google blocks sign-in inside embedded browsers such as this one, so Z's Google sign-in runs in the person's browser
+// and comes back to the app (browserSignin.js). Its start: Base44's provider sign-in (/api/apps/auth/login, where
+// Google is the default provider; on Z's own address or on base44.app) or Google's own page.
 const GOOGLE_SIGNIN_HOSTS = ['accounts.google.com'];
+const AUTH_HOSTS = ['orvalen.me', 'base44.app'];
+const AUTH_LOGIN_PATH = '/api/apps/auth/login';
 
 function hostMatches(host, list) {
   const h = String(host || '').toLowerCase();
@@ -37,7 +40,9 @@ function isInWindowUrl(url) {
 
 function isGoogleSignIn(url) {
   const u = parse(url);
-  return !!u && hostMatches(u.hostname, GOOGLE_SIGNIN_HOSTS);
+  if (!u || u.protocol !== 'https:') return false;
+  if (hostMatches(u.hostname, GOOGLE_SIGNIN_HOSTS)) return true;
+  return hostMatches(u.hostname, AUTH_HOSTS) && u.pathname.replace(/\/+$/, '') === AUTH_LOGIN_PATH;
 }
 
 function isExternalSafe(url) {

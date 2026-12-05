@@ -17,13 +17,15 @@ const { createLockMirror } = require('./lockMirror');
 const { createWindowMove } = require('./windowMove');
 const { createWindowLive } = require('./windowLive');
 const { createSpan } = require('./span');
-const { randomBytes } = require('node:crypto');
+const nodeCrypto = require('node:crypto');
+const { randomBytes } = nodeCrypto;
 const { createNavigationGuard, isPageFile, noticeAction, updatedAction } = require('./navGuard');
 const { justUpdated, updatedNotes, updatedName } = require('./updated');
 const { createHandOver, tellBack } = require('./handover');
 const { waitForSetup, tellBooted } = require('./setuphold');
 const { createWinKeys, isLeaveFullscreen } = require('./winKeys');
 const { createErrorLog } = require('./errorLog');
+const { SCHEME: SIGNIN_SCHEME, createBrowserSignin, linkOf: signinLinkOf, signedInUrl } = require('./browserSignin');
 const pkg = require('../package.json');
 
 // One Z per computer: a second launch focuses the running one.
@@ -66,7 +68,7 @@ const SPAN_OFF_ARG = '--one-display';
 // Arguments that ask for something once: a restart never repeats them.
 const ONCE_ARGS = new Set([RESET_ARG, UPDATE_ARG, SPAN_OFF_ARG]);
 function restartArgs(argv) {
-  return argv.slice(1).filter((a) => !ONCE_ARGS.has(a) && !a.startsWith(`${AUTOSTART_ARG}=`));
+  return argv.slice(1).filter((a) => !ONCE_ARGS.has(a) && !a.startsWith(`${AUTOSTART_ARG}=`) && !signinLinkOf([a]));
 }
 
 // ---------- small preferences file (language, permission answers, a skipped update notice) ----------
@@ -204,19 +206,53 @@ function openOutside(url) {
   if (cfg.isExternalSafe(url)) shell.openExternal(url);
 }
 
-function explainGoogle() {
+// ---------- Google sign-in in the browser (browserSignin.js, O 05.12) ----------
+
+const signin = createBrowserSignin({ crypto: nodeCrypto, openExternal: (url) => shell.openExternal(url), lang: () => lang() });
+// One press of Google can reach here twice (the start and Google's own page): one browser tab per press.
+const GOOGLE_AGAIN_MS = 3000;
+let googleAt = 0;
+
+// Only Z itself (its main view) starts Z's sign-in. A site inside Z that opens Google gets the browser, like any link.
+function onGoogle(wc, url) {
+  if (!zView || wc !== zView.webContents) return openOutside(url);
+  const at = Date.now();
+  if (at - googleAt < GOOGLE_AGAIN_MS) return;
+  googleAt = at;
+  signin.start();
+}
+
+// The address the browser page opened (me.orvalen.z://signin?...): Z opens signed in, exactly like Google's return in a
+// browser. Not ours or forged: nothing happens. Too late, or the app restarted in between: a short note to press again.
+function onSigninLink(link) {
+  const r = signin.take(link);
+  if (r.ok) {
+    if (win && !win.isDestroyed()) {
+      if (win.isMinimized()) win.restore();
+      win.show();
+      win.focus();
+    }
+    if (zView && !zView.webContents.isDestroyed()) {
+      offline = false;
+      clearTimeout(retryTimer);
+      zView.webContents.loadURL(signedInUrl(cfg.START_URL, r.token));
+    }
+    return;
+  }
+  if (r.why === 'bad') return console.warn('[z-desktop] sign-in link refused');
   const s = t();
-  showBox(win, {
-    type: 'info',
-    title: s.googleTitle,
-    message: s.googleTitle,
-    detail: s.googleBody,
-    buttons: [s.ok, s.googleOpenBrowser],
-    defaultId: 0,
-    cancelId: 0,
-  }).then(({ response }) => {
-    if (response === 1) openOutside(cfg.START_URL);
-  });
+  showBox(win, { type: 'info', title: s.googleTitle, message: s.googleTitle, detail: s.googleAgain, buttons: [s.ok], defaultId: 0, cancelId: 0 });
+}
+
+// The system sends me.orvalen.z:// addresses to this app. Packaged builds also declare it (package.json "protocols":
+// macOS Info.plist, Linux .desktop); on Windows only this registration exists (the uninstaller removes it).
+function registerSigninScheme() {
+  try {
+    if (process.defaultApp && process.argv.length >= 2) app.setAsDefaultProtocolClient(SIGNIN_SCHEME, process.execPath, [path.resolve(process.argv[1])]);
+    else app.setAsDefaultProtocolClient(SIGNIN_SCHEME);
+  } catch (e) {
+    console.warn('[z-desktop] sign-in address not registered', e && e.message);
+  }
 }
 
 function guardContents(wc) {
@@ -225,7 +261,7 @@ function guardContents(wc) {
     cfg,
     offlineUrl: OFFLINE_URL,
     openOutside,
-    explainGoogle,
+    onGoogle: (url) => onGoogle(wc, url),
     updateFile: UPDATE_FILE,
     onUpdateAction: (what) => (zView && wc === zView.webContents ? onUpdateScreen(what) : undefined),
   });
@@ -253,7 +289,7 @@ function guardContents(wc) {
       };
     }
     if (blank) return { action: 'deny' };
-    if (cfg.isGoogleSignIn(url)) explainGoogle();
+    if (cfg.isGoogleSignIn(url)) onGoogle(wc, url);
     else openOutside(url);
     return { action: 'deny' };
   });
@@ -1601,6 +1637,9 @@ function buildIconMenu() {
 
 app.on('second-instance', (event, argv) => {
   if (!win) return;
+  // Windows and Linux: the browser page's me.orvalen.z:// address arrives as a launch of a second Z
+  const link = signinLinkOf(argv);
+  if (link) return onSigninLink(link);
   if (argv.includes(RESET_ARG)) resetPermissions();
   if (argv.includes(UPDATE_ARG)) updates.checkNow();
   if (argv.includes(SPAN_OFF_ARG) && span) span.set(false);
@@ -1609,6 +1648,12 @@ app.on('second-instance', (event, argv) => {
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();
+});
+
+// macOS sends the browser page's me.orvalen.z:// address here (a cold start has no attempt waiting: the note says so)
+app.on('open-url', (event, url) => {
+  event.preventDefault();
+  if (app.isReady() && win) onSigninLink(url);
 });
 
 // Every page, window and frame gets the same guards, once.
@@ -1710,6 +1755,9 @@ app.whenReady().then(async () => {
   app.on('browser-window-blur', checkFocus);
   createWindow();
   startDisplays();
+  registerSigninScheme();
+  // Z was closed when the browser page opened its address: no attempt waits any more (the note says to press again)
+  if (signinLinkOf(process.argv)) onSigninLink(signinLinkOf(process.argv));
   if (process.argv.includes(RESET_ARG)) resetPermissions();
   if (process.argv.includes(UPDATE_ARG)) updates.checkNow();
   updates.start();
