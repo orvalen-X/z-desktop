@@ -41,10 +41,28 @@
   Pop $R0
 !macroend
 
+; Google sign-in's return address me.orvalen.z:// (src/browserSignin.js), registered by Z at start: removed only when it
+; still opens this Z.exe, so another program's registration of the same name stays.
+!macro zRemoveSigninScheme
+  Push $R0
+  Push $R1
+  Push $R2
+  ReadRegStr $R0 HKCU "Software\Classes\me.orvalen.z\shell\open\command" ""
+  StrLen $R1 '"$INSTDIR\Z.exe"'
+  StrCpy $R2 $R0 $R1
+  ${If} $R2 == '"$INSTDIR\Z.exe"'
+    DeleteRegKey HKCU "Software\Classes\me.orvalen.z"
+  ${EndIf}
+  Pop $R2
+  Pop $R1
+  Pop $R0
+!macroend
+
 !macro customUnInstall
   ${ifNot} ${isUpdated}
     ${If} $INSTDIR != ""
       !insertmacro zRemoveRunValues "Software\Microsoft\Windows\CurrentVersion\Run"
+      !insertmacro zRemoveSigninScheme
     ${EndIf}
     ; Z's own data. The uninstall runs per user, so $APPDATA is this user's Roaming folder.
     ${If} ${FileExists} "$APPDATA\Z\z-desktop.json"

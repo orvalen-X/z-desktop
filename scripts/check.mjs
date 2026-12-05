@@ -20,7 +20,7 @@ const test = (name, fn) => {
   }
 };
 
-for (const f of ['src/main.js', 'src/preload.js', 'src/config.js', 'src/i18n.js', 'src/permissions.js', 'src/updates.js', 'src/autostart.js', 'src/displays.js', 'src/navGuard.js', 'src/surfaces.js', 'src/desks.js', 'src/winKeys.js', 'src/errorLog.js', 'src/setuphold.js', 'src/handover.js']) {
+for (const f of ['src/main.js', 'src/preload.js', 'src/config.js', 'src/i18n.js', 'src/permissions.js', 'src/updates.js', 'src/autostart.js', 'src/displays.js', 'src/navGuard.js', 'src/surfaces.js', 'src/desks.js', 'src/winKeys.js', 'src/errorLog.js', 'src/setuphold.js', 'src/handover.js', 'src/browserSignin.js']) {
   test(`syntax ${f}`, () => execFileSync(process.execPath, ['--check', f]));
 }
 
@@ -48,6 +48,10 @@ test('other sites go to the browser', () => {
 test('Google sign-in is recognised', () => {
   assert.ok(cfg.isGoogleSignIn('https://accounts.google.com/o/oauth2/v2/auth?x'));
   assert.ok(!cfg.isGoogleSignIn('https://google.com.evil.com/'));
+  assert.ok(cfg.isGoogleSignIn('https://orvalen.me/api/apps/auth/login?app_id=a&from_url=b'));
+  assert.ok(cfg.isGoogleSignIn('https://base44.app/api/apps/auth/login/'));
+  for (const u of ['https://orvalen.me/api/apps/auth/microsoft/login', 'https://orvalen.me/login', 'http://orvalen.me/api/apps/auth/login', 'https://evil.example/api/apps/auth/login', 'https://orvalen.me.evil.example/api/apps/auth/login'])
+    assert.ok(!cfg.isGoogleSignIn(u), u);
 });
 test('only web and mail links open outside', () => {
   assert.ok(cfg.isExternalSafe('https://wa.me/?text=hi'));
@@ -1150,26 +1154,120 @@ test('navigation: the top stays on Z, frames inside Z follow their own redirects
   const { createNavigationGuard } = require('../src/navGuard.js');
   const opened = [];
   let google = 0;
-  const guard = createNavigationGuard({ cfg, offlineUrl: 'file:///z/offline.html', openOutside: (u) => opened.push(u), explainGoogle: () => google++ });
+  const guard = createNavigationGuard({ cfg, offlineUrl: 'file:///z/offline.html', openOutside: (u) => opened.push(u), onGoogle: () => google++ });
   const ev = (isMainFrame) => ({ isMainFrame, stopped: false, preventDefault() { this.stopped = true; } });
   const run = (url, main) => { const e = ev(main); guard(e, url); return e.stopped; };
   // a site in a ZeuS frame redirects (example.com -> www.example.com): it stays in its frame
   assert.equal(run('https://www.example.com/home', false), false);
   assert.equal(run('https://accounts.google.com/x', false), false);
-  // the top of the window leaving Z is stopped and opens outside; Google gets the explanation
+  // the top of the window leaving Z is stopped and opens outside; Google's sign-in goes to onGoogle
   assert.equal(run('https://evil.example/', true), true);
   assert.equal(run('https://accounts.google.com/o/oauth2/auth', true), true);
+  // the sign-in's start on Z's own address is stopped too (it would end at Google inside the window)
+  assert.equal(run('https://orvalen.me/api/apps/auth/login?app_id=x&from_url=y', true), true);
+  // and on base44.app (before: opened in the browser, and the sign-in ended in the browser's Z, O 05.12)
+  assert.equal(run('https://base44.app/api/apps/auth/login?app_id=x', true), true);
   // no isMainFrame (unknown) counts as the top
   assert.equal(run('https://evil.example/2', undefined), true);
   // Z itself and the offline page stay
   assert.equal(run(cfg.START_URL, true), false);
   assert.equal(run('file:///z/offline.html?r=1', true), false);
   assert.deepEqual(opened, ['https://evil.example/', 'https://evil.example/2']);
-  assert.equal(google, 1);
+  assert.equal(google, 3);
   const main = readFileSyncSafe('src/main.js');
   assert.ok(/wc\.on\('will-navigate', onNavigate\)/.test(main) && /wc\.on\('will-redirect', onNavigate\)/.test(main));
   assert.ok(/createNavigationGuard\(/.test(main));
 });
+
+// ---------- Google sign-in in the browser (O 05.12) ----------
+{
+  const crypto = require('node:crypto');
+  const bs = require('../src/browserSignin.js');
+  const TOKEN = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4QGV4YW1wbGUuY29tIn0.c2lnbmF0dXJlX2hlcmU';
+  // the browser page's half (orvalen-X/z src/components/auth/desktopSignin/sealSignin.js), with Web Crypto like a browser
+  const seal = async (k, n, token, info = bs.INFO) => {
+    const s = crypto.webcrypto.subtle;
+    const pub = await s.importKey('raw', Buffer.from(k, 'base64url'), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+    const eph = await s.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+    const bits = await s.deriveBits({ name: 'ECDH', public: pub }, eph.privateKey, 256);
+    const hk = await s.importKey('raw', bits, 'HKDF', false, ['deriveKey']);
+    const key = await s.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: Buffer.from(n, 'base64url'), info: Buffer.from(info) }, hk, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+    const iv = crypto.randomBytes(12);
+    const ct = await s.encrypt({ name: 'AES-GCM', iv, additionalData: Buffer.from(bs.AAD_PREFIX + n) }, key, Buffer.from(token));
+    const ephRaw = await s.exportKey('raw', eph.publicKey);
+    return Buffer.concat([Buffer.from(ephRaw), iv, Buffer.from(ct)]).toString('base64url');
+  };
+  const make = (clock = { t: 1e6 }) => {
+    const opened = [];
+    const b = bs.createBrowserSignin({ crypto, openExternal: (u) => opened.push(u), lang: () => 'he', now: () => clock.t });
+    const go = () => {
+      b.start();
+      const u = new URL(opened.at(-1));
+      return { u, k: u.searchParams.get('k'), n: u.searchParams.get('n') };
+    };
+    return { b, go, opened, clock };
+  };
+  const link = (n, d) => `${bs.SCHEME}://signin?n=${n}&d=${d}`;
+  test('browser sign-in: the page opens with a one-time public key, a nonce and the language', () => {
+    const { go } = make();
+    const { u, k, n } = go();
+    assert.equal(u.origin + u.pathname, bs.PAGE);
+    assert.equal(Buffer.from(k, 'base64url').length, 65);
+    assert.match(n, /^[A-Za-z0-9_-]{22}$/);
+    assert.equal(u.searchParams.get('lang'), 'he');
+    assert.notEqual(go().k, k, 'a new key every press');
+  });
+  test('browser sign-in: the sealed sign-in opens once, only with this attempt\'s key', async () => {
+    const { b, go } = make();
+    const { k, n } = go();
+    const d = await seal(k, n, TOKEN);
+    assert.deepEqual(b.take(link(n, d)), { ok: true, token: TOKEN });
+    assert.deepEqual(b.take(link(n, d)), { ok: false, why: 'none' }, 'one use');
+  });
+  test('browser sign-in: forged, foreign or tampered addresses are refused and the real attempt stays', async () => {
+    const { b, go } = make();
+    const first = go();
+    const old = await seal(first.k, first.n, TOKEN);
+    const { k, n } = go(); // a second press ends the first attempt
+    assert.equal(b.take(link(first.n, old)).why, 'bad');
+    const other = crypto.createECDH('prime256v1');
+    other.generateKeys();
+    assert.equal(b.take(link(n, await seal(other.getPublicKey().toString('base64url'), n, TOKEN))).why, 'bad', 'sealed to another key');
+    assert.equal(b.take(link(n, await seal(k, n, TOKEN, 'other v1'))).why, 'bad', 'another purpose');
+    const good = await seal(k, n, TOKEN);
+    const raw = Buffer.from(good, 'base64url');
+    raw[raw.length - 20] ^= 1;
+    assert.equal(b.take(link(n, raw.toString('base64url'))).why, 'bad', 'one bit changed');
+    assert.equal(b.take(link(n, await seal(k, n, 'not a token'))).why, 'bad', 'not a sign-in');
+    for (const l of ['me.orvalen.z://other?n=' + n + '&d=' + good, 'https://orvalen.me/?n=' + n + '&d=' + good, link('x', good), link(n, 'a b'), link(n, 'AAAA'), link(n, good) + 'A'.repeat(9000), 42])
+      assert.equal(b.take(l).why, 'bad', String(l).slice(0, 40));
+    assert.deepEqual(b.take(link(n, good)), { ok: true, token: TOKEN }, 'the real one still works');
+  });
+  test('browser sign-in: ten minutes, then the attempt ends', async () => {
+    const { b, go, clock } = make();
+    const { k, n } = go();
+    const d = await seal(k, n, TOKEN);
+    assert.ok(b.waiting());
+    clock.t += bs.TTL_MS + 1;
+    assert.ok(!b.waiting());
+    assert.equal(b.take(link(n, d)).why, 'expired');
+    assert.equal(b.take(link(n, d)).why, 'none');
+  });
+  test('browser sign-in: the address is found among launch arguments and never relaunched', () => {
+    assert.equal(bs.linkOf(['Z.exe', '--x', 'me.orvalen.z://signin?n=a&d=b']), 'me.orvalen.z://signin?n=a&d=b');
+    assert.equal(bs.linkOf(['Z.exe', 'ME.ORVALEN.Z://signin']), 'ME.ORVALEN.Z://signin');
+    assert.equal(bs.linkOf(['Z.exe', 'https://orvalen.me/']), '');
+    assert.equal(bs.linkOf(null), '');
+    assert.equal(bs.signedInUrl('https://orvalen.me/', 'a.b.c'), 'https://orvalen.me/?access_token=a.b.c');
+    const main = readFileSyncSafe('src/main.js');
+    assert.ok(/!signinLinkOf\(\[a\]\)/.test(main), 'restartArgs drops it');
+    assert.ok(/app\.on\('open-url'/.test(main) && /const link = signinLinkOf\(argv\);/.test(main));
+    assert.ok(/if \(!zView \|\| wc !== zView\.webContents\) return openOutside\(url\);/.test(main), 'only Z itself starts Z\'s sign-in');
+    const pkgj = JSON.parse(readFileSyncSafe('package.json'));
+    assert.deepEqual(pkgj.build.protocols, [{ name: 'Z sign-in', schemes: [bs.SCHEME] }]);
+    assert.ok(readFileSyncSafe('build/installer.nsh').includes('Software\\Classes\\me.orvalen.z'));
+  });
+}
 
 // ---------- the update screen at start (O 28.11) ----------
 test('update screen: only its own page and two words act; everything about it is stopped', () => {
@@ -1191,7 +1289,7 @@ test('update screen: only its own page and two words act; everything about it is
   assert.ok(isPageFile('file:///C:/Users/x/Z/update.html', 'C:\\Users\\X\\z\\update.html', 'win32') || process.platform !== 'win32');
   assert.ok(!isPageFile('file:///z/update.html.evil', F) && !isPageFile('https://orvalen.me/z/update.html', F) && !isPageFile(null, F));
   const acts = [], opened = [];
-  const guard = createNavigationGuard({ cfg, offlineUrl: 'file:///z/offline.html', openOutside: (u) => opened.push(u), explainGoogle() {}, updateFile: F, onUpdateAction: (w) => acts.push(w) });
+  const guard = createNavigationGuard({ cfg, offlineUrl: 'file:///z/offline.html', openOutside: (u) => opened.push(u), onGoogle() {}, updateFile: F, onUpdateAction: (w) => acts.push(w) });
   const ev = () => ({ isMainFrame: true, stopped: false, preventDefault() { this.stopped = true; } });
   for (const u of [U + '?do=update', U + '?do=later', U + '?do=x', U]) { const e = ev(); guard(e, u); assert.ok(e.stopped, u); }
   assert.deepEqual(acts, ['update', 'later']);
@@ -1547,8 +1645,8 @@ test('update notice: words in five languages; the name reads "Z - DNA · 0.4.9"'
     const src = readFileSyncSafe('src/main.js');
     const m = src.match(/const ONCE_ARGS[\s\S]*?\n}\n/);
     assert.ok(m);
-    const f = new Function('RESET_ARG', 'UPDATE_ARG', 'SPAN_OFF_ARG', 'AUTOSTART_ARG', `${m[0]}; return restartArgs;`)('--reset-permissions', '--check-updates', '--one-display', '--autostart');
-    assert.deepEqual(f(['z.exe', '--reset-permissions', '--check-updates', '--one-display', '--autostart=on', '.', '--x']), ['.', '--x']);
+    const f = new Function('RESET_ARG', 'UPDATE_ARG', 'SPAN_OFF_ARG', 'AUTOSTART_ARG', 'signinLinkOf', `${m[0]}; return restartArgs;`)('--reset-permissions', '--check-updates', '--one-display', '--autostart', require('../src/browserSignin.js').linkOf);
+    assert.deepEqual(f(['z.exe', '--reset-permissions', '--check-updates', '--one-display', '--autostart=on', '.', '--x', 'me.orvalen.z://signin?n=a&d=b']), ['.', '--x']);
   });
 }
 
