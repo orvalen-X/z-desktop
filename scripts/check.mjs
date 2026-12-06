@@ -53,6 +53,15 @@ test('Google sign-in is recognised', () => {
   for (const u of ['https://orvalen.me/api/apps/auth/microsoft/login', 'https://orvalen.me/login', 'http://orvalen.me/api/apps/auth/login', 'https://evil.example/api/apps/auth/login', 'https://orvalen.me.evil.example/api/apps/auth/login'])
     assert.ok(!cfg.isGoogleSignIn(u), u);
 });
+test('Z ID email-code sign-in is recognised (O 06.12)', () => {
+  const id = '0123456789abcdef01234567';
+  assert.ok(cfg.isZidSignIn(`https://orvalen.me/api/apps/${id}/auth/sso/login?app_id=${id}&from_url=x`));
+  assert.ok(cfg.isZidSignIn(`https://z-os.base44.app/api/apps/${id}/auth/sso/login/`));
+  for (const u of [`http://orvalen.me/api/apps/${id}/auth/sso/login`, `https://orvalen.me:8443/api/apps/${id}/auth/sso/login`, `https://evil.example/api/apps/${id}/auth/sso/login`,
+    `https://orvalen.me.evil.example/api/apps/${id}/auth/sso/login`, 'https://orvalen.me/api/apps/auth/login', `https://orvalen.me/api/apps/${id}/auth/sso/callback`, 'https://orvalen.me/api/apps/x/auth/sso/login'])
+    assert.ok(!cfg.isZidSignIn(u), u);
+  assert.ok(!cfg.isGoogleSignIn(`https://orvalen.me/api/apps/${id}/auth/sso/login`));
+});
 test('only web and mail links open outside', () => {
   assert.ok(cfg.isExternalSafe('https://wa.me/?text=hi'));
   assert.ok(cfg.isExternalSafe('mailto:a@b.c'));
@@ -1174,7 +1183,16 @@ test('navigation: the top stays on Z, frames inside Z follow their own redirects
   assert.equal(run('file:///z/offline.html?r=1', true), false);
   assert.deepEqual(opened, ['https://evil.example/', 'https://evil.example/2']);
   assert.equal(google, 3);
+  // Z ID: the SSO start on Z's own address is stopped and handed on with 'zid' (it would end in the browser's Z)
+  const vias = [];
+  const g2 = createNavigationGuard({ cfg, offlineUrl: 'file:///z/offline.html', openOutside: (u) => opened.push(u), onGoogle: (_u, via) => vias.push(via) });
+  const e2 = ev(true);
+  g2(e2, 'https://orvalen.me/api/apps/0123456789abcdef01234567/auth/sso/login?app_id=x');
+  assert.equal(e2.stopped, true);
+  assert.deepEqual(vias, ['zid']);
   const main = readFileSyncSafe('src/main.js');
+  assert.ok(main.indexOf('cfg.isZidSignIn(url)') < main.indexOf('if (cfg.isAppUrl(url)) {'));
+  assert.ok(/zidSignin: true/.test(readFileSyncSafe('src/preload.js')));
   assert.ok(/wc\.on\('will-navigate', onNavigate\)/.test(main) && /wc\.on\('will-redirect', onNavigate\)/.test(main));
   assert.ok(/createNavigationGuard\(/.test(main));
 });
@@ -1208,6 +1226,15 @@ test('navigation: the top stays on Z, frames inside Z follow their own redirects
     return { b, go, opened, clock };
   };
   const link = (n, d) => `${bs.SCHEME}://signin?n=${n}&d=${d}`;
+  test('browser sign-in: Z ID asks the same page with &via=zid, Google without it', () => {
+    const { b, opened } = make();
+    b.start('zid');
+    assert.equal(new URL(opened.at(-1)).searchParams.get('via'), 'zid');
+    b.start();
+    assert.equal(new URL(opened.at(-1)).searchParams.get('via'), null);
+    b.start('other');
+    assert.equal(new URL(opened.at(-1)).searchParams.get('via'), null);
+  });
   test('browser sign-in: the page opens with a one-time public key, a nonce and the language', () => {
     const { go } = make();
     const { u, k, n } = go();

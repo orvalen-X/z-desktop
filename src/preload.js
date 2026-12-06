@@ -80,6 +80,8 @@ contextBridge.exposeInMainWorld(
   'zDesktop',
   Object.freeze({
     isDesktopApp: true,
+    // Z ID's email-code sign-in goes to the browser like Google (Z shows its button only when this is true)
+    zidSignin: true,
     api: 12,
     platform: process.platform,
     version: arg('z-desktop-version'),
