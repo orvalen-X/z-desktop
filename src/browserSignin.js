@@ -40,12 +40,12 @@ function createBrowserSignin({ crypto, openExternal, lang = () => 'en', now = ()
   let pending = null;
 
   /** A new attempt (any earlier one ends) and the page opened in the browser. Returns the page address. */
-  function start() {
+  function start(via) {
     const ecdh = crypto.createECDH('prime256v1');
     ecdh.generateKeys();
     const n = b64u(crypto.randomBytes(16));
     pending = { ecdh, n, at: now() };
-    const url = `${PAGE}?k=${b64u(ecdh.getPublicKey())}&n=${n}&lang=${encodeURIComponent(String(lang() || 'en'))}`;
+    const url = `${PAGE}?k=${b64u(ecdh.getPublicKey())}&n=${n}&lang=${encodeURIComponent(String(lang() || 'en'))}${via === 'zid' ? '&via=zid' : ''}`;
     openExternal(url);
     return url;
   }
