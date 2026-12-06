@@ -77,6 +77,11 @@ function createNavigationGuard({ cfg, offlineUrl, openOutside, onGoogle, updateF
       onGoogle(url);
       return;
     }
+    if (cfg.isZidSignIn && cfg.isZidSignIn(url)) {
+      event.preventDefault();
+      onGoogle(url, 'zid');
+      return;
+    }
     if (cfg.isInWindowUrl(url)) return;
     event.preventDefault();
     openOutside(url);
