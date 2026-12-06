@@ -214,12 +214,13 @@ const GOOGLE_AGAIN_MS = 3000;
 let googleAt = 0;
 
 // Only Z itself (its main view) starts Z's sign-in. A site inside Z that opens Google gets the browser, like any link.
-function onGoogle(wc, url) {
+// via 'zid': Z ID's email-code sign-in (O 06.12), the same page with &via=zid.
+function onGoogle(wc, url, via) {
   if (!zView || wc !== zView.webContents) return openOutside(url);
   const at = Date.now();
   if (at - googleAt < GOOGLE_AGAIN_MS) return;
   googleAt = at;
-  signin.start();
+  signin.start(via === 'zid' ? 'zid' : undefined);
 }
 
 // The address the browser page opened (me.orvalen.z://signin?...): Z opens signed in, exactly like Google's return in a
@@ -261,7 +262,7 @@ function guardContents(wc) {
     cfg,
     offlineUrl: OFFLINE_URL,
     openOutside,
-    onGoogle: (url) => onGoogle(wc, url),
+    onGoogle: (url, via) => onGoogle(wc, url, via),
     updateFile: UPDATE_FILE,
     onUpdateAction: (what) => (zView && wc === zView.webContents ? onUpdateScreen(what) : undefined),
   });
@@ -277,6 +278,11 @@ function guardContents(wc) {
     if (blank && surfaces && zView && wc === zView.webContents) {
       const s = surfaces.claim(frameName, secureWebPreferences(false));
       if (s) return { action: 'allow', overrideBrowserWindowOptions: s.options };
+    }
+    // Z ID's sign-in start is on Z's own address: checked before the Z-window rule, or it would open a Z window
+    if (cfg.isZidSignIn(url)) {
+      onGoogle(wc, url, 'zid');
+      return { action: 'deny' };
     }
     if (cfg.isAppUrl(url)) {
       return {

@@ -14,6 +14,9 @@ const APP_HOSTS = ['orvalen.me'];
 const GOOGLE_SIGNIN_HOSTS = ['accounts.google.com'];
 const AUTH_HOSTS = ['orvalen.me', 'base44.app'];
 const AUTH_LOGIN_PATH = '/api/apps/auth/login';
+// Z ID's email-code sign-in (O 06.12) starts as Base44's SSO sign-in for Z's app. Like Google it would end in the
+// browser's Z, so it goes to the browser through the same page (desktop-signin with &via=zid).
+const ZID_LOGIN_PATH = /^\/api\/apps\/[a-f0-9]{24}\/auth\/sso\/login$/;
 
 function hostMatches(host, list) {
   const h = String(host || '').toLowerCase();
@@ -45,6 +48,12 @@ function isGoogleSignIn(url) {
   return hostMatches(u.hostname, AUTH_HOSTS) && u.pathname.replace(/\/+$/, '') === AUTH_LOGIN_PATH;
 }
 
+function isZidSignIn(url) {
+  const u = parse(url);
+  if (!u || u.protocol !== 'https:' || u.port !== '') return false;
+  return hostMatches(u.hostname, AUTH_HOSTS) && ZID_LOGIN_PATH.test(u.pathname.replace(/\/+$/, ''));
+}
+
 function isExternalSafe(url) {
   const u = parse(url);
   return !!u && (u.protocol === 'https:' || u.protocol === 'http:' || u.protocol === 'mailto:');
@@ -55,6 +64,7 @@ module.exports = {
   isAppUrl,
   isInWindowUrl,
   isGoogleSignIn,
+  isZidSignIn,
   isExternalSafe,
   hostMatches,
 };
