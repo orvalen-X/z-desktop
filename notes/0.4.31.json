@@ -1,0 +1,34 @@
+{
+  "en": [
+    "One sign-in for the whole app: a sign-in started in another Z window or on another display continues in Z's main window"
+  ],
+  "he": [
+    "כניסה אחת לכל האפליקציה: כניסה שמתחילה בחלון אחר של Z או במסך נוסף ממשיכה בחלון הראשי של Z"
+  ],
+  "es": [
+    "Un solo inicio de sesión para toda la app: un inicio empezado en otra ventana de Z o en otra pantalla sigue en la ventana principal de Z"
+  ],
+  "ar": [
+    "تسجيل دخول واحد للتطبيق كله: تسجيل الدخول الذي يبدأ في نافذة أخرى من Z أو على شاشة إضافية يكتمل في نافذة Z الرئيسية"
+  ],
+  "ru": [
+    "Один вход для всего приложения: вход, начатый в другом окне Z или на другом экране, продолжается в главном окне Z"
+  ],
+  "fixes": {
+    "en": [
+      "A sign-in no longer opens the old \"Sign in to Z\" page in the browser"
+    ],
+    "he": [
+      "הכניסה כבר לא פותחת בדפדפן את הדף הישן \"Sign in to Z\""
+    ],
+    "es": [
+      "El inicio de sesión ya no abre en el navegador la página antigua \"Sign in to Z\""
+    ],
+    "ar": [
+      "لم يعد تسجيل الدخول يفتح الصفحة القديمة \"Sign in to Z\" في المتصفح"
+    ],
+    "ru": [
+      "Вход больше не открывает в браузере старую страницу «Sign in to Z»"
+    ]
+  }
+}

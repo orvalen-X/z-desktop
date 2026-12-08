@@ -1197,6 +1197,47 @@ test('navigation: the top stays on Z, frames inside Z follow their own redirects
   assert.ok(/createNavigationGuard\(/.test(main));
 });
 
+test('sign-in unify L2b (0.4.31): a Z ID address outside a chain goes to Z\'s own window, never to the browser', () => {
+  const { createNavigationGuard } = require('../src/navGuard.js');
+  const id = '0123456789abcdef01234567';
+  const START = `https://orvalen.me/api/apps/${id}/auth/sso/login?app_id=${id}&from_url=x`;
+  const AUTH = 'https://id.orvalen.me/authorize?client_id=z-base44-sso&state=s';
+  let t = 1000;
+  const opened = [], strays = [], vias = [];
+  const ev = () => ({ isMainFrame: true, stopped: false, preventDefault() { this.stopped = true; } });
+  const mk = (inWin) => createNavigationGuard({ cfg, offlineUrl: 'file:///z/offline.html', openOutside: (u) => opened.push(u), onGoogle: (_u, via) => vias.push(via), onZidStray: (u) => strays.push(u), zidInWindow: inWin, now: () => t });
+  const run = (g, url) => { const e = ev(); g(e, url); return e.stopped; };
+  // another Z window: the start is stopped and handed on with 'zid' (main.js sends it to Z's own window)
+  const other = mk(() => false);
+  assert.equal(run(other, START), true);
+  assert.equal(vias.at(-1), 'zid');
+  // the Worker's address there (no chain): dropped, Z's window in front, nothing opens in the browser
+  assert.equal(run(other, AUTH), true);
+  assert.deepEqual(strays, [AUTH]);
+  assert.equal(opened.length, 0);
+  // Z's own view after the chain ran out: the same
+  const g = mk(() => true);
+  run(g, START); t += 15 * 60 * 1000 + 1;
+  assert.equal(run(g, AUTH), true);
+  assert.equal(strays.length, 2);
+  assert.equal(opened.length, 0);
+  // any other address still opens in the browser, Z ID's own other pages too (the lock link in its mails: Closure-old S1)
+  assert.equal(run(other, 'https://example.com/'), true);
+  assert.equal(run(other, 'https://id.orvalen.me/lock?t=x'), true);
+  assert.equal(run(g, 'https://id.orvalen.me/lock?t=x'), true);
+  assert.deepEqual(opened, ['https://example.com/', 'https://id.orvalen.me/lock?t=x', 'https://id.orvalen.me/lock?t=x']);
+  assert.equal(strays.length, 2);
+  // Base44's SSO start and callback outside a chain are strays too
+  assert.ok(cfg.isZidStrayUrl(`https://app.base44.com/api/apps/${id}/auth/sso/callback?code=c`));
+  assert.ok(cfg.isZidStrayUrl(START));
+  assert.ok(!cfg.isZidStrayUrl('https://id.orvalen.me/human'));
+  // main.js: another Z window's Google signs in from Z's own window; its code start goes to Z's window, not the browser
+  const main = readFileSyncSafe('src/main.js');
+  assert.ok(/onZidStray: \(url\) => onZidStray\(wc, url\)/.test(main));
+  assert.ok(/if \(!own && !onZPage\(wc\)\) return openOutside\(url\);/.test(main));
+  assert.ok(/if \(via === 'zid'\) return onZidStray\(wc, url\);/.test(main));
+});
+
 test('Z ID in the window (S1d, O 08.12): a sign-in started on Z keeps its SSO chain in Z\'s own view only', () => {
   const { createNavigationGuard } = require('../src/navGuard.js');
   const id = '0123456789abcdef01234567';
@@ -1346,7 +1387,9 @@ test('Z ID in the window (S1d, O 08.12): a sign-in started on Z keeps its SSO ch
     const main = readFileSyncSafe('src/main.js');
     assert.ok(/!signinLinkOf\(\[a\]\)/.test(main), 'restartArgs drops it');
     assert.ok(/app\.on\('open-url'/.test(main) && /const link = signinLinkOf\(argv\);/.test(main));
-    assert.ok(/if \(!zView \|\| wc !== zView\.webContents\) return openOutside\(url\);/.test(main), 'only Z itself starts Z\'s sign-in');
+    // only Z itself starts Z's sign-in: its main view, or Z's own page in another Z window (L2b); anything else gets the browser
+    assert.ok(/const own = !!zView && wc === zView\.webContents;\s*if \(!own && !onZPage\(wc\)\) return openOutside\(url\);/.test(main), 'only Z itself starts Z\'s sign-in');
+    assert.ok(/return !!wc && !wc\.isDestroyed\(\) && cfg\.isAppUrl\(wc\.getURL\(\)\);/.test(main), 'another Z window counts only with its top on Z');
     const pkgj = JSON.parse(readFileSyncSafe('package.json'));
     assert.deepEqual(pkgj.build.protocols, [{ name: 'Z sign-in', schemes: [bs.SCHEME] }]);
     assert.ok(readFileSyncSafe('build/installer.nsh').includes('Software\\Classes\\me.orvalen.z'));
