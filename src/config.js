@@ -73,6 +73,16 @@ function isZidChainUrl(url) {
   return hostMatches(h, AUTH_HOSTS) && ZID_SSO_PATH.test(p);
 }
 
+// sign-in unify L2b: the addresses of a Z ID sign-in start only (Z ID's /authorize, Base44's SSO start and callback).
+// A stray one is dropped and Z's own window signs in; Z ID's other pages (the "it wasn't me" lock link in its mails,
+// Closure-old S1 on z-desktop#73) still open in the browser like any link.
+function isZidStrayUrl(url) {
+  if (!isZidChainUrl(url)) return false;
+  const u = parse(url);
+  if (u.hostname.toLowerCase() !== ZID_HOST) return true;
+  return u.pathname.replace(/\/+$/, '') === '/authorize';
+}
+
 function isExternalSafe(url) {
   const u = parse(url);
   return !!u && (u.protocol === 'https:' || u.protocol === 'http:' || u.protocol === 'mailto:');
@@ -85,6 +95,7 @@ module.exports = {
   isGoogleSignIn,
   isZidSignIn,
   isZidChainUrl,
+  isZidStrayUrl,
   isExternalSafe,
   hostMatches,
 };

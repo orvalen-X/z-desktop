@@ -66,7 +66,7 @@ function updatedAction(url, updatedFile, platform) {
 // keeps its own 15-minute flow; a slow person there simply finishes in the browser on the next start).
 const ZID_CHAIN_MS = 15 * 60 * 1000;
 
-function createNavigationGuard({ cfg, offlineUrl, openOutside, onGoogle, updateFile, onUpdateAction, zidInWindow = false, now = Date.now }) {
+function createNavigationGuard({ cfg, offlineUrl, openOutside, onGoogle, onZidStray, updateFile, onUpdateAction, zidInWindow = false, now = Date.now }) {
   let zidUntil = 0;
   return function onNavigate(event, url) {
     if (event && event.isMainFrame === false) return;
@@ -105,6 +105,14 @@ function createNavigationGuard({ cfg, offlineUrl, openOutside, onGoogle, updateF
     }
     zidUntil = 0;
     event.preventDefault();
+    // sign-in unify L2b (0.4.31): a Z ID address outside a chain this window keeps (another Z window, a chain that ran
+    // out) never opens Z ID's own page in the browser, where it signed in the browser's Z instead of the app (door 5).
+    // It is dropped and the person is sent to Z's own window, where the card signs in. Only a sign-in start counts
+    // (cfg.isZidStrayUrl); Z ID's other pages, such as the lock link in its mails, open in the browser as before.
+    if (onZidStray && cfg.isZidStrayUrl && cfg.isZidStrayUrl(url)) {
+      onZidStray(url);
+      return;
+    }
     openOutside(url);
   };
 }
