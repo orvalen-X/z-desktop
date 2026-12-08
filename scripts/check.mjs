@@ -1197,6 +1197,63 @@ test('navigation: the top stays on Z, frames inside Z follow their own redirects
   assert.ok(/createNavigationGuard\(/.test(main));
 });
 
+test('Z ID in the window (S1d, O 08.12): a sign-in started on Z keeps its SSO chain in Z\'s own view only', () => {
+  const { createNavigationGuard } = require('../src/navGuard.js');
+  const id = '0123456789abcdef01234567';
+  const START = `https://orvalen.me/api/apps/${id}/auth/sso/login?app_id=${id}&from_url=x`;
+  const AUTH = 'https://id.orvalen.me/authorize?client_id=z-base44-sso&state=s';
+  const CB = `https://app.base44.com/api/apps/${id}/auth/sso/callback?code=c&state=s`;
+  let t = 1000;
+  const opened = [], vias = [];
+  const ev = () => ({ isMainFrame: true, stopped: false, preventDefault() { this.stopped = true; } });
+  const mk = (inWin) => createNavigationGuard({ cfg, offlineUrl: 'file:///z/offline.html', openOutside: (u) => opened.push(u), onGoogle: (_u, via) => vias.push(via), zidInWindow: inWin, now: () => t });
+  const run = (g, url) => { const e = ev(); g(e, url); return e.stopped; };
+  // the chain's addresses alone, without a start on Z, still leave the window
+  const g = mk(() => true);
+  assert.equal(run(g, AUTH), true);
+  assert.equal(run(g, CB), true);
+  // started on Z: the start, the Worker, Base44's callback and the return stay in the window
+  assert.equal(run(g, START), false);
+  assert.equal(run(g, AUTH), false);
+  assert.equal(run(g, 'https://id.orvalen.me/pre/verify'), false);
+  assert.equal(run(g, CB), false);
+  assert.equal(run(g, `https://z-os.base44.app/api/apps/${id}/auth/sso/callback`), false);
+  // anything else during the chain goes to the browser and closes it
+  assert.equal(run(g, 'https://evil.example/phish'), true);
+  assert.equal(run(g, AUTH), true);
+  // a stray address carrying a sign-in secret during the chain is dropped, not opened outside (Audit-2 N2)
+  run(g, START);
+  const before = opened.length;
+  assert.equal(run(g, 'https://evil.example/cb?code=abc&state=s'), true);
+  assert.equal(opened.length, before);
+  // back on Z closes the chain too
+  run(g, START);
+  assert.equal(run(g, 'https://orvalen.me/?access_token=x'), false);
+  assert.equal(run(g, CB), true);
+  // the chain expires (15 minutes)
+  run(g, START); t += 15 * 60 * 1000 + 1;
+  assert.equal(run(g, AUTH), true);
+  // other Z windows (not Z's own view) still hand the start to the browser with 'zid'
+  const other = mk(() => false);
+  assert.equal(run(other, START), true);
+  assert.equal(vias.at(-1), 'zid');
+  for (const u of [`http://id.orvalen.me/authorize`, `https://id.orvalen.me:8443/authorize`, `https://app.base44.com/api/apps/${id}/auth/sso/login`, `https://app.base44.com/api/apps/${id}/entities/x`, `https://evil.base44.com/api/apps/${id}/auth/sso/callback`, `https://orvalen.me.evil.example/api/apps/${id}/auth/sso/callback`])
+    assert.ok(!cfg.isZidChainUrl(u), u);
+  const main = readFileSyncSafe('src/main.js');
+  assert.ok(/zidInWindow: \(\) => !!\(zView && wc === zView\.webContents\)/.test(main));
+  // only Z's own view says so to its page (other Z windows carry a display id; Closure-old SHOULD 1)
+  assert.ok(/zidInWindow: arg\('z-desktop-zid-in-window'\) === '1'/.test(readFileSyncSafe('src/preload.js')));
+  assert.ok(/\.\.\.\(display \? \[\] : \['--z-desktop-zid-in-window=1'\]\)/.test(main));
+  // pages of the chain (id.orvalen.me, app.base44.com) load in Z's view with the bridge: every IPC handler checks that
+  // the sender's frame is on Z's own address (fromZ / fromMainZ → cfg.isAppUrl), the paint signal only ends the setup wait
+  const handlers = main.match(/ipcMain\.handle\('[^']+', \([^)]*\) =>\s*[^\n]*/g) || [];
+  assert.ok(handlers.length > 20);
+  for (const h of handlers) assert.ok(/fromZ\(e\)|fromMainZ\(e\)/.test(h), h);
+  assert.ok(/function fromMainZ\(event\) \{[^}]*cfg\.isAppUrl\(frame\.url\)/.test(main));
+  assert.ok(/function fromZ\(event\) \{[^}]*cfg\.isAppUrl\(frame\.url\)/.test(main));
+  assert.deepEqual(main.match(/ipcMain\.on\('[^']+'/g), ["ipcMain.on('zd:painted'"]);
+});
+
 // ---------- Google sign-in in the browser (O 05.12) ----------
 {
   const crypto = require('node:crypto');
