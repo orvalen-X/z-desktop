@@ -213,10 +213,40 @@ const signin = createBrowserSignin({ crypto: nodeCrypto, openExternal: (url) => 
 const GOOGLE_AGAIN_MS = 3000;
 let googleAt = 0;
 
-// Only Z itself (its main view) starts Z's sign-in. A site inside Z that opens Google gets the browser, like any link.
-// via 'zid': Z ID's email-code sign-in (O 06.12), the same page with &via=zid.
+// Z's own page in another Z window (a whole Z on an extra display, a Z window it opened): its top is on Z's address.
+function onZPage(wc) {
+  try {
+    return !!wc && !wc.isDestroyed() && cfg.isAppUrl(wc.getURL());
+  } catch {
+    return false;
+  }
+}
+
+// One sign-in for the whole app, made in Z's own window (sign-in unify L2a/L2b, like the one lock): bring it to the front.
+function showMainWindow() {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+// A Z ID address that strayed from a chain (navGuard onZidStray): Z's own window signs in, never Z ID's page in the browser.
+function onZidStray(wc) {
+  console.warn('[z-desktop] Z ID address outside a sign-in chain: dropped,', zView && wc === zView.webContents ? 'main' : 'other', 'window');
+  showMainWindow();
+}
+
+// Only Z (its main view, or Z's own page in another Z window) starts Z's sign-in. Anything else that opens Google gets
+// the browser, like any link. via 'zid': Z ID's email-code sign-in (O 06.12), the same page with &via=zid.
+// Another Z window (L2b, 0.4.31): Google signs the app in from Z's own window (the return lands there, and every other
+// Z window follows through the shared storage); a code start there goes to Z's own window, never to Z ID's page.
 function onGoogle(wc, url, via) {
-  if (!zView || wc !== zView.webContents) return openOutside(url);
+  const own = !!zView && wc === zView.webContents;
+  if (!own && !onZPage(wc)) return openOutside(url);
+  if (!own) {
+    if (via === 'zid') return onZidStray(wc);
+    showMainWindow();
+  }
   const at = Date.now();
   if (at - googleAt < GOOGLE_AGAIN_MS) return;
   googleAt = at;
@@ -263,6 +293,7 @@ function guardContents(wc) {
     offlineUrl: OFFLINE_URL,
     openOutside,
     onGoogle: (url, via) => onGoogle(wc, url, via),
+    onZidStray: () => onZidStray(wc),
     updateFile: UPDATE_FILE,
     onUpdateAction: (what) => (zView && wc === zView.webContents ? onUpdateScreen(what) : undefined),
     // Z ID S1d: only Z's own view keeps a Z ID sign-in chain in its window (other Z windows hand it to the browser)
