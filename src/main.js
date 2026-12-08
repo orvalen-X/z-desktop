@@ -335,6 +335,9 @@ function secureWebPreferences(withPreload, display) {
             `--z-desktop-version=${app.getVersion()}`,
             `--z-desktop-release=${RELEASE_NAME}`,
             ...(display ? [`--z-desktop-display=${display}`] : []),
+            // Z ID S1d: only Z's own view (no display id) keeps a Z ID sign-in chain in its window (navGuard), so only
+            // it tells its page that the code may be checked in the card (Closure-old z-desktop#72 SHOULD 1)
+            ...(display ? [] : ['--z-desktop-zid-in-window=1']),
             ...(span && span.active() ? ['--z-desktop-span=1', `--z-desktop-span-bar=${BAR_HEIGHT}`] : []),
           ],
         }

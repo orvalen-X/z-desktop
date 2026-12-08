@@ -84,7 +84,7 @@ contextBridge.exposeInMainWorld(
     zidSignin: true,
     // Z ID S1d (0.4.30): a sign-in that starts on Z's own page keeps its whole chain in this window, so Z's card may
     // check the code itself (zidInpage onSite)
-    zidInWindow: true,
+    zidInWindow: arg('z-desktop-zid-in-window') === '1',
     api: 12,
     platform: process.platform,
     version: arg('z-desktop-version'),

@@ -97,6 +97,12 @@ function createNavigationGuard({ cfg, offlineUrl, openOutside, onGoogle, updateF
       if (zidUntil && !(cfg.isZidChainUrl && cfg.isZidChainUrl(url))) zidUntil = 0;
       return;
     }
+    // a Z ID chain that strays: an address carrying a sign-in secret is dropped, never handed to the browser (Audit-2 N2)
+    if (zidUntil && /[?&#](access_token|code|id_token)=/.test(String(url))) {
+      zidUntil = 0;
+      event.preventDefault();
+      return;
+    }
     zidUntil = 0;
     event.preventDefault();
     openOutside(url);
