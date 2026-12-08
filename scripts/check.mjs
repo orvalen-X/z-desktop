@@ -1221,6 +1221,11 @@ test('Z ID in the window (S1d, O 08.12): a sign-in started on Z keeps its SSO ch
   // anything else during the chain goes to the browser and closes it
   assert.equal(run(g, 'https://evil.example/phish'), true);
   assert.equal(run(g, AUTH), true);
+  // a stray address carrying a sign-in secret during the chain is dropped, not opened outside (Audit-2 N2)
+  run(g, START);
+  const before = opened.length;
+  assert.equal(run(g, 'https://evil.example/cb?code=abc&state=s'), true);
+  assert.equal(opened.length, before);
   // back on Z closes the chain too
   run(g, START);
   assert.equal(run(g, 'https://orvalen.me/?access_token=x'), false);
@@ -1236,7 +1241,17 @@ test('Z ID in the window (S1d, O 08.12): a sign-in started on Z keeps its SSO ch
     assert.ok(!cfg.isZidChainUrl(u), u);
   const main = readFileSyncSafe('src/main.js');
   assert.ok(/zidInWindow: \(\) => !!\(zView && wc === zView\.webContents\)/.test(main));
-  assert.ok(/zidInWindow: true/.test(readFileSyncSafe('src/preload.js')));
+  // only Z's own view says so to its page (other Z windows carry a display id; Closure-old SHOULD 1)
+  assert.ok(/zidInWindow: arg\('z-desktop-zid-in-window'\) === '1'/.test(readFileSyncSafe('src/preload.js')));
+  assert.ok(/\.\.\.\(display \? \[\] : \['--z-desktop-zid-in-window=1'\]\)/.test(main));
+  // pages of the chain (id.orvalen.me, app.base44.com) load in Z's view with the bridge: every IPC handler checks that
+  // the sender's frame is on Z's own address (fromZ / fromMainZ → cfg.isAppUrl), the paint signal only ends the setup wait
+  const handlers = main.match(/ipcMain\.handle\('[^']+', \([^)]*\) =>\s*[^\n]*/g) || [];
+  assert.ok(handlers.length > 20);
+  for (const h of handlers) assert.ok(/fromZ\(e\)|fromMainZ\(e\)/.test(h), h);
+  assert.ok(/function fromMainZ\(event\) \{[^}]*cfg\.isAppUrl\(frame\.url\)/.test(main));
+  assert.ok(/function fromZ\(event\) \{[^}]*cfg\.isAppUrl\(frame\.url\)/.test(main));
+  assert.deepEqual(main.match(/ipcMain\.on\('[^']+'/g), ["ipcMain.on('zd:painted'"]);
 });
 
 // ---------- Google sign-in in the browser (O 05.12) ----------
