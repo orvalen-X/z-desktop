@@ -1,0 +1,34 @@
+{
+  "en": [
+    "Z ID sign-in stays in the app: the 6-digit code is typed in Z's own card, without opening the browser"
+  ],
+  "he": [
+    "הכניסה עם Z ID נשארת באפליקציה: את קוד 6 הספרות מקלידים בכרטיס של Z, בלי לפתוח את הדפדפן"
+  ],
+  "es": [
+    "El inicio de sesión con Z ID se queda en la app: el código de 6 dígitos se escribe en la tarjeta de Z, sin abrir el navegador"
+  ],
+  "ar": [
+    "تسجيل الدخول باستخدام Z ID يبقى في التطبيق: يُكتب الرمز المكوّن من 6 أرقام في بطاقة Z نفسها، دون فتح المتصفح"
+  ],
+  "ru": [
+    "Вход через Z ID остаётся в приложении: 6-значный код вводится в карточке Z, без открытия браузера"
+  ],
+  "fixes": {
+    "en": [
+      "After the code, the app no longer asks to approve the device a second time in the browser"
+    ],
+    "he": [
+      "אחרי הקוד, האפליקציה כבר לא מבקשת לאשר את המכשיר פעם נוספת בדפדפן"
+    ],
+    "es": [
+      "Después del código, la app ya no pide aprobar el dispositivo otra vez en el navegador"
+    ],
+    "ar": [
+      "بعد الرمز، لم يعد التطبيق يطلب الموافقة على الجهاز مرة أخرى في المتصفح"
+    ],
+    "ru": [
+      "После кода приложение больше не просит повторно подтвердить устройство в браузере"
+    ]
+  }
+}
