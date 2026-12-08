@@ -231,8 +231,15 @@ function showMainWindow() {
 }
 
 // A Z ID address that strayed from a chain (navGuard onZidStray): Z's own window signs in, never Z ID's page in the browser.
-function onZidStray(wc) {
-  console.warn('[z-desktop] Z ID address outside a sign-in chain: dropped,', zView && wc === zView.webContents ? 'main' : 'other', 'window');
+function onZidStray(wc, url) {
+  let where = '';
+  try {
+    const u = new URL(String(url || ''));
+    where = u.hostname + u.pathname; // no query: it can carry a sign-in state
+  } catch {
+    where = '';
+  }
+  console.warn('[z-desktop] Z ID address outside a sign-in chain: dropped,', where, zView && wc === zView.webContents ? 'main' : 'other', 'window');
   showMainWindow();
 }
 
@@ -244,7 +251,7 @@ function onGoogle(wc, url, via) {
   const own = !!zView && wc === zView.webContents;
   if (!own && !onZPage(wc)) return openOutside(url);
   if (!own) {
-    if (via === 'zid') return onZidStray(wc);
+    if (via === 'zid') return onZidStray(wc, url);
     showMainWindow();
   }
   const at = Date.now();
@@ -293,7 +300,7 @@ function guardContents(wc) {
     offlineUrl: OFFLINE_URL,
     openOutside,
     onGoogle: (url, via) => onGoogle(wc, url, via),
-    onZidStray: () => onZidStray(wc),
+    onZidStray: (url) => onZidStray(wc, url),
     updateFile: UPDATE_FILE,
     onUpdateAction: (what) => (zView && wc === zView.webContents ? onUpdateScreen(what) : undefined),
     // Z ID S1d: only Z's own view keeps a Z ID sign-in chain in its window (other Z windows hand it to the browser)

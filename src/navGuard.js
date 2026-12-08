@@ -107,8 +107,9 @@ function createNavigationGuard({ cfg, offlineUrl, openOutside, onGoogle, onZidSt
     event.preventDefault();
     // sign-in unify L2b (0.4.31): a Z ID address outside a chain this window keeps (another Z window, a chain that ran
     // out) never opens Z ID's own page in the browser, where it signed in the browser's Z instead of the app (door 5).
-    // It is dropped and the person is sent to Z's own window, where the card signs in.
-    if (onZidStray && cfg.isZidChainUrl && cfg.isZidChainUrl(url)) {
+    // It is dropped and the person is sent to Z's own window, where the card signs in. Only a sign-in start counts
+    // (cfg.isZidStrayUrl); Z ID's other pages, such as the lock link in its mails, open in the browser as before.
+    if (onZidStray && cfg.isZidStrayUrl && cfg.isZidStrayUrl(url)) {
       onZidStray(url);
       return;
     }
