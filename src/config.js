@@ -54,6 +54,25 @@ function isZidSignIn(url) {
   return hostMatches(u.hostname, AUTH_HOSTS) && ZID_LOGIN_PATH.test(u.pathname.replace(/\/+$/, ''));
 }
 
+// Z ID in the window (S1d, O 08.12): a Z ID sign-in that starts on Z's own page (the code was already typed in Z's
+// card) stays in the Z window for its whole SSO chain, so the code typed in the window counts there: Base44's SSO
+// start and return on Z's address or base44.app, the Z ID Worker, and Base44's SSO callback. navGuard allows these only
+// for a short while after that start; anything else still goes to the browser.
+const ZID_HOST = 'id.orvalen.me';
+const ZID_SSO_PATH = /^\/api\/apps\/[a-f0-9]{24}\/auth\/sso(\/[a-z]+)?$/;
+const ZID_CALLBACK_HOST = 'app.base44.com';
+const ZID_CALLBACK_PATH = /^\/api\/apps\/[a-f0-9]{24}\/auth\/sso\/callback$/;
+
+function isZidChainUrl(url) {
+  const u = parse(url);
+  if (!u || u.protocol !== 'https:' || u.port !== '') return false;
+  const h = u.hostname.toLowerCase();
+  const p = u.pathname.replace(/\/+$/, '');
+  if (h === ZID_HOST) return true;
+  if (h === ZID_CALLBACK_HOST) return ZID_CALLBACK_PATH.test(p);
+  return hostMatches(h, AUTH_HOSTS) && ZID_SSO_PATH.test(p);
+}
+
 function isExternalSafe(url) {
   const u = parse(url);
   return !!u && (u.protocol === 'https:' || u.protocol === 'http:' || u.protocol === 'mailto:');
@@ -65,6 +84,7 @@ module.exports = {
   isInWindowUrl,
   isGoogleSignIn,
   isZidSignIn,
+  isZidChainUrl,
   isExternalSafe,
   hostMatches,
 };

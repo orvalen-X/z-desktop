@@ -265,6 +265,9 @@ function guardContents(wc) {
     onGoogle: (url, via) => onGoogle(wc, url, via),
     updateFile: UPDATE_FILE,
     onUpdateAction: (what) => (zView && wc === zView.webContents ? onUpdateScreen(what) : undefined),
+    // Z ID S1d: only Z's own view keeps a Z ID sign-in chain in its window (other Z windows hand it to the browser)
+    // (read at each navigation: web-contents-created fires before zView is assigned)
+    zidInWindow: () => !!(zView && wc === zView.webContents),
   });
   wc.on('will-navigate', onNavigate);
   wc.on('will-redirect', onNavigate);

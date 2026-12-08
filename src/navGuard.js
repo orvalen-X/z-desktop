@@ -62,7 +62,12 @@ function updatedAction(url, updatedFile, platform) {
   return new URLSearchParams(query).get('do') === 'ok' ? 'ok' : null;
 }
 
-function createNavigationGuard({ cfg, offlineUrl, openOutside, onGoogle, updateFile, onUpdateAction }) {
+// Z ID in the window (S1d): how long after its start the SSO chain may stay in the window (the Worker page, if it shows,
+// keeps its own 15-minute flow; a slow person there simply finishes in the browser on the next start).
+const ZID_CHAIN_MS = 15 * 60 * 1000;
+
+function createNavigationGuard({ cfg, offlineUrl, openOutside, onGoogle, updateFile, onUpdateAction, zidInWindow = false, now = Date.now }) {
+  let zidUntil = 0;
   return function onNavigate(event, url) {
     if (event && event.isMainFrame === false) return;
     const what = updateAction(url, updateFile);
@@ -78,11 +83,21 @@ function createNavigationGuard({ cfg, offlineUrl, openOutside, onGoogle, updateF
       return;
     }
     if (cfg.isZidSignIn && cfg.isZidSignIn(url)) {
+      if (typeof zidInWindow === 'function' ? zidInWindow() : zidInWindow) {
+        zidUntil = now() + ZID_CHAIN_MS;
+        return;
+      }
       event.preventDefault();
       onGoogle(url, 'zid');
       return;
     }
-    if (cfg.isInWindowUrl(url)) return;
+    if (zidUntil > now() && cfg.isZidChainUrl && cfg.isZidChainUrl(url)) return;
+    if (cfg.isInWindowUrl(url)) {
+      // back on Z (the sign-in landed): the chain closes
+      if (zidUntil && !(cfg.isZidChainUrl && cfg.isZidChainUrl(url))) zidUntil = 0;
+      return;
+    }
+    zidUntil = 0;
     event.preventDefault();
     openOutside(url);
   };
