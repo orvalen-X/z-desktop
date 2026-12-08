@@ -1221,14 +1221,21 @@ test('sign-in unify L2b (0.4.31): a Z ID address outside a chain goes to Z\'s ow
   assert.equal(run(g, AUTH), true);
   assert.equal(strays.length, 2);
   assert.equal(opened.length, 0);
-  // any other address still opens in the browser
+  // any other address still opens in the browser, Z ID's own other pages too (the lock link in its mails: Closure-old S1)
   assert.equal(run(other, 'https://example.com/'), true);
-  assert.deepEqual(opened, ['https://example.com/']);
+  assert.equal(run(other, 'https://id.orvalen.me/lock?t=x'), true);
+  assert.equal(run(g, 'https://id.orvalen.me/lock?t=x'), true);
+  assert.deepEqual(opened, ['https://example.com/', 'https://id.orvalen.me/lock?t=x', 'https://id.orvalen.me/lock?t=x']);
+  assert.equal(strays.length, 2);
+  // Base44's SSO start and callback outside a chain are strays too
+  assert.ok(cfg.isZidStrayUrl(`https://app.base44.com/api/apps/${id}/auth/sso/callback?code=c`));
+  assert.ok(cfg.isZidStrayUrl(START));
+  assert.ok(!cfg.isZidStrayUrl('https://id.orvalen.me/human'));
   // main.js: another Z window's Google signs in from Z's own window; its code start goes to Z's window, not the browser
   const main = readFileSyncSafe('src/main.js');
-  assert.ok(/onZidStray: \(\) => onZidStray\(wc\)/.test(main));
+  assert.ok(/onZidStray: \(url\) => onZidStray\(wc, url\)/.test(main));
   assert.ok(/if \(!own && !onZPage\(wc\)\) return openOutside\(url\);/.test(main));
-  assert.ok(/if \(via === 'zid'\) return onZidStray\(wc\);/.test(main));
+  assert.ok(/if \(via === 'zid'\) return onZidStray\(wc, url\);/.test(main));
 });
 
 test('Z ID in the window (S1d, O 08.12): a sign-in started on Z keeps its SSO chain in Z\'s own view only', () => {
