@@ -9,7 +9,9 @@ const cfg = require('./config');
 const SENSITIVE = ['camera', 'microphone', 'geolocation'];
 // Granted to Z without a dialog: the operating system or Z itself already asks for these.
 // keyboardLock: Z's page locks the keys it uses in full screen (the Windows key, Alt+Tab, Ctrl+W, ...; O 27.11).
-const QUIET = new Set(['notifications', 'fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'keyboardLock']);
+// display-capture: sharing a screen or a window; Z's picker (screenPick.js) is the question, every time (O 12.12).
+// A frame inside Z never gets it (scopeOf), and the picker answers only Z's own page.
+const QUIET = new Set(['notifications', 'fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'keyboardLock', 'display-capture']);
 
 function originOf(url) {
   try {

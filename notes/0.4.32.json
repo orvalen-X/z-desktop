@@ -1,0 +1,39 @@
+{
+  "en": [
+    "Screen sharing works in the app: Z shows its own picker, a whole screen or one window"
+  ],
+  "he": [
+    "שיתוף מסך עובד באפליקציה: Z מציג בחירה משלו, מסך שלם או חלון אחד"
+  ],
+  "es": [
+    "Compartir pantalla funciona en la app: Z muestra su propio selector, una pantalla completa o una ventana"
+  ],
+  "ar": [
+    "مشاركة الشاشة تعمل في التطبيق: يعرض Z أداة اختيار خاصة به، الشاشة كاملة أو نافذة واحدة"
+  ],
+  "ru": [
+    "Показ экрана работает в приложении: Z показывает свой выбор, весь экран или одно окно"
+  ],
+  "fixes": {
+    "en": [
+      "Sharing a screen in Zugether, in calls and in Zsnip no longer fails at once in the app",
+      "Only Z's own page may ask to share a screen, never an app inside it, and Z asks you every time"
+    ],
+    "he": [
+      "שיתוף מסך ב-Zugether, בשיחות וב-Zsnip כבר לא נכשל מיד באפליקציה",
+      "רק הדף של Z עצמו יכול לבקש שיתוף מסך, אף פעם לא אפליקציה שבתוכו, ו-Z שואל בכל פעם"
+    ],
+    "es": [
+      "Compartir pantalla en Zugether, en las llamadas y en Zsnip ya no falla al instante en la app",
+      "Solo la página de Z puede pedir compartir pantalla, nunca una app dentro de ella, y Z te pregunta cada vez"
+    ],
+    "ar": [
+      "لم تعد مشاركة الشاشة في Zugether والمكالمات وZsnip تفشل فورًا في التطبيق",
+      "صفحة Z وحدها يمكنها طلب مشاركة الشاشة، وليس تطبيقًا داخلها أبدًا، وZ يسألك في كل مرة"
+    ],
+    "ru": [
+      "Показ экрана в Zugether, в звонках и в Zsnip больше не обрывается сразу в приложении",
+      "Показ экрана может запросить только сама страница Z, никогда приложение внутри неё, и Z спрашивает каждый раз"
+    ]
+  }
+}
