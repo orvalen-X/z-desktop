@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, dialog, shell, session, net, ipcMain, nativeTheme, screen, powerMonitor } = require('electron');
+const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, dialog, shell, session, net, ipcMain, nativeTheme, screen, powerMonitor, desktopCapturer, webContents } = require('electron');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 const { pathToFileURL, fileURLToPath } = require('node:url');
@@ -25,6 +25,7 @@ const { createHandOver, tellBack } = require('./handover');
 const { waitForSetup, tellBooted } = require('./setuphold');
 const { createWinKeys, isLeaveFullscreen } = require('./winKeys');
 const { createErrorLog } = require('./errorLog');
+const { createScreenPick, pickAction } = require('./screenPick');
 const { SCHEME: SIGNIN_SCHEME, createBrowserSignin, linkOf: signinLinkOf, signedInUrl } = require('./browserSignin');
 const pkg = require('../package.json');
 
@@ -46,6 +47,8 @@ const onUpdatePage = () => !!zView && !zView.webContents.isDestroyed() && isPage
 // The update notice inside a running Z (O 29.11): a card over Z once a newer version has downloaded in the background.
 const NOTICE_FILE = path.join(__dirname, 'notice.html');
 const UPDATED_FILE = path.join(__dirname, 'updated.html');
+// Z's screen-share picker (screenPick.js, O 12.12)
+const PICK_FILE = path.join(__dirname, 'screenpick.html');
 // "Update and open" pressed and the download stops moving for this long: Z opens instead (next start offers again).
 const UPDATE_STALL_MS = 90 * 1000;
 // Height of the window bar shown when Z leaves full screen (sketch 3). In full screen it is 0.
@@ -196,9 +199,94 @@ function hardenSession(ses) {
     const top = (details && details.embeddingOrigin) || (details && details.isMainFrame === false && wc && !wc.isDestroyed() ? wc.getURL() : '');
     return permissions.check(requestingOrigin, permission, details, top);
   });
+  // Screen sharing (Zugether, calls, Zsnip; O 12.12): Electron has no picker of its own, and without this handler every
+  // getDisplayMedia failed. Z's picker on Windows, Linux and older Macs; the system's own picker on macOS 15 and later.
+  ses.setDisplayMediaRequestHandler(createScreenPick({ desktopCapturer, openPicker: openScreenPicker, isAppUrl: cfg.isAppUrl }), { useSystemPicker: true });
   // No downloads of programs into the wrapper's folder: files go to the normal Downloads folder with a save dialog.
   ses.on('will-download', (event, item) => {
     item.setSaveDialogOptions({ defaultPath: path.join(app.getPath('downloads'), item.getFilename()) });
+  });
+}
+
+// Z's screen-share picker for one request: a small window over the Z window that asked, on the display under the
+// mouse (the person just pressed "Share" there; in span mode Z's window covers every display). Resolves the index the
+// person chose, or null for "Cancel", Esc, closing it, or the asking page going away.
+function openScreenPicker(items, request) {
+  return new Promise((resolve) => {
+    let asker = null;
+    try {
+      asker = webContents.fromFrame(request.frame) || null;
+    } catch {
+      asker = null;
+    }
+    const owner = (asker && BrowserWindow.fromWebContents(asker)) || BaseWindow.getFocusedWindow() || win;
+    if (!owner || owner.isDestroyed()) return resolve(null);
+    const s = t();
+    const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+    const width = Math.min(760, Math.max(360, area.width - 40));
+    const height = Math.min(560, Math.max(320, area.height - 40));
+    const dark = nativeTheme.shouldUseDarkColors;
+    const picker = new BrowserWindow({
+      parent: owner,
+      modal: true,
+      show: false,
+      x: Math.round(area.x + (area.width - width) / 2),
+      y: Math.round(area.y + (area.height - height) / 2),
+      width,
+      height,
+      minWidth: 360,
+      minHeight: 320,
+      title: s.spTitle,
+      minimizable: false,
+      maximizable: false,
+      fullscreenable: false,
+      autoHideMenuBar: true,
+      backgroundColor: dark ? '#1c1d22' : '#ffffff',
+      webPreferences: secureWebPreferences(false),
+    });
+    if (!isMac) picker.setMenu(null);
+    let done = false;
+    const finish = (i) => {
+      if (done) return;
+      done = true;
+      if (asker && !asker.isDestroyed()) asker.removeListener('destroyed', onGone);
+      if (!picker.isDestroyed()) picker.close();
+      resolve(i);
+    };
+    const onGone = () => finish(null);
+    if (asker) asker.once('destroyed', onGone);
+    const wc = picker.webContents;
+    wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+    const onNavigate = (event, url) => {
+      event.preventDefault();
+      if (!isPageFile(url, PICK_FILE)) return;
+      const a = pickAction(String(url).split('#')[0].split('?')[1] || '', items.length);
+      if (a) finish(a.what === 'share' ? a.i : null);
+    };
+    wc.on('will-navigate', onNavigate);
+    wc.on('will-redirect', onNavigate);
+    picker.on('closed', () => finish(null));
+    picker.once('ready-to-show', () => {
+      if (done || picker.isDestroyed()) return;
+      picker.show();
+      picker.focus();
+    });
+    wc.loadFile(PICK_FILE, {
+      query: {
+        lang: lang(),
+        dir: s.dir,
+        dark: dark ? '1' : '0',
+        title: s.spTitle,
+        screens: s.spScreens,
+        windows: s.spWindows,
+        screenN: s.spScreen,
+        share: s.spShare,
+        cancel: s.cancel,
+        none: s.spNone,
+        hint: isMac ? s.spMacHint : '',
+        items: JSON.stringify(items),
+      },
+    }).catch(() => finish(null));
   });
 }
 

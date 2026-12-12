@@ -1,0 +1,150 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'sha256-ZedGa7gbBn2erOn+XySjL8lEeZv9949pEOU/yKDO/MM='">
+<title>Z</title>
+<!--
+  Z's screen-share picker in the installed Z (O 12.12; screenPick.js). Electron has no picker of its own, so this page
+  is it: the whole screens first, then the open windows, each with a small picture, in the line of Z's update notice.
+  All words and the list come from the app in the query (?items=<json>); window names are shown with textContent.
+  "Share" (or a double click, or Enter) asks the app by trying to open this page with ?do=share&i=<index>; "Cancel",
+  Esc or closing the window answers ?do=cancel. The app refuses every navigation, and only this exact page and those
+  two words do anything.
+-->
+<style>
+  :root { --bg: #1c1d22; --panel: rgba(255,255,255,.04); --fg: #fff; --st: rgba(240,240,244,.82); --mut: rgba(240,240,244,.62);
+          --line: rgba(255,255,255,.12); --pri: #2f7fe0; color-scheme: dark; }
+  :root.light { --bg: #fff; --panel: rgba(9,9,11,.03); --fg: #09090b; --st: rgba(9,9,11,.78); --mut: rgba(9,9,11,.62);
+          --line: rgba(9,9,11,.12); --pri: #0068d6; color-scheme: light; }
+  html, body { margin: 0; height: 100%; background: var(--bg); }
+  body { color: var(--fg); font-family: Inter, "Segoe UI Variable Text", "Segoe UI", "Noto Sans Hebrew", "Noto Sans Arabic", system-ui, sans-serif;
+         -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; cursor: default;
+         display: flex; flex-direction: column; }
+  header { padding: 18px 20px 6px; }
+  h1 { margin: 0; font-size: 16px; font-weight: 600; }
+  main { flex: 1; overflow: auto; padding: 6px 20px 12px; }
+  h2 { margin: 14px 0 8px; font-size: 12px; font-weight: 600; color: var(--mut); text-transform: none; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 10px; }
+  .tile { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 10px; border: 1px solid var(--line);
+          background: var(--panel); color: var(--fg); font-family: inherit; cursor: pointer; text-align: start; min-width: 0; }
+  .tile:hover { background: rgba(127,127,127,.12); }
+  .tile[aria-checked="true"] { border-color: var(--pri); box-shadow: 0 0 0 1px var(--pri); }
+  .shot { width: 100%; aspect-ratio: 16 / 9; border-radius: 6px; background: rgba(127,127,127,.18); object-fit: contain; display: block; }
+  .name { font-size: 12.5px; line-height: 1.35; color: var(--st); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .none { margin: 24px 0; font-size: 13px; line-height: 1.5; color: var(--st); }
+  footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px 16px; border-top: 1px solid var(--line); }
+  button.b { min-width: 108px; height: 36px; padding: 0 16px; border-radius: 9px; font-size: 13px; font-family: inherit; cursor: pointer; }
+  .pri { border: 1px solid transparent; background: var(--pri); color: #fff; font-weight: 600; }
+  .pri:hover { filter: brightness(1.08); }
+  .pri:disabled { opacity: .45; cursor: default; filter: none; }
+  .sec { border: 1px solid var(--line); background: transparent; color: var(--fg); font-weight: 500; }
+  .sec:hover { background: rgba(127,127,127,.14); }
+  button:focus-visible { outline: 2px solid var(--pri); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header><h1 id="title"></h1></header>
+<main id="list"></main>
+<footer>
+  <button class="b sec" id="cancel" type="button"></button>
+  <button class="b pri" id="share" type="button" disabled></button>
+</footer>
+
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var $ = function (id) { return document.getElementById(id); };
+  var get = function (k, d) { return q.get(k) || d || ''; };
+  var root = document.documentElement;
+  root.lang = get('lang', 'en');
+  root.dir = get('dir') === 'rtl' ? 'rtl' : 'ltr';
+  if (q.get('dark') === '0') root.classList.add('light');
+  $('title').textContent = get('title', 'Choose what to share');
+  $('share').textContent = get('share', 'Share');
+  $('cancel').textContent = get('cancel', 'Cancel');
+
+  var items = [];
+  try { items = JSON.parse(get('items', '[]')); } catch (e) { items = []; }
+  if (!Array.isArray(items)) items = [];
+
+  var done = false;
+  var picked = -1;
+  var tiles = [];
+  function ask(what, extra) { if (done) return; done = true; location.href = location.pathname + '?do=' + what + (extra || ''); }
+  function share() { if (picked >= 0) ask('share', '&i=' + picked); }
+  function pick(i) {
+    picked = i;
+    tiles.forEach(function (t, j) { t.setAttribute('aria-checked', j === i ? 'true' : 'false'); t.tabIndex = j === i ? 0 : -1; });
+    $('share').disabled = false;
+  }
+
+  function section(label, kind) {
+    var list = [];
+    items.forEach(function (it, i) { if (it && it.kind === kind) list.push(i); });
+    if (!list.length) return;
+    var h = document.createElement('h2');
+    h.textContent = label;
+    h.id = 'h-' + kind;
+    var grid = document.createElement('div');
+    grid.className = 'grid';
+    grid.setAttribute('role', 'radiogroup');
+    grid.setAttribute('aria-labelledby', h.id);
+    list.forEach(function (i) {
+      var it = items[i];
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tile';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', 'false');
+      b.tabIndex = tiles.length ? -1 : 0;
+      var img = document.createElement('img');
+      img.className = 'shot';
+      img.alt = '';
+      if (typeof it.thumb === 'string' && it.thumb.indexOf('data:image/jpeg;base64,') === 0) img.src = it.thumb;
+      var name = document.createElement('bdi');
+      name.className = 'name';
+      name.textContent = kind === 'screen' ? get('screenN', 'Screen {n}').replace('{n}', String(Number(it.n) || 1)) : String(it.name || '');
+      b.appendChild(img);
+      b.appendChild(name);
+      b.addEventListener('click', function () { pick(i); });
+      b.addEventListener('dblclick', function () { pick(i); share(); });
+      tiles[i] = b;
+      grid.appendChild(b);
+    });
+    $('list').appendChild(h);
+    $('list').appendChild(grid);
+  }
+  section(get('screens', 'Entire screen'), 'screen');
+  section(get('windows', 'Window'), 'window');
+  if (!items.length) {
+    $('share').hidden = true;
+    var p = document.createElement('p');
+    p.className = 'none';
+    p.textContent = get('none', 'Nothing to share was found.') + (get('hint') ? ' ' + get('hint') : '');
+    $('list').appendChild(p);
+  }
+
+  $('share').addEventListener('click', share);
+  $('cancel').addEventListener('click', function () { ask('cancel'); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { e.preventDefault(); ask('cancel'); }
+    else if (e.key === 'Enter' && picked >= 0 && document.activeElement !== $('cancel')) { e.preventDefault(); share(); }
+    else if (/^Arrow/.test(e.key)) {
+      var order = tiles.map(function (t, j) { return t ? j : -1; }).filter(function (j) { return j >= 0; });
+      var at = order.indexOf(tiles.indexOf(document.activeElement));
+      if (at < 0) return;
+      var back = e.key === 'ArrowUp' || e.key === (root.dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft');
+      var next = order[(at + (back ? order.length - 1 : 1)) % order.length];
+      e.preventDefault();
+      pick(next);
+      tiles[next].focus();
+    }
+  });
+  // the first screen starts chosen (focus and choice are one, like any radio group): Enter shares it
+  var first = tiles.findIndex(Boolean);
+  if (first >= 0) { pick(first); tiles[first].focus(); } else $('cancel').focus();
+})();
+</script>
+</body>
+</html>

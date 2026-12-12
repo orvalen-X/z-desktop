@@ -20,7 +20,7 @@ const test = (name, fn) => {
   }
 };
 
-for (const f of ['src/main.js', 'src/preload.js', 'src/config.js', 'src/i18n.js', 'src/permissions.js', 'src/updates.js', 'src/autostart.js', 'src/displays.js', 'src/navGuard.js', 'src/surfaces.js', 'src/desks.js', 'src/winKeys.js', 'src/errorLog.js', 'src/setuphold.js', 'src/handover.js', 'src/browserSignin.js']) {
+for (const f of ['src/main.js', 'src/preload.js', 'src/config.js', 'src/i18n.js', 'src/permissions.js', 'src/updates.js', 'src/autostart.js', 'src/displays.js', 'src/navGuard.js', 'src/surfaces.js', 'src/desks.js', 'src/winKeys.js', 'src/errorLog.js', 'src/setuphold.js', 'src/handover.js', 'src/browserSignin.js', 'src/screenPick.js']) {
   test(`syntax ${f}`, () => execFileSync(process.execPath, ['--check', f]));
 }
 
@@ -350,7 +350,7 @@ test('autostart: Windows registers with --autostart, Mac without arguments', () 
 {
   const { readFileSync } = await import('node:fs');
   const { createHash } = await import('node:crypto');
-  for (const f of ['src/offline.html', 'src/titlebar.html', 'src/identify.html', 'src/update.html', 'src/notice.html', 'src/updated.html']) {
+  for (const f of ['src/offline.html', 'src/titlebar.html', 'src/identify.html', 'src/update.html', 'src/notice.html', 'src/updated.html', 'src/screenpick.html']) {
     test(`${f}: CSP hash matches its script`, () => {
       const html = readFileSync(f, 'utf8');
       const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
@@ -2295,6 +2295,74 @@ test('idle: the page reads OS idle seconds through one call, and only Z gets an 
   assert.ok(/^const \{[^}]*\bpowerMonitor\b[^}]*\} = require\('electron'\);/m.test(main), 'powerMonitor comes from electron (else the try hides a ReferenceError and the answer is always null)');
   assert.ok(/const IDLE_UNKNOWN = process\.platform === 'linux' && String\(process\.env\.XDG_SESSION_TYPE \|\| ''\)\.toLowerCase\(\) === 'wayland';/.test(main), 'Wayland has no global idle time: null, never a fake 0');
   assert.ok(main.indexOf('function idleSeconds()') < main.indexOf('// Only Z\'s own page may ask'), "fromZ's comment stays on fromZ");
+});
+// ---------- screen sharing (O 12.12): Electron has no picker; Z's own, only for Z's own page ----------
+test('screen share: Z\'s page gets the source the person picked; frames, other sites, cancel and a second ask get nothing', async () => {
+  const { createScreenPick, pickList, pickAction } = require('../src/screenPick.js');
+  const thumb = { isEmpty: () => false, toJPEG: () => Buffer.from('jpg') };
+  const scr = [{ id: 'screen:1:0', name: 'Entire screen', thumbnail: thumb }, { id: 'screen:2:0', name: 'Screen 2', thumbnail: thumb }];
+  const wins = [{ id: 'window:9:0', name: 'Notes', thumbnail: { isEmpty: () => true } }];
+  const asked = [];
+  const capturer = { getSources: async ({ types }) => { asked.push(types.join('+')); return types[0] === 'screen' ? scr : wins; } };
+  let choice = 1;
+  let shown = null;
+  const openPicker = async (items) => { shown = items; return typeof choice === 'function' ? choice() : choice; };
+  const h = createScreenPick({ desktopCapturer: capturer, openPicker, isAppUrl: cfg.isAppUrl });
+  const top = { url: 'https://orvalen.me/', parent: null };
+  const run = (req) => new Promise((res) => h(req, res));
+  assert.equal((await run({ frame: top, securityOrigin: 'https://orvalen.me' })).video, scr[1]);
+  assert.deepEqual(asked, ['screen', 'window'], 'one kind at a time');
+  assert.deepEqual(shown.map((x) => [x.kind, x.n, x.name]), [['screen', 1, ''], ['screen', 2, ''], ['window', 0, 'Notes']]);
+  assert.ok(shown[0].thumb.startsWith('data:image/jpeg;base64,') && shown[2].thumb === '');
+  assert.ok(!JSON.stringify(shown).includes('screen:1:0'), 'source ids never leave the main process');
+  choice = null;
+  assert.equal(await run({ frame: top, securityOrigin: 'https://orvalen.me' }), null, 'cancel');
+  choice = 7;
+  assert.equal(await run({ frame: top, securityOrigin: 'https://orvalen.me' }), null, 'an index out of the list');
+  choice = 0;
+  shown = null;
+  assert.equal(await run({ frame: { url: 'https://app.example/', parent: top }, securityOrigin: 'https://app.example' }), null, 'a frame inside Z');
+  assert.equal(await run({ frame: { url: 'https://orvalen.me/x', parent: top }, securityOrigin: 'https://orvalen.me' }), null, 'a Z frame inside Z');
+  assert.equal(await run({ frame: { url: 'https://evil.example/', parent: null }, securityOrigin: 'https://evil.example' }), null, 'another site');
+  assert.equal(await run({ frame: null, securityOrigin: 'https://orvalen.me' }), null, 'no frame');
+  assert.equal(shown, null, 'none of those saw a picker');
+  // the page left while the picker was open
+  const moving = { url: 'https://orvalen.me/', parent: null };
+  choice = () => { moving.url = 'https://evil.example/'; return 0; };
+  assert.equal(await run({ frame: moving, securityOrigin: 'https://orvalen.me' }), null);
+  // one picker at a time
+  let release;
+  choice = () => new Promise((r) => { release = r; });
+  const first = run({ frame: top, securityOrigin: 'https://orvalen.me' });
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(await run({ frame: top, securityOrigin: 'https://orvalen.me' }), null, 'a second ask while one is open');
+  release(0);
+  assert.equal((await first).video, scr[0]);
+  // nothing found: the picker says so, and nothing is shared
+  const empty = createScreenPick({ desktopCapturer: { getSources: async () => { throw new Error('x'); } }, openPicker: async (items) => { shown = items; return 0; }, isAppUrl: cfg.isAppUrl });
+  assert.equal(await new Promise((res) => empty({ frame: top, securityOrigin: 'https://orvalen.me' }, res)), null);
+  assert.deepEqual(shown, []);
+  assert.equal(pickList(Array.from({ length: 60 }, (_, i) => ({ id: `window:${i}:0` }))).length, 40);
+  assert.deepEqual(pickAction('do=share&i=2', 3), { what: 'share', i: 2 });
+  for (const q of ['do=share&i=3', 'do=share&i=-1', 'do=share&i=1e1', 'do=share', 'do=other', '']) assert.equal(pickAction(q, 3), null, q);
+  assert.deepEqual(pickAction('do=cancel', 0), { what: 'cancel' });
+});
+test('screen share: the session uses the picker, the system picker on new Macs, and display-capture is only Z\'s own page', () => {
+  const main = readFileSyncSafe('src/main.js');
+  assert.ok(/ses\.setDisplayMediaRequestHandler\(createScreenPick\(\{ desktopCapturer, openPicker: openScreenPicker, isAppUrl: cfg\.isAppUrl \}\), \{ useSystemPicker: true \}\);/.test(main));
+  assert.ok(/^const \{[^}]*\bdesktopCapturer\b[^}]*\bwebContents\b[^}]*\} = require\('electron'\);/m.test(main));
+  assert.ok(/function openScreenPicker\(items, request\) \{[\s\S]{0,3000}parent: owner,\n\s+modal: true,[\s\S]{0,1200}webPreferences: secureWebPreferences\(false\),/.test(main), 'a modal child without the preload');
+  assert.ok(/if \(!isPageFile\(url, PICK_FILE\)\) return;\n\s+const a = pickAction\(/.test(main), 'only the picker page itself answers');
+  assert.ok(/picker\.on\('closed', \(\) => finish\(null\)\);/.test(main), 'closing it refuses');
+  const { createPermissions } = require('../src/permissions.js');
+  const p = createPermissions({ store: { get: () => undefined, set: () => {}, clear: () => {} }, ask: () => true });
+  assert.equal(p.check('https://orvalen.me/', 'display-capture', {}, ''), true);
+  assert.equal(p.check('https://app.example/', 'display-capture', {}, 'https://orvalen.me/'), false, 'never a frame');
+  assert.equal(p.check('https://evil.example/', 'display-capture', {}, ''), false);
+  return Promise.all([
+    p.request('https://orvalen.me/', 'display-capture', { mediaTypes: ['video'] }, '').then((v) => assert.equal(v, true)),
+    p.request('https://app.example/', 'display-capture', { mediaTypes: ['video'], isMainFrame: false }, 'https://orvalen.me/').then((v) => assert.equal(v, false)),
+  ]);
 });
 await Promise.all(pending);
 if (failed) {
