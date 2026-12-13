@@ -704,7 +704,9 @@ function onUpdateScreen(what) {
   };
   const report = (pct) => {
     clearTimeout(updateStall);
-    updateStall = setTimeout(giveUp, UPDATE_STALL_MS);
+    // 100: the download is done and the install takes over (Z closes and Setup runs). No stall watch any more: it
+    // fired 90 s later into a closed window (O 13.12, 0.4.33 → 0.4.34).
+    if (Number(pct) < 100) updateStall = setTimeout(giveUp, UPDATE_STALL_MS);
     if (onUpdatePage()) {
       zView.webContents.executeJavaScript(`window.zu && window.zu.progress(${Number(pct) || 0})`, true).catch(() => {});
     }
@@ -1053,6 +1055,8 @@ function scheduleRetry() {
 }
 
 function loadZ() {
+  // a late timer (the update stall, a retry) after the window closed: nothing to load into (0.4.34 crash, O 13.12)
+  if (!zView || zView.webContents.isDestroyed()) return;
   offline = false;
   clearTimeout(retryTimer);
   zView.webContents.loadURL(cfg.START_URL);
@@ -1711,6 +1715,7 @@ function createWindow() {
     zView = null;
     barView = null;
     clearTimeout(retryTimer);
+    clearTimeout(updateStall);
   });
 
   startZ();
