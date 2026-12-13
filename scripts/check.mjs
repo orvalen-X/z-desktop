@@ -1333,6 +1333,20 @@ test('Z ID in the window (S1d, O 08.12): a sign-in started on Z keeps its SSO ch
     b.start('other');
     assert.equal(new URL(opened.at(-1)).searchParams.get('via'), null);
   });
+  test('browser sign-in: Google carries the window\'s device hash (&dv), the email code never does', () => {
+    const { b, opened } = make();
+    const dv = 'a'.repeat(64);
+    b.start(undefined, dv);
+    assert.equal(new URL(opened.at(-1)).searchParams.get('dv'), dv);
+    b.start('zid', dv);
+    assert.equal(new URL(opened.at(-1)).searchParams.get('dv'), null, 'never with the code');
+    b.start(undefined, 'A'.repeat(64));
+    assert.equal(new URL(opened.at(-1)).searchParams.get('dv'), null, 'only lowercase hex');
+    b.start(undefined, 'a'.repeat(63) + '&x=1');
+    assert.equal(new URL(opened.at(-1)).searchParams.get('dv'), null, 'nothing else rides along');
+    b.start();
+    assert.equal(new URL(opened.at(-1)).searchParams.get('dv'), null);
+  });
   test('browser sign-in: the page opens with a one-time public key, a nonce and the language', () => {
     const { go } = make();
     const { u, k, n } = go();
