@@ -1525,6 +1525,7 @@ test('Z ID in the window (S1d, O 08.12): a sign-in started on Z keeps its SSO ch
     }
     const main = readFileSyncSafe('src/main.js');
     assert.ok(main.includes('  loopback.open().then(\n    (port) => signin.start(via, port),'), 'listener first, then the page');
+    assert.ok(main.includes("const LOOPBACK_ON = process.platform === 'win32';") && main.includes('  if (!LOOPBACK_ON) return signin.start(via);\n  loopback.open()'), 'Windows only: elsewhere other accounts can read the browser command line (Audit-2 S1)');
     assert.ok(/console\.warn\('\[z-desktop\] sign-in listener not opened'[^\n]*\n\s*signin\.start\(via\);/.test(main), 'no listener: the z:// address as before');
     assert.ok(main.includes("  if (r.why !== 'bad') loopback.close();"), 'taken through either way: the listener closes');
     assert.ok(main.includes('  startSignin(via === \'zid\' ? \'zid\' : undefined);'));
