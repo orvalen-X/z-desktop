@@ -1,0 +1,34 @@
+{
+  "en": [
+    "Behind the scenes: steadier updates"
+  ],
+  "he": [
+    "מאחורי הקלעים: עדכונים יציבים יותר"
+  ],
+  "es": [
+    "Entre bastidores: actualizaciones más estables"
+  ],
+  "ar": [
+    "خلف الكواليس: تحديثات أكثر ثباتًا"
+  ],
+  "ru": [
+    "За кулисами: более стабильные обновления"
+  ],
+  "fixes": {
+    "en": [
+      "An update no longer stops halfway with an error box: an open page can't hold Z open while it installs"
+    ],
+    "he": [
+      "עדכון כבר לא נעצר באמצע עם חלון שגיאה: דף פתוח לא משאיר את Z פתוח בזמן ההתקנה"
+    ],
+    "es": [
+      "Una actualización ya no se detiene a medias con un aviso de error: una página abierta no retiene Z al instalar"
+    ],
+    "ar": [
+      "لم يعد التحديث يتوقف في المنتصف مع نافذة خطأ: صفحة مفتوحة لا تُبقي Z مفتوحًا أثناء التثبيت"
+    ],
+    "ru": [
+      "Обновление больше не прерывается с окном ошибки: открытая страница не удерживает Z во время установки"
+    ]
+  }
+}
