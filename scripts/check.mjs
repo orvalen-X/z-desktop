@@ -1540,6 +1540,10 @@ test('update: the stall watch stops once the install takes over and when the win
   assert.ok(main.includes('function loadZ() {\n  // a late timer') && main.includes("  if (!zView || zView.webContents.isDestroyed()) return;\n  offline = false;"), 'loadZ guards a closed window');
   assert.ok(main.includes('    if (Number(pct) < 100) updateStall = setTimeout(giveUp, UPDATE_STALL_MS);'), 'no stall watch after 100');
   assert.ok(/win\.on\('closed', \(\) => \{[\s\S]*?clearTimeout\(retryTimer\);\n    clearTimeout\(updateStall\);\n  \}\);/.test(main), 'window closed: no stall watch');
+  // a page's beforeunload in any Z window never cancels the quit that installs
+  assert.ok(main.includes("  wc.on('will-prevent-unload', (event) => {\n    if (quitForInstall) event.preventDefault();\n  });"), 'install quit ignores beforeunload');
+  assert.ok(main.includes('  handOver: async (v) => {\n    quitForInstall = true;'), 'set before every install (handOver always runs before quitAndInstall)');
+  assert.ok(readFileSyncSafe('src/updates.js').includes('    p.catch((e) => log(\'hand-over failed\', e && e.message)).then(go);'), 'go follows handOver');
 });
 
 // ---------- the update screen at start (O 28.11) ----------
@@ -2358,7 +2362,7 @@ test("the boot screen's Z: one place for the install screen, the update screen a
 });
 test('hand-over: the update installs after it, whatever it answered; packed for Windows and built first', async () => {
   const main = readFileSyncSafe('src/main.js');
-  assert.ok(/handOver: async \(v\) => \{\n\s+const up = await handOverToSetup\(v, \{\n\s+lang: lang\(\),\n\s+dark: nativeTheme\.shouldUseDarkColors,\n\s+name: updatedName\(pkg\.zReleaseName, v\),\n\s+rect: updateDisplayRect\(\),\n\s+\}\);/.test(main));
+  assert.ok(/handOver: async \(v\) => \{\n\s+quitForInstall = true;\n\s+const up = await handOverToSetup\(v, \{\n\s+lang: lang\(\),\n\s+dark: nativeTheme\.shouldUseDarkColors,\n\s+name: updatedName\(pkg\.zReleaseName, v\),\n\s+rect: updateDisplayRect\(\),\n\s+\}\);/.test(main));
   assert.ok(/screen\.dipToScreenRect\(null, d\.bounds\)/.test(main), 'screen pixels for Z Setup');
   const src = readFileSyncSafe('src/updates.js');
   assert.ok(/p\.catch\(\(e\) => log\('hand-over failed', e && e\.message\)\)\.then\(go\);/.test(src), 'installs after the hand-over, also when it fails');
