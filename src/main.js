@@ -52,6 +52,7 @@ const UPDATED_FILE = path.join(__dirname, 'updated.html');
 const PICK_FILE = path.join(__dirname, 'screenpick.html');
 // "Update and open" pressed and the download stops moving for this long: Z opens instead (next start offers again).
 const UPDATE_STALL_MS = 90 * 1000;
+const UPDATE_DONE_STALL_MS = 5 * 60 * 1000;
 // Height of the window bar shown when Z leaves full screen (sketch 3). In full screen it is 0.
 const BAR_HEIGHT = 34;
 // The name people see instead of a version number (O 26.11: "Z · DNA"); the number stays for updates.
@@ -579,6 +580,7 @@ function hideForInstall() {
   }
   setTimeout(() => {
     installing = false;
+    quitForInstall = false; // the install did not take over: pages ask "leave?" again (Closure-old S1 on #77)
     tellBack({ tempDir: () => app.getPath('temp'), pid: process.pid, fs });
     // each window as it was, also the desks and surfaces lifted above the taskbars (Closure-old S1 on #54)
     for (const { w, top } of hidden) {
@@ -620,6 +622,7 @@ const updates = createUpdates({
   changed: () => sendUpdateState(),
   handOver: async (v) => {
     quitForInstall = true;
+    clearTimeout(updateStall); // the install takes over now
     const up = await handOverToSetup(v, {
       lang: lang(),
       dark: nativeTheme.shouldUseDarkColors,
@@ -627,6 +630,8 @@ const updates = createUpdates({
       rect: updateDisplayRect(),
     });
     if (up) hideForInstall();
+    // without Z Setup's window nothing hides; if Z is still here after the same wait, the install did not take over
+    else setTimeout(() => (quitForInstall = false), INSTALL_BACK_MS).unref();
     return up;
   },
   prefs,
@@ -713,9 +718,9 @@ function onUpdateScreen(what) {
   };
   const report = (pct) => {
     clearTimeout(updateStall);
-    // 100: the download is done and the install takes over (Z closes and Setup runs). No stall watch any more: it
-    // fired 90 s later into a closed window (O 13.12, 0.4.33 → 0.4.34).
-    if (Number(pct) < 100) updateStall = setTimeout(giveUp, UPDATE_STALL_MS);
+    // 100: the download is done; verification and the hand-over follow (handOver clears the watch). A longer watch
+    // there, so a download that never turns into an install still opens Z (Closure-old M1 on #77).
+    updateStall = setTimeout(giveUp, Number(pct) < 100 ? UPDATE_STALL_MS : UPDATE_DONE_STALL_MS);
     if (onUpdatePage()) {
       zView.webContents.executeJavaScript(`window.zu && window.zu.progress(${Number(pct) || 0})`, true).catch(() => {});
     }
