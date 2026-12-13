@@ -16,19 +16,19 @@
   ],
   "fixes": {
     "en": [
-      "An error box no longer appears after an update installs (the old version's timer outlived its window)"
+      "An update no longer stops halfway with an error box: an open page can't hold Z open while it installs"
     ],
     "he": [
-      "חלון שגיאה כבר לא קופץ אחרי התקנת עדכון (שעון של הגרסה הקודמת נשאר פעיל אחרי שהחלון נסגר)"
+      "עדכון כבר לא נעצר באמצע עם חלון שגיאה: דף פתוח לא משאיר את Z פתוח בזמן ההתקנה"
     ],
     "es": [
-      "Ya no aparece un aviso de error tras instalar una actualización (un temporizador seguía activo sin ventana)"
+      "Una actualización ya no se detiene a medias con un aviso de error: una página abierta no retiene Z al instalar"
     ],
     "ar": [
-      "لم تعد تظهر نافذة خطأ بعد تثبيت تحديث (مؤقت بقي نشطًا بعد إغلاق النافذة)"
+      "لم يعد التحديث يتوقف في المنتصف مع نافذة خطأ: صفحة مفتوحة لا تُبقي Z مفتوحًا أثناء التثبيت"
     ],
     "ru": [
-      "После установки обновления больше не появляется окно ошибки (таймер оставался активным без окна)"
+      "Обновление больше не прерывается с окном ошибки: открытая страница не удерживает Z во время установки"
     ]
   }
 }

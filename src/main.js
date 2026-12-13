@@ -417,6 +417,10 @@ function registerSigninScheme() {
 }
 
 function guardContents(wc) {
+  // the install's quit goes on even if a page asks to stay (quitForInstall)
+  wc.on('will-prevent-unload', (event) => {
+    if (quitForInstall) event.preventDefault();
+  });
   // Navigation inside the window: the top stays on Z; frames inside Z navigate like in any browser (navGuard.js).
   const onNavigate = createNavigationGuard({
     cfg,
@@ -553,6 +557,10 @@ const handOverToSetup = createHandOver({
 // at once (and stops sitting above other windows), so Windows has nothing of Z to bring forward or flash while Z
 // quits. If Z is somehow still running a while later (the install did not start), its windows come back as they were.
 let installing = false;
+// Set once an install is handed over (the quit that installs follows): a page's "leave this page?" (beforeunload) in
+// any Z window must not cancel that quit. It did on 0.4.33 → 0.4.34 (O 13.12): Z's window closed, another stayed, the
+// quit stopped, and Setup never ran.
+let quitForInstall = false;
 const INSTALL_BACK_MS = 30000;
 function hideForInstall() {
   installing = true;
@@ -611,6 +619,7 @@ const updates = createUpdates({
   notice: (v, manual) => showNotice(v, manual),
   changed: () => sendUpdateState(),
   handOver: async (v) => {
+    quitForInstall = true;
     const up = await handOverToSetup(v, {
       lang: lang(),
       dark: nativeTheme.shouldUseDarkColors,
