@@ -345,21 +345,7 @@ function onGoogle(wc, url, via) {
   const at = Date.now();
   if (at - googleAt < GOOGLE_AGAIN_MS) return;
   googleAt = at;
-  if (via === 'zid') return signin.start('zid');
-  // Google (0.4.33, O 13.12): Z in this window set zid_dev (its device hash) right before it headed for Google; the page
-  // in the browser hands it to Z ID, so Google there approves this app's device. No cookie: the page works as before.
-  zidDevOf(wc).then((dev) => signin.start(undefined, dev), () => signin.start());
-}
-
-/** The Z window's zid_dev cookie (a 64-hex device hash), or ''. Never rejects. */
-async function zidDevOf(wc) {
-  try {
-    const list = await wc.session.cookies.get({ url: 'https://orvalen.me/', name: 'zid_dev' });
-    const v = list && list[0] && typeof list[0].value === 'string' ? list[0].value : '';
-    return /^[0-9a-f]{64}$/.test(v) ? v : '';
-  } catch {
-    return '';
-  }
+  signin.start(via === 'zid' ? 'zid' : undefined);
 }
 
 // The address the browser page opened (me.orvalen.z://signin?...): Z opens signed in, exactly like Google's return in a
@@ -375,7 +361,7 @@ function onSigninLink(link) {
     if (zView && !zView.webContents.isDestroyed()) {
       offline = false;
       clearTimeout(retryTimer);
-      zView.webContents.loadURL(signedInUrl(cfg.START_URL, r.token));
+      zView.webContents.loadURL(signedInUrl(cfg.START_URL, r.token, r.grant));
     }
     return;
   }
