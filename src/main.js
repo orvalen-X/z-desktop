@@ -361,7 +361,13 @@ const loopback = createLoopback({
   },
 });
 
+// Windows only (Audit-2 S1 on 0.4.34): the page address (k, n, lp) is on the browser's command line. On macOS and Linux
+// any account on the computer can read other accounts' command lines and could seal its own sign-in to this listener
+// (Z would open in the other person's account); a standard Windows account cannot read them. Elsewhere: z:// as before.
+const LOOPBACK_ON = process.platform === 'win32';
+
 function startSignin(via) {
+  if (!LOOPBACK_ON) return signin.start(via);
   loopback.open().then(
     (port) => signin.start(via, port),
     (e) => {
