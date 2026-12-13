@@ -13,6 +13,12 @@
 //    made-up address is refused. One attempt at a time, ten minutes, one use. Nothing goes through Z's server.
 //
 // The page side is src/components/auth/desktopSignin/ in orvalen-X/z (sealSignin.js there is the other half of open()).
+//
+// 0.4.33 (O 13.12, plan-gdesk-grant-r1): for Google the page is opened with &g=1 ("this app can open a grant"). Z ID's
+// Google then leaves a one-time grant in that browser; the page seals {"t":sign-in,"g":grant} instead of the bare
+// sign-in, and Z gets it as ?zid_grant= next to ?access_token=. Z's device registration spends it once, for a session of
+// the same account, so this computer needs no approval screen. No device id travels in any address (a forged link only
+// hands the grant to whoever's browser did Google). The email code never asks (&via=zid has no g).
 
 const SCHEME = 'me.orvalen.z';
 const PAGE = 'https://orvalen.me/desktop-signin';
@@ -25,6 +31,7 @@ const IV_LEN = 12;
 const TAG_LEN = 16;
 const NONCE_RE = /^[A-Za-z0-9_-]{22}$/;
 const TOKEN_RE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+const GRANT_RE = /^[A-Za-z0-9_-]{43}$/;
 const MAX_TOKEN = 4096;
 
 /** The sign-in address among a launch's arguments (Windows and Linux pass it as one argument), or ''. */
@@ -45,7 +52,7 @@ function createBrowserSignin({ crypto, openExternal, lang = () => 'en', now = ()
     ecdh.generateKeys();
     const n = b64u(crypto.randomBytes(16));
     pending = { ecdh, n, at: now() };
-    const url = `${PAGE}?k=${b64u(ecdh.getPublicKey())}&n=${n}&lang=${encodeURIComponent(String(lang() || 'en'))}${via === 'zid' ? '&via=zid' : ''}`;
+    const url = `${PAGE}?k=${b64u(ecdh.getPublicKey())}&n=${n}&lang=${encodeURIComponent(String(lang() || 'en'))}${via === 'zid' ? '&via=zid' : '&g=1'}`;
     openExternal(url);
     return url;
   }
@@ -75,7 +82,7 @@ function createBrowserSignin({ crypto, openExternal, lang = () => 'en', now = ()
     if (n !== pending.n) return { ok: false, why: 'bad' };
     const raw = Buffer.from(d, 'base64url');
     if (raw.length < PUB_LEN + IV_LEN + TAG_LEN + 1) return { ok: false, why: 'bad' };
-    let token;
+    let text;
     try {
       const shared = pending.ecdh.computeSecret(raw.subarray(0, PUB_LEN));
       const key = Buffer.from(crypto.hkdfSync('sha256', shared, Buffer.from(n, 'base64url'), INFO, 32));
@@ -84,22 +91,42 @@ function createBrowserSignin({ crypto, openExternal, lang = () => 'en', now = ()
       const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
       decipher.setAAD(Buffer.from(AAD_PREFIX + n, 'utf8'));
       decipher.setAuthTag(raw.subarray(raw.length - TAG_LEN));
-      token = Buffer.concat([decipher.update(body), decipher.final()]).toString('utf8');
+      text = Buffer.concat([decipher.update(body), decipher.final()]).toString('utf8');
     } catch {
       return { ok: false, why: 'bad' };
     }
-    if (token.length > MAX_TOKEN || !TOKEN_RE.test(token)) return { ok: false, why: 'bad' };
+    const got = payloadOf(text);
+    if (!got) return { ok: false, why: 'bad' };
     pending = null;
-    return { ok: true, token };
+    return { ok: true, ...got };
   }
 
   return { start, take, waiting: () => !!pending && now() - pending.at <= TTL_MS };
 }
 
-/** Where Z opens with the new sign-in: Z's own address with ?access_token=, exactly as Google's return reaches Z in a browser. */
-function signedInUrl(startUrl, token) {
+/** What the page sealed: the bare sign-in (older pages, the code) or {"t":sign-in,"g":grant} (0.4.33). { token, grant } or null. */
+function payloadOf(text) {
+  if (typeof text !== 'string' || text.length > MAX_TOKEN + 128) return null;
+  if (TOKEN_RE.test(text)) return text.length <= MAX_TOKEN ? { token: text } : null;
+  let o;
+  try {
+    o = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!o || typeof o !== 'object' || Object.keys(o).length !== 2) return null;
+  const { t: token, g: grant } = o;
+  if (typeof token !== 'string' || token.length > MAX_TOKEN || !TOKEN_RE.test(token)) return null;
+  if (typeof grant !== 'string' || !GRANT_RE.test(grant)) return null;
+  return { token, grant };
+}
+
+/** Where Z opens with the new sign-in: Z's own address with ?access_token= (exactly as Google's return reaches Z in a
+ *  browser) and, when the page left one, ?zid_grant= (Z takes it from the address before any other code). */
+function signedInUrl(startUrl, token, grant = '') {
   const u = new URL(startUrl);
   u.searchParams.set('access_token', token);
+  if (GRANT_RE.test(String(grant || ''))) u.searchParams.set('zid_grant', grant);
   return u.href;
 }
 

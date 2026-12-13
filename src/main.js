@@ -361,7 +361,7 @@ function onSigninLink(link) {
     if (zView && !zView.webContents.isDestroyed()) {
       offline = false;
       clearTimeout(retryTimer);
-      zView.webContents.loadURL(signedInUrl(cfg.START_URL, r.token));
+      zView.webContents.loadURL(signedInUrl(cfg.START_URL, r.token, r.grant));
     }
     return;
   }
