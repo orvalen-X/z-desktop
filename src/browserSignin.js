@@ -24,6 +24,7 @@ const PUB_LEN = 65; // uncompressed P-256 point
 const IV_LEN = 12;
 const TAG_LEN = 16;
 const NONCE_RE = /^[A-Za-z0-9_-]{22}$/;
+const DEV_RE = /^[0-9a-f]{64}$/;
 const TOKEN_RE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const MAX_TOKEN = 4096;
 
@@ -39,13 +40,17 @@ const b64u = (buf) => Buffer.from(buf).toString('base64url');
 function createBrowserSignin({ crypto, openExternal, lang = () => 'en', now = () => Date.now() }) {
   let pending = null;
 
-  /** A new attempt (any earlier one ends) and the page opened in the browser. Returns the page address. */
-  function start(via) {
+  /**
+   * A new attempt (any earlier one ends) and the page opened in the browser. Returns the page address.
+   * dev (Google only, 0.4.33, O 13.12): the Z window's own device hash (its zid_dev), so Z ID's Google on the page
+   * approves this app's device; the email code never carries it (its forged-link risk keeps the approval screen).
+   */
+  function start(via, dev) {
     const ecdh = crypto.createECDH('prime256v1');
     ecdh.generateKeys();
     const n = b64u(crypto.randomBytes(16));
     pending = { ecdh, n, at: now() };
-    const url = `${PAGE}?k=${b64u(ecdh.getPublicKey())}&n=${n}&lang=${encodeURIComponent(String(lang() || 'en'))}${via === 'zid' ? '&via=zid' : ''}`;
+    const url = `${PAGE}?k=${b64u(ecdh.getPublicKey())}&n=${n}&lang=${encodeURIComponent(String(lang() || 'en'))}${via === 'zid' ? '&via=zid' : ''}${via !== 'zid' && DEV_RE.test(String(dev || '')) ? '&dv=' + dev : ''}`;
     openExternal(url);
     return url;
   }

@@ -1,0 +1,34 @@
+{
+  "en": [
+    "Signing in with Google from the app no longer asks to approve this computer: Google confirms it's you"
+  ],
+  "he": [
+    "כניסה עם Google מהאפליקציה כבר לא מבקשת לאשר את המחשב: Google מאשר שזה אתם"
+  ],
+  "es": [
+    "Entrar con Google desde la app ya no pide aprobar este ordenador: Google confirma que eres tú"
+  ],
+  "ar": [
+    "تسجيل الدخول باستخدام Google من التطبيق لم يعد يطلب الموافقة على هذا الحاسوب: Google يؤكد أنك أنت"
+  ],
+  "ru": [
+    "Вход через Google из приложения больше не просит подтвердить этот компьютер: Google подтверждает, что это вы"
+  ],
+  "fixes": {
+    "en": [
+      "If Google is cancelled in the browser, the sign-in page says so and offers to try again"
+    ],
+    "he": [
+      "אם הכניסה עם Google בוטלה בדפדפן, דף הכניסה אומר זאת ומציע לנסות שוב"
+    ],
+    "es": [
+      "Si se cancela Google en el navegador, la página de acceso lo indica y ofrece intentarlo de nuevo"
+    ],
+    "ar": [
+      "إذا أُلغي Google في المتصفح، تخبرك صفحة تسجيل الدخول بذلك وتعرض المحاولة مرة أخرى"
+    ],
+    "ru": [
+      "Если вход через Google отменён в браузере, страница входа сообщит об этом и предложит попробовать снова"
+    ]
+  }
+}
