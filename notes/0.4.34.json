@@ -1,0 +1,34 @@
+{
+  "en": [
+    "Windows: after Google in the browser, one click on \"Continue\" brings you straight back to the app, with no \"Open Z?\" box"
+  ],
+  "he": [
+    "ב-Windows: אחרי Google בדפדפן, לחיצה אחת על \"המשך\" מחזירה ישר לאפליקציה, בלי החלון \"לפתוח את Z?\""
+  ],
+  "es": [
+    "Windows: tras Google en el navegador, un clic en \"Continuar\" te devuelve directo a la app, sin el aviso \"¿Abrir Z?\""
+  ],
+  "ar": [
+    "في Windows: بعد Google في المتصفح، نقرة واحدة على \"متابعة\" تعيدك مباشرة إلى التطبيق، دون نافذة \"فتح Z؟\""
+  ],
+  "ru": [
+    "Windows: после Google в браузере один клик «Продолжить» сразу возвращает в приложение, без окна «Открыть Z?»"
+  ],
+  "fixes": {
+    "en": [
+      "The way back from the browser opens only for your own sign-in, on this computer, and closes right after"
+    ],
+    "he": [
+      "הדרך חזרה מהדפדפן נפתחת רק לכניסה שלכם, במחשב הזה, ונסגרת מיד אחריה"
+    ],
+    "es": [
+      "El regreso desde el navegador solo se abre para tu propio acceso, en este ordenador, y se cierra justo después"
+    ],
+    "ar": [
+      "طريق العودة من المتصفح يُفتح فقط لتسجيل دخولك، على هذا الحاسوب، ويُغلق فورًا بعده"
+    ],
+    "ru": [
+      "Обратный путь из браузера открывается только для вашего входа, на этом компьютере, и сразу закрывается"
+    ]
+  }
+}

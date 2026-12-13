@@ -20,7 +20,7 @@ const test = (name, fn) => {
   }
 };
 
-for (const f of ['src/main.js', 'src/preload.js', 'src/config.js', 'src/i18n.js', 'src/permissions.js', 'src/updates.js', 'src/autostart.js', 'src/displays.js', 'src/navGuard.js', 'src/surfaces.js', 'src/desks.js', 'src/winKeys.js', 'src/errorLog.js', 'src/setuphold.js', 'src/handover.js', 'src/browserSignin.js', 'src/screenPick.js']) {
+for (const f of ['src/main.js', 'src/preload.js', 'src/config.js', 'src/i18n.js', 'src/permissions.js', 'src/updates.js', 'src/autostart.js', 'src/displays.js', 'src/navGuard.js', 'src/surfaces.js', 'src/desks.js', 'src/winKeys.js', 'src/errorLog.js', 'src/setuphold.js', 'src/handover.js', 'src/browserSignin.js', 'src/loopback.js', 'src/screenPick.js']) {
   test(`syntax ${f}`, () => execFileSync(process.execPath, ['--check', f]));
 }
 
@@ -1421,6 +1421,116 @@ test('Z ID in the window (S1d, O 08.12): a sign-in started on Z keeps its SSO ch
     const pkgj = JSON.parse(readFileSyncSafe('package.json'));
     assert.deepEqual(pkgj.build.protocols, [{ name: 'Z sign-in', schemes: [bs.SCHEME] }]);
     assert.ok(readFileSyncSafe('build/installer.nsh').includes('Software\\Classes\\me.orvalen.z'));
+  });
+}
+
+// ---------- the way back over 127.0.0.1, no browser box (0.4.34, O 13.12) ----------
+{
+  const http = require('node:http');
+  const lb = require('../src/loopback.js');
+  const bs = require('../src/browserSignin.js');
+  // a raw request, so the checks can send any method, path and Host header
+  const ask = (port, path, { method = 'GET', host = `127.0.0.1:${port}` } = {}) =>
+    new Promise((resolve, reject) => {
+      const rq = http.request({ host: '127.0.0.1', port, path, method, headers: { host }, agent: false }, (res) => {
+        let body = '';
+        res.on('data', (c) => (body += c));
+        res.on('end', () => resolve({ code: res.statusCode, headers: res.headers, body }));
+      });
+      rq.on('error', reject);
+      rq.end();
+    });
+  const make = (answer = () => ({ ok: true })) => {
+    const links = [];
+    const l = lb.createLoopback({ http, scheme: bs.SCHEME, onLink: (x) => (links.push(x), answer(x)), page: (k) => `<p>${k}</p>` });
+    return { l, links };
+  };
+  const N = 'A'.repeat(22);
+  test('loopback: 127.0.0.1 only; one exact GET hands the same n and d to take(), answers a static page, then closes', async () => {
+    const { l, links } = make();
+    const port = await l.open();
+    assert.ok(port > 0 && l.port() === port);
+    const r = await ask(port, `${lb.PATH}?n=${N}&d=abc_-123`);
+    assert.equal(r.code, 200);
+    assert.equal(r.body, '<p>done</p>');
+    assert.deepEqual(links, [`${bs.SCHEME}://signin?n=${N}&d=abc_-123`]);
+    assert.equal(r.headers['access-control-allow-origin'], undefined, 'no CORS');
+    assert.match(r.headers['content-security-policy'], /default-src 'none'/);
+    assert.ok(!/script-src/.test(r.headers['content-security-policy']), 'no script allowed');
+    assert.equal(r.headers['cache-control'], 'no-store');
+    assert.equal(r.headers['referrer-policy'], 'no-referrer');
+    assert.equal(l.port(), 0, 'closed after the address was taken');
+    await assert.rejects(ask(port, `${lb.PATH}?n=${N}&d=x`), 'nothing listens any more');
+    const src = readFileSyncSafe('src/loopback.js');
+    assert.ok(src.includes("server.listen(0, HOST, ") && src.includes("const HOST = '127.0.0.1';"), 'loopback address only, port from the system');
+  });
+  test('loopback: other methods, paths, Host headers (DNS rebinding) or extra fields get 404 and the real attempt stays', async () => {
+    const { l, links } = make();
+    const port = await l.open();
+    for (const [path, o] of [
+      [`${lb.PATH}?n=${N}&d=x`, { method: 'POST' }],
+      [`${lb.PATH}?n=${N}&d=x`, { host: `evil.example:${port}` }],
+      [`${lb.PATH}?n=${N}&d=x`, { host: `localhost:${port}` }],
+      [`${lb.PATH}?n=${N}&d=x`, { host: '127.0.0.1' }],
+      ['/favicon.ico', {}],
+      [`${lb.PATH}/x?n=${N}&d=x`, {}],
+      [`${lb.PATH}?n=${N}&d=x&n=B`, {}],
+      [`${lb.PATH}?d=x&n=${N}`, {}],
+      [`${lb.PATH}?n=${N}&d=x&e=1`, {}],
+      [`${lb.PATH}?n=${N}&d=${'x'.repeat(9000)}`, {}],
+    ]) {
+      const r = await ask(port, path, o);
+      assert.equal(r.code, 404, `${o.method || 'GET'} ${path.slice(0, 40)} ${o.host || ''}`);
+    }
+    assert.equal(links.length, 0, 'none reached take()');
+    assert.equal(l.port(), port, 'still listening');
+    l.close();
+  });
+  test('loopback: a forged or foreign address (take says bad) gets 404 and the listener stays; no attempt left closes it', async () => {
+    let why = 'bad';
+    const { l } = make(() => ({ ok: false, why }));
+    const port = await l.open();
+    assert.equal((await ask(port, `${lb.PATH}?n=${N}&d=x`)).code, 404);
+    assert.equal(l.port(), port);
+    why = 'expired';
+    const r = await ask(port, `${lb.PATH}?n=${N}&d=x`);
+    assert.equal(r.code, 410);
+    assert.equal(r.body, '<p>again</p>');
+    assert.equal(l.port(), 0);
+  });
+  test('loopback: a new press closes the earlier listener; the attempt\'s time closes it too', async () => {
+    const { l } = make();
+    const a = await l.open();
+    const b = await l.open();
+    assert.notEqual(a, b);
+    await assert.rejects(ask(a, `${lb.PATH}?n=${N}&d=x`));
+    l.close();
+    const t = lb.createLoopback({ http, scheme: bs.SCHEME, onLink: () => ({ ok: true }), page: () => '', ttl: 20 });
+    const c = await t.open();
+    await new Promise((r) => setTimeout(r, 60));
+    assert.equal(t.port(), 0);
+    await assert.rejects(ask(c, `${lb.PATH}?n=${N}&d=x`));
+    assert.equal(lb.TTL_MS, bs.TTL_MS, 'lives as long as the attempt');
+  });
+  test('loopback: the page gets &lp only for a real port; main opens the listener before the browser, falls back without it', () => {
+    const opened = [];
+    const b = bs.createBrowserSignin({ crypto: require('node:crypto'), openExternal: (u) => opened.push(u) });
+    b.start(undefined, 51234);
+    assert.equal(new URL(opened.at(-1)).searchParams.get('lp'), '51234');
+    b.start('zid', 51234);
+    assert.equal(new URL(opened.at(-1)).searchParams.get('lp'), '51234', 'the code returns the same way');
+    for (const bad of [undefined, 0, 80, 70000, '5000', 1.5]) {
+      b.start(undefined, bad);
+      assert.equal(new URL(opened.at(-1)).searchParams.get('lp'), null, String(bad));
+    }
+    const main = readFileSyncSafe('src/main.js');
+    assert.ok(main.includes('  loopback.open().then(\n    (port) => signin.start(via, port),'), 'listener first, then the page');
+    assert.ok(main.includes("const LOOPBACK_ON = process.platform === 'win32';") && main.includes('  if (!LOOPBACK_ON) return signin.start(via);\n  loopback.open()'), 'Windows only: elsewhere other accounts can read the browser command line (Audit-2 S1)');
+    assert.ok(/console\.warn\('\[z-desktop\] sign-in listener not opened'[^\n]*\n\s*signin\.start\(via\);/.test(main), 'no listener: the z:// address as before');
+    assert.ok(main.includes("  if (r.why !== 'bad') loopback.close();"), 'taken through either way: the listener closes');
+    assert.ok(main.includes('  startSignin(via === \'zid\' ? \'zid\' : undefined);'));
+    const page = lb.pageHtml({ lang: 'he', dir: 'rtl', title: 'a<b', body: '"x"' });
+    assert.ok(page.includes('dir="rtl"') && page.includes('a&lt;b') && page.includes('&quot;x&quot;') && !/<script/i.test(page));
   });
 }
 
