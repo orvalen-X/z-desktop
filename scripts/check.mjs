@@ -1333,19 +1333,33 @@ test('Z ID in the window (S1d, O 08.12): a sign-in started on Z keeps its SSO ch
     b.start('other');
     assert.equal(new URL(opened.at(-1)).searchParams.get('via'), null);
   });
-  test('browser sign-in: Google carries the window\'s device hash (&dv), the email code never does', () => {
+  test('browser sign-in: Google asks the page for a grant (&g=1), the email code never does; no device id', () => {
     const { b, opened } = make();
-    const dv = 'a'.repeat(64);
-    b.start(undefined, dv);
-    assert.equal(new URL(opened.at(-1)).searchParams.get('dv'), dv);
-    b.start('zid', dv);
-    assert.equal(new URL(opened.at(-1)).searchParams.get('dv'), null, 'never with the code');
-    b.start(undefined, 'A'.repeat(64));
-    assert.equal(new URL(opened.at(-1)).searchParams.get('dv'), null, 'only lowercase hex');
-    b.start(undefined, 'a'.repeat(63) + '&x=1');
-    assert.equal(new URL(opened.at(-1)).searchParams.get('dv'), null, 'nothing else rides along');
     b.start();
-    assert.equal(new URL(opened.at(-1)).searchParams.get('dv'), null);
+    const u = new URL(opened.at(-1));
+    assert.equal(u.searchParams.get('g'), '1');
+    assert.equal(u.searchParams.get('dv'), null, 'no device id in the address');
+    b.start('zid');
+    assert.equal(new URL(opened.at(-1)).searchParams.get('g'), null, 'never with the code');
+  });
+  test('browser sign-in: a sealed {t,g} opens to the sign-in and the grant; Z gets ?zid_grant', async () => {
+    const { b, go } = make();
+    const G = 'G'.repeat(20) + '_-' + 'g'.repeat(21);
+    let { k, n } = go();
+    let r = b.take(link(n, await seal(k, n, JSON.stringify({ t: TOKEN, g: G }))));
+    assert.deepEqual(r, { ok: true, token: TOKEN, grant: G });
+    const url = new URL(bs.signedInUrl('https://orvalen.me/', r.token, r.grant));
+    assert.equal(url.searchParams.get('access_token'), TOKEN);
+    assert.equal(url.searchParams.get('zid_grant'), G);
+    ({ k, n } = go());
+    r = b.take(link(n, await seal(k, n, TOKEN)));
+    assert.deepEqual(r, { ok: true, token: TOKEN }, 'older pages: the bare sign-in (no grant)');
+    assert.equal(new URL(bs.signedInUrl('https://orvalen.me/', r.token, r.grant)).searchParams.get('zid_grant'), null);
+    assert.equal(new URL(bs.signedInUrl('https://orvalen.me/', TOKEN, 'bad&x=1')).searchParams.get('zid_grant'), null, 'only a well-formed grant');
+    for (const bad of [{ t: TOKEN, g: 'short' }, { t: TOKEN, g: G, x: 1 }, { t: 'not-a-token', g: G }, { g: G }, { t: TOKEN, g: 5 }, [TOKEN, G]]) {
+      ({ k, n } = go());
+      assert.equal(b.take(link(n, await seal(k, n, JSON.stringify(bad)))).ok, false, 'refused: ' + JSON.stringify(bad));
+    }
   });
   test('browser sign-in: the page opens with a one-time public key, a nonce and the language', () => {
     const { go } = make();
