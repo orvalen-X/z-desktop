@@ -27,6 +27,7 @@ const { createWinKeys, isLeaveFullscreen } = require('./winKeys');
 const { createErrorLog } = require('./errorLog');
 const { createScreenPick, pickAction } = require('./screenPick');
 const { SCHEME: SIGNIN_SCHEME, createBrowserSignin, linkOf: signinLinkOf, signedInUrl } = require('./browserSignin');
+const { createLoopback, pageHtml: loopbackPage } = require('./loopback');
 const pkg = require('../package.json');
 
 // One Z per computer: a second launch focuses the running one.
@@ -345,13 +346,37 @@ function onGoogle(wc, url, via) {
   const at = Date.now();
   if (at - googleAt < GOOGLE_AGAIN_MS) return;
   googleAt = at;
-  signin.start(via === 'zid' ? 'zid' : undefined);
+  startSignin(via === 'zid' ? 'zid' : undefined);
+}
+
+// 0.4.34 (O 13.12): the attempt's own listener on 127.0.0.1 first, so the page can return there after the person's click
+// (no browser "Open Z?" box). No listener (the port refused): the page keeps the me.orvalen.z:// address, as before.
+const loopback = createLoopback({
+  http: require('node:http'),
+  scheme: SIGNIN_SCHEME,
+  onLink: (link) => onSigninLink(link),
+  page: (kind) => {
+    const s = t();
+    return loopbackPage({ lang: lang(), dir: s.dir, title: kind === 'done' ? s.signinBackTitle : s.googleTitle, body: kind === 'done' ? s.signinBackBody : s.googleAgain });
+  },
+});
+
+function startSignin(via) {
+  loopback.open().then(
+    (port) => signin.start(via, port),
+    (e) => {
+      if (e && e.message === 'replaced') return; // a newer press already started its own attempt
+      console.warn('[z-desktop] sign-in listener not opened', e && e.message);
+      signin.start(via);
+    },
+  );
 }
 
 // The address the browser page opened (me.orvalen.z://signin?...): Z opens signed in, exactly like Google's return in a
 // browser. Not ours or forged: nothing happens. Too late, or the app restarted in between: a short note to press again.
 function onSigninLink(link) {
   const r = signin.take(link);
+  if (r.why !== 'bad') loopback.close(); // taken, or no attempt waits any more: the listener has nothing left to wait for
   if (r.ok) {
     if (win && !win.isDestroyed()) {
       if (win.isMinimized()) win.restore();
@@ -363,11 +388,15 @@ function onSigninLink(link) {
       clearTimeout(retryTimer);
       zView.webContents.loadURL(signedInUrl(cfg.START_URL, r.token, r.grant));
     }
-    return;
+    return r;
   }
-  if (r.why === 'bad') return console.warn('[z-desktop] sign-in link refused');
+  if (r.why === 'bad') {
+    console.warn('[z-desktop] sign-in link refused');
+    return r;
+  }
   const s = t();
   showBox(win, { type: 'info', title: s.googleTitle, message: s.googleTitle, detail: s.googleAgain, buttons: [s.ok], defaultId: 0, cancelId: 0 });
+  return r;
 }
 
 // The system sends me.orvalen.z:// addresses to this app. Packaged builds also declare it (package.json "protocols":

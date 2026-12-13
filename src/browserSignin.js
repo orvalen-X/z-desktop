@@ -46,13 +46,15 @@ const b64u = (buf) => Buffer.from(buf).toString('base64url');
 function createBrowserSignin({ crypto, openExternal, lang = () => 'en', now = () => Date.now() }) {
   let pending = null;
 
-  /** A new attempt (any earlier one ends) and the page opened in the browser. Returns the page address. */
-  function start(via) {
+  /** A new attempt (any earlier one ends) and the page opened in the browser. Returns the page address.
+   *  lp: the port of this attempt's loopback listener (loopback.js, 0.4.34); the page then returns over 127.0.0.1 after
+   *  the person's click instead of the me.orvalen.z:// address (no browser box). */
+  function start(via, lp) {
     const ecdh = crypto.createECDH('prime256v1');
     ecdh.generateKeys();
     const n = b64u(crypto.randomBytes(16));
     pending = { ecdh, n, at: now() };
-    const url = `${PAGE}?k=${b64u(ecdh.getPublicKey())}&n=${n}&lang=${encodeURIComponent(String(lang() || 'en'))}${via === 'zid' ? '&via=zid' : '&g=1'}`;
+    const url = `${PAGE}?k=${b64u(ecdh.getPublicKey())}&n=${n}&lang=${encodeURIComponent(String(lang() || 'en'))}${via === 'zid' ? '&via=zid' : '&g=1'}${Number.isInteger(lp) && lp >= 1024 && lp <= 65535 ? `&lp=${lp}` : ''}`;
     openExternal(url);
     return url;
   }
