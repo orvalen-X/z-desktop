@@ -1,0 +1,34 @@
+{
+  "en": [
+    "Behind the scenes: steadier updates"
+  ],
+  "he": [
+    "מאחורי הקלעים: עדכונים יציבים יותר"
+  ],
+  "es": [
+    "Entre bastidores: actualizaciones más estables"
+  ],
+  "ar": [
+    "خلف الكواليس: تحديثات أكثر ثباتًا"
+  ],
+  "ru": [
+    "За кулисами: более стабильные обновления"
+  ],
+  "fixes": {
+    "en": [
+      "An error box no longer appears after an update installs (the old version's timer outlived its window)"
+    ],
+    "he": [
+      "חלון שגיאה כבר לא קופץ אחרי התקנת עדכון (שעון של הגרסה הקודמת נשאר פעיל אחרי שהחלון נסגר)"
+    ],
+    "es": [
+      "Ya no aparece un aviso de error tras instalar una actualización (un temporizador seguía activo sin ventana)"
+    ],
+    "ar": [
+      "لم تعد تظهر نافذة خطأ بعد تثبيت تحديث (مؤقت بقي نشطًا بعد إغلاق النافذة)"
+    ],
+    "ru": [
+      "После установки обновления больше не появляется окно ошибки (таймер оставался активным без окна)"
+    ]
+  }
+}

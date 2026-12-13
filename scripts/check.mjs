@@ -1534,6 +1534,14 @@ test('Z ID in the window (S1d, O 08.12): a sign-in started on Z keeps its SSO ch
   });
 }
 
+// ---------- no timer reaches into a closed window (0.4.35, O 13.12: crash box after 0.4.33 → 0.4.34) ----------
+test('update: the stall watch stops once the install takes over and when the window closes; loadZ needs a live view', () => {
+  const main = readFileSyncSafe('src/main.js');
+  assert.ok(main.includes('function loadZ() {\n  // a late timer') && main.includes("  if (!zView || zView.webContents.isDestroyed()) return;\n  offline = false;"), 'loadZ guards a closed window');
+  assert.ok(main.includes('    if (Number(pct) < 100) updateStall = setTimeout(giveUp, UPDATE_STALL_MS);'), 'no stall watch after 100');
+  assert.ok(/win\.on\('closed', \(\) => \{[\s\S]*?clearTimeout\(retryTimer\);\n    clearTimeout\(updateStall\);\n  \}\);/.test(main), 'window closed: no stall watch');
+});
+
 // ---------- the update screen at start (O 28.11) ----------
 test('update screen: only its own page and two words act; everything about it is stopped', () => {
   const { createNavigationGuard, updateAction, isPageFile } = require('../src/navGuard.js');
