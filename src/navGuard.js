@@ -66,7 +66,7 @@ function updatedAction(url, updatedFile, platform) {
 // keeps its own 15-minute flow; a slow person there simply finishes in the browser on the next start).
 const ZID_CHAIN_MS = 15 * 60 * 1000;
 
-function createNavigationGuard({ cfg, offlineUrl, openOutside, onGoogle, onZidStray, updateFile, onUpdateAction, zidInWindow = false, now = Date.now }) {
+function createNavigationGuard({ cfg, offlineUrl, openOutside, onGoogle, onZidStray, onChainLost, updateFile, onUpdateAction, zidInWindow = false, now = Date.now }) {
   let zidUntil = 0;
   return function onNavigate(event, url) {
     if (event && event.isMainFrame === false) return;
@@ -98,13 +98,18 @@ function createNavigationGuard({ cfg, offlineUrl, openOutside, onGoogle, onZidSt
       return;
     }
     // a Z ID chain that strays: an address carrying a sign-in secret is dropped, never handed to the browser (Audit-2 N2)
+    // 0.4.36 (O 16.12): a chain that ends here left Z's page on its sign-in ending (an empty window over the desktop);
+    // the window then loads Z again, which opens on its sign-in card
+    const lost = zidUntil > now() && typeof onChainLost === 'function';
     if (zidUntil && /[?&#](access_token|code|id_token)=/.test(String(url))) {
       zidUntil = 0;
       event.preventDefault();
+      if (lost) onChainLost();
       return;
     }
     zidUntil = 0;
     event.preventDefault();
+    if (lost) onChainLost();
     // sign-in unify L2b (0.4.31): a Z ID address outside a chain this window keeps (another Z window, a chain that ran
     // out) never opens Z ID's own page in the browser, where it signed in the browser's Z instead of the app (door 5).
     // It is dropped and the person is sent to Z's own window, where the card signs in. Only a sign-in start counts

@@ -1,0 +1,39 @@
+{
+  "en": [
+    "Signing in with an email code stays inside Z"
+  ],
+  "he": [
+    "כניסה עם קוד במייל נשארת בתוך Z"
+  ],
+  "es": [
+    "Iniciar sesión con un código por correo se queda dentro de Z"
+  ],
+  "ar": [
+    "تسجيل الدخول برمز البريد يبقى داخل Z"
+  ],
+  "ru": [
+    "Вход по коду из письма остаётся внутри Z"
+  ],
+  "fixes": {
+    "en": [
+      "After the email code, the sign-in no longer jumps to the browser and asks for a second code",
+      "A sign-in that can't finish no longer leaves an empty window: Z opens its sign-in again"
+    ],
+    "he": [
+      "אחרי הקוד מהמייל, הכניסה כבר לא קופצת לדפדפן ומבקשת קוד שני",
+      "כניסה שלא הושלמה כבר לא משאירה חלון ריק: Z פותח שוב את מסך הכניסה"
+    ],
+    "es": [
+      "Tras el código del correo, el inicio de sesión ya no salta al navegador ni pide un segundo código",
+      "Un inicio de sesión que no termina ya no deja una ventana vacía: Z vuelve a abrir su inicio de sesión"
+    ],
+    "ar": [
+      "بعد رمز البريد، لم يعد تسجيل الدخول ينتقل إلى المتصفح ويطلب رمزًا ثانيًا",
+      "تسجيل الدخول الذي لا يكتمل لم يعد يترك نافذة فارغة: يفتح Z شاشة الدخول من جديد"
+    ],
+    "ru": [
+      "После кода из письма вход больше не уходит в браузер и не просит второй код",
+      "Незавершённый вход больше не оставляет пустое окно: Z снова открывает вход"
+    ]
+  }
+}

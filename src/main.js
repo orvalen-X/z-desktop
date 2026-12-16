@@ -429,6 +429,7 @@ function guardContents(wc) {
     openOutside,
     onGoogle: (url, via) => onGoogle(wc, url, via),
     onZidStray: (url) => onZidStray(wc, url),
+    onChainLost: () => (zView && wc === zView.webContents ? setTimeout(loadZ, 0) : undefined),
     updateFile: UPDATE_FILE,
     onUpdateAction: (what) => (zView && wc === zView.webContents ? onUpdateScreen(what) : undefined),
     // Z ID S1d: only Z's own view keeps a Z ID sign-in chain in its window (other Z windows hand it to the browser)

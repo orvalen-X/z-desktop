@@ -1259,6 +1259,13 @@ test('Z ID in the window (S1d, O 08.12): a sign-in started on Z keeps its SSO ch
   assert.equal(run(g, 'https://id.orvalen.me/pre/verify'), false);
   assert.equal(run(g, CB), false);
   assert.equal(run(g, `https://z-os.base44.app/api/apps/${id}/auth/sso/callback`), false);
+  // 0.4.36 (O 16.12): Base44's start on Z's address answers 307 to the same start on app.base44.com: still the chain
+  run(g, START);
+  assert.equal(run(g, `https://app.base44.com/api/apps/${id}/auth/sso/login?app_id=${id}&from_url=x`), false);
+  assert.equal(run(g, AUTH), false);
+  assert.equal(run(g, CB), false);
+  // outside a chain that start is a stray (dropped, never the browser)
+  assert.ok(cfg.isZidStrayUrl(`https://app.base44.com/api/apps/${id}/auth/sso/login?app_id=${id}`));
   // anything else during the chain goes to the browser and closes it
   assert.equal(run(g, 'https://evil.example/phish'), true);
   assert.equal(run(g, AUTH), true);
@@ -1271,6 +1278,24 @@ test('Z ID in the window (S1d, O 08.12): a sign-in started on Z keeps its SSO ch
   run(g, START);
   assert.equal(run(g, 'https://orvalen.me/?access_token=x'), false);
   assert.equal(run(g, CB), true);
+  // 0.4.36 (O 16.12): a chain that ends on an address that leaves the window tells main (Z's view loads Z again: no
+  // empty window left on the sign-in ending); a navigation with no chain does not
+  {
+    let lost = 0;
+    const gl = createNavigationGuard({ cfg, offlineUrl: 'file:///z/offline.html', openOutside: () => {}, onGoogle: () => {}, onChainLost: () => { lost += 1; }, zidInWindow: () => true, now: () => t });
+    assert.equal(run(gl, 'https://example.com/'), true);
+    assert.equal(lost, 0);
+    run(gl, START);
+    assert.equal(run(gl, 'https://evil.example/phish'), true);
+    assert.equal(lost, 1);
+    run(gl, START);
+    assert.equal(run(gl, 'https://evil.example/cb?code=abc'), true);
+    assert.equal(lost, 2);
+    run(gl, START);
+    assert.equal(run(gl, 'https://orvalen.me/?access_token=x'), false);
+    assert.equal(lost, 2);
+    assert.ok(/onChainLost: \(\) => \(zView && wc === zView\.webContents \? setTimeout\(loadZ, 0\) : undefined\)/.test(readFileSyncSafe('src/main.js')));
+  }
   // the chain expires (15 minutes)
   run(g, START); t += 15 * 60 * 1000 + 1;
   assert.equal(run(g, AUTH), true);
@@ -1278,7 +1303,7 @@ test('Z ID in the window (S1d, O 08.12): a sign-in started on Z keeps its SSO ch
   const other = mk(() => false);
   assert.equal(run(other, START), true);
   assert.equal(vias.at(-1), 'zid');
-  for (const u of [`http://id.orvalen.me/authorize`, `https://id.orvalen.me:8443/authorize`, `https://app.base44.com/api/apps/${id}/auth/sso/login`, `https://app.base44.com/api/apps/${id}/entities/x`, `https://evil.base44.com/api/apps/${id}/auth/sso/callback`, `https://orvalen.me.evil.example/api/apps/${id}/auth/sso/callback`])
+  for (const u of [`http://id.orvalen.me/authorize`, `https://id.orvalen.me:8443/authorize`, `https://app.base44.com/api/apps/${id}/auth/sso/logout`, `https://app.base44.com/api/apps/${id}/entities/x`, `https://evil.base44.com/api/apps/${id}/auth/sso/callback`, `https://orvalen.me.evil.example/api/apps/${id}/auth/sso/callback`])
     assert.ok(!cfg.isZidChainUrl(u), u);
   const main = readFileSyncSafe('src/main.js');
   assert.ok(/zidInWindow: \(\) => !!\(zView && wc === zView\.webContents\)/.test(main));
