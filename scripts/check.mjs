@@ -2543,6 +2543,19 @@ test('screen share: the session uses the picker, the system picker on new Macs, 
     p.request('https://app.example/', 'display-capture', { mediaTypes: ['video'], isMainFrame: false }, 'https://orvalen.me/').then((v) => assert.equal(v, false)),
   ]);
 });
+test('window keys: F11 and Ctrl+Alt+Esc on every view of Z, and a closed card gives the keyboard back (O 16.12)', () => {
+  const main = require('node:fs').readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  // every WebContentsView of Z's window hears the window's keys (a card or the bar may hold the keyboard)
+  const views = main.match(/new WebContentsView\(/g).length;
+  assert.equal(views, 5, 'zView, barView, the notice, the updated card, boot views');
+  for (const v of ['zView.webContents', 'barView.webContents', 'noticeView.webContents', 'updatedView.webContents', 'v.webContents']) {
+    assert.ok(main.includes(`bindWindowKeys(${v});`), v);
+  }
+  assert.ok(/onCreate: \(w\) => bindWindowKeys\(w\.webContents\),/.test(main), 'extra displays too');
+  assert.equal((main.match(/key === 'F11'/g) || []).length, 1, 'one place for F11');
+  assert.ok(/function hideNotice\(\) \{[\s\S]{0,200}if \(!v\) return;\n\s+keyboardBackToZ\(v\);/.test(main));
+  assert.ok(/function hideUpdated\(\) \{[\s\S]{0,200}if \(!v\) return;\n\s+keyboardBackToZ\(v\);/.test(main));
+});
 await Promise.all(pending);
 if (failed) {
   console.log(`\n${failed} failed`);
