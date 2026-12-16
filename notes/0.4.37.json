@@ -1,0 +1,34 @@
+{
+  "en": [
+    "F11 always switches full screen in Z"
+  ],
+  "he": [
+    "F11 תמיד מעביר את Z למסך מלא ובחזרה"
+  ],
+  "es": [
+    "F11 siempre activa y desactiva la pantalla completa en Z"
+  ],
+  "ar": [
+    "F11 يبدّل دائمًا وضع ملء الشاشة في Z"
+  ],
+  "ru": [
+    "F11 всегда переключает полноэкранный режим в Z"
+  ],
+  "fixes": {
+    "en": [
+      "After an update card, F11 and Ctrl+Alt+Esc no longer stop working until you click inside Z"
+    ],
+    "he": [
+      "אחרי כרטיס עדכון, F11 ו-Ctrl+Alt+Esc כבר לא מפסיקים לעבוד עד שלוחצים בתוך Z"
+    ],
+    "es": [
+      "Tras una tarjeta de actualización, F11 y Ctrl+Alt+Esc ya no dejan de funcionar hasta hacer clic dentro de Z"
+    ],
+    "ar": [
+      "بعد بطاقة التحديث، لم يعد F11 و Ctrl+Alt+Esc يتوقفان عن العمل حتى تنقر داخل Z"
+    ],
+    "ru": [
+      "После карточки обновления F11 и Ctrl+Alt+Esc больше не перестают работать, пока не щёлкнешь внутри Z"
+    ]
+  }
+}

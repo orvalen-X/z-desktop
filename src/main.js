@@ -844,6 +844,7 @@ function hideNotice() {
   noticeView = null;
   noticeH = 0;
   if (!v) return;
+  keyboardBackToZ(v);
   try {
     if (win && !win.isDestroyed()) win.contentView.removeChildView(v);
     if (!v.webContents.isDestroyed()) v.webContents.close();
@@ -865,6 +866,7 @@ function makeNotice() {
   const s = t();
   noticeView = new WebContentsView({ webPreferences: secureWebPreferences(false) });
   noticeView.setBackgroundColor('#00000000');
+  bindWindowKeys(noticeView.webContents);
   noticeView.setVisible(false); // until the card tells its height
   const wc = noticeView.webContents;
   wc.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -951,6 +953,7 @@ function hideUpdated() {
   updatedView = null;
   updatedReady = false;
   if (!v) return;
+  keyboardBackToZ(v);
   try {
     if (win && !win.isDestroyed()) win.contentView.removeChildView(v);
     if (!v.webContents.isDestroyed()) v.webContents.close();
@@ -975,6 +978,7 @@ function makeUpdated() {
   }
   updatedView = new WebContentsView({ webPreferences: secureWebPreferences(false) });
   updatedView.setBackgroundColor('#00000000');
+  bindWindowKeys(updatedView.webContents);
   updatedView.setVisible(false); // until its page has loaded
   const wc = updatedView.webContents;
   wc.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -1240,6 +1244,32 @@ function toggleFullscreen() {
   return setFullscreen(!isFullscreen());
 }
 
+// The window's own keys, F11 and Ctrl+Alt+Esc, on every view of Z's windows, not only on Z's page (O 16.12: F11 stopped
+// working). A card over Z (the update notice, "Z was updated") or the window bar can hold the keyboard; before, only
+// Z's page heard the keys, so while a card or the bar had it F11 did nothing.
+function bindWindowKeys(wc) {
+  wc.on('before-input-event', (event, input) => {
+    if (input.type === 'keyDown' && input.key === 'F11' && !input.alt && !input.control && !input.meta) {
+      event.preventDefault();
+      toggleFullscreen();
+    } else if (leaveFullscreenKey(input)) {
+      event.preventDefault();
+      setFullscreen(false);
+    }
+  });
+}
+
+// A card that goes away while it holds the keyboard gives it back to Z's page (a lock that hides the card, a load):
+// before, the keyboard stayed with a closed view and no key reached Z until a click.
+function keyboardBackToZ(v) {
+  try {
+    if (!v || v.webContents.isDestroyed() || !v.webContents.isFocused()) return;
+    if (zView && !zView.webContents.isDestroyed() && win && !win.isDestroyed() && win.isFocused()) zView.webContents.focus();
+  } catch {
+    /* the window is closing */
+  }
+}
+
 // Span mode: Z's window covers every display (or every work area out of full screen) and follows display changes.
 let span = null;
 
@@ -1282,6 +1312,7 @@ function placeBootViews(rects) {
     const v = new WebContentsView({ webPreferences: secureWebPreferences(false) });
     v.setBackgroundColor('#121316');
     v.webContents.on('will-navigate', (event) => event.preventDefault());
+    bindWindowKeys(v.webContents);
     v.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     v.webContents.loadFile(BOOT_FILE);
     win.contentView.addChildView(v);
@@ -1687,15 +1718,8 @@ function createWindow() {
   });
 
   // F11 everywhere (and Ctrl+Cmd+F on Mac through the menu) switches full screen.
-  zView.webContents.on('before-input-event', (event, input) => {
-    if (input.type === 'keyDown' && input.key === 'F11' && !input.alt && !input.control && !input.meta) {
-      event.preventDefault();
-      toggleFullscreen();
-    } else if (leaveFullscreenKey(input)) {
-      event.preventDefault();
-      setFullscreen(false);
-    }
-  });
+  bindWindowKeys(zView.webContents);
+  bindWindowKeys(barView.webContents);
 
   zView.webContents.on('did-fail-load', (event, code, desc, url, isMainFrame) => {
     // -3 = a navigation was replaced by another one: not a failure.
@@ -1874,16 +1898,7 @@ function startExtend() {
     userAgent: userAgent(),
     mainDisplayId,
     // F11 on any display switches full screen for all of them (Z's own window leads).
-    onCreate: (w) =>
-      w.webContents.on('before-input-event', (event, input) => {
-        if (input.type === 'keyDown' && input.key === 'F11' && !input.alt && !input.control && !input.meta) {
-          event.preventDefault();
-          toggleFullscreen();
-        } else if (leaveFullscreenKey(input)) {
-          event.preventDefault();
-          setFullscreen(false);
-        }
-      }),
+    onCreate: (w) => bindWindowKeys(w.webContents),
   });
 }
 
