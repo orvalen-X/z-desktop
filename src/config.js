@@ -61,7 +61,9 @@ function isZidSignIn(url) {
 const ZID_HOST = 'id.orvalen.me';
 const ZID_SSO_PATH = /^\/api\/apps\/[a-f0-9]{24}\/auth\/sso(\/[a-z]+)?$/;
 const ZID_CALLBACK_HOST = 'app.base44.com';
-const ZID_CALLBACK_PATH = /^\/api\/apps\/[a-f0-9]{24}\/auth\/sso\/callback$/;
+// Base44's SSO start on Z's address now answers 307 to the same start on app.base44.com (seen 16.12: a code typed in the
+// app went to the browser from there, which asked for a second code), so its start is part of the chain too.
+const ZID_CALLBACK_PATH = /^\/api\/apps\/[a-f0-9]{24}\/auth\/sso\/(login|callback)$/;
 
 function isZidChainUrl(url) {
   const u = parse(url);
