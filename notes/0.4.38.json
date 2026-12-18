@@ -1,0 +1,34 @@
+{
+  "en": [
+    "Mouse games inside Z keep the cursor in their window"
+  ],
+  "he": [
+    "משחקי עכבר בתוך Z שומרים את הסמן בתוך החלון שלהם"
+  ],
+  "es": [
+    "Los juegos con ratón dentro de Z mantienen el cursor en su ventana"
+  ],
+  "ar": [
+    "ألعاب الفأرة داخل Z تُبقي المؤشر داخل نافذتها"
+  ],
+  "ru": [
+    "Игры с мышью в Z удерживают курсор в своём окне"
+  ],
+  "fixes": {
+    "en": [
+      "A mouse game no longer loses the cursor when it reaches the edge of its window"
+    ],
+    "he": [
+      "משחק עכבר כבר לא מאבד את הסמן כשהוא מגיע לקצה החלון"
+    ],
+    "es": [
+      "Un juego con ratón ya no pierde el cursor al llegar al borde de su ventana"
+    ],
+    "ar": [
+      "لم تعد لعبة الفأرة تفقد المؤشر عند وصوله إلى حافة نافذتها"
+    ],
+    "ru": [
+      "Игра с мышью больше не теряет курсор у края своего окна"
+    ]
+  }
+}

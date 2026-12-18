@@ -2096,6 +2096,21 @@ test('update notice: words in five languages; the name reads "Z - DNA · 0.4.9"'
     assert.equal(perms.check('https://evil.example/', 'keyboardLock'), false, 'any other page');
     assert.equal(perms.check('https://x.workers.dev/', 'keyboardLock', {}, 'https://orvalen.me/'), false, 'an app frame inside Z');
   });
+  test('pointer lock: a game frame inside Z keeps the mouse; a frame on another top page and other quiet asks stay refused (O 18.12)', async () => {
+    const { FRAME_QUIET, createPermissions } = require('../src/permissions.js');
+    assert.deepEqual([...FRAME_QUIET], ['pointerLock'], 'only pointer lock');
+    let asked = 0;
+    const perms = createPermissions({ store: { get: () => undefined, set: () => {}, clear: () => {} }, ask: () => { asked++; return true; } });
+    const GAME = 'https://game.example.workers.dev/';
+    assert.equal(perms.check(GAME, 'pointerLock', {}, 'https://orvalen.me/'), true, 'a frame inside Z');
+    assert.equal(await perms.request(GAME, 'pointerLock', {}, 'https://orvalen.me/'), true, 'a frame inside Z');
+    assert.equal(await perms.request('https://orvalen.me/', 'pointerLock', {}), true, "Z's own page");
+    assert.equal(await perms.request(GAME, 'pointerLock', {}, 'https://evil.example/'), false, 'a frame on another top page');
+    assert.equal(await perms.request(GAME, 'pointerLock', {}), false, 'the game as a top page');
+    for (const q of ['notifications', 'fullscreen', 'clipboard-sanitized-write', 'keyboardLock', 'display-capture'])
+      assert.equal(await perms.request(GAME, q, {}, 'https://orvalen.me/'), false, q);
+    assert.equal(asked, 0, 'never a dialog');
+  });
 }
 
 function readFileSyncSafe(f) {

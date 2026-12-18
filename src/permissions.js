@@ -12,6 +12,9 @@ const SENSITIVE = ['camera', 'microphone', 'geolocation'];
 // display-capture: sharing a screen or a window; Z's picker (screenPick.js) is the question, every time (O 12.12).
 // A frame inside Z never gets it (scopeOf), and the picker answers only Z's own page.
 const QUIET = new Set(['notifications', 'fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'keyboardLock', 'display-capture']);
+// The one quiet permission an app frame inside Z also gets (O 18.12): a mouse game keeps the cursor in its window after
+// a click in it. Chromium asks only once Z's iframe sandbox allows it (allow-pointer-lock), and Esc always releases it.
+const FRAME_QUIET = new Set(['pointerLock']);
 
 function originOf(url) {
   try {
@@ -42,7 +45,7 @@ function kindsFor(permission, details) {
 // frame (notifications, clipboard, ...) stays refused.
 function scopeOf(url, topUrl, permission) {
   if (cfg.isAppUrl(url)) return { origin: originOf(url), framed: false };
-  if (topUrl && cfg.isAppUrl(topUrl) && (permission === 'geolocation' || permission === 'media')) {
+  if (topUrl && cfg.isAppUrl(topUrl) && (permission === 'geolocation' || permission === 'media' || FRAME_QUIET.has(permission))) {
     return { origin: originOf(topUrl), framed: true };
   }
   return null;
@@ -65,7 +68,7 @@ function createPermissions({ store, ask }) {
     const scope = scopeOf(url, topUrl, permission);
     if (!scope) return Promise.resolve(false);
     const { origin } = scope;
-    if (QUIET.has(permission)) return Promise.resolve(!scope.framed);
+    if (QUIET.has(permission)) return Promise.resolve(!scope.framed || FRAME_QUIET.has(permission));
     const kinds = kindsFor(permission, details);
     if (!kinds.length) return Promise.resolve(false);
     const known = saved(origin, kinds);
@@ -90,7 +93,7 @@ function createPermissions({ store, ask }) {
   function check(url, permission, details, topUrl) {
     const scope = scopeOf(url, topUrl, permission);
     if (!scope) return false;
-    if (QUIET.has(permission)) return !scope.framed;
+    if (QUIET.has(permission)) return !scope.framed || FRAME_QUIET.has(permission);
     const kinds = kindsFor(permission, details);
     if (!kinds.length) return false;
     return saved(scope.origin, kinds) === true;
@@ -99,4 +102,4 @@ function createPermissions({ store, ask }) {
   return { request, check, reset: () => store.clear() };
 }
 
-module.exports = { createPermissions, kindsFor, scopeOf, SENSITIVE, QUIET };
+module.exports = { createPermissions, kindsFor, scopeOf, SENSITIVE, QUIET, FRAME_QUIET };
