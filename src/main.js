@@ -29,6 +29,9 @@ const { createScreenPick, pickAction } = require('./screenPick');
 const { SCHEME: SIGNIN_SCHEME, createBrowserSignin, linkOf: signinLinkOf, signedInUrl } = require('./browserSignin');
 const { createLoopback, pageHtml: loopbackPage } = require('./loopback');
 const pkg = require('../package.json');
+const { product } = require('./product');
+// The product's own name (Z), on its windows, boxes and menu.
+const NAME = product.name;
 
 // One Z per computer: a second launch focuses the running one.
 if (!app.requestSingleInstanceLock()) {
@@ -79,7 +82,7 @@ function restartArgs(argv) {
 // ---------- small preferences file (language, permission answers, a skipped update notice) ----------
 
 function prefsPath() {
-  return path.join(app.getPath('userData'), 'z-desktop.json');
+  return path.join(app.getPath('userData'), product.prefsFile);
 }
 function loadPrefs() {
   try {
@@ -121,8 +124,8 @@ function userAgent() {
   const base = app.userAgentFallback
     .replace(/\sElectron\/\S+/i, '')
     .replace(new RegExp('\\s' + app.getName() + '\\/\\S+', 'i'), '')
-    .replace(/\sZDesktop\/\S+/i, '');
-  cachedUserAgent = `${base} ZDesktop/${app.getVersion()}`;
+    .replace(new RegExp('\\s' + product.userAgentToken + '\\/\\S+', 'i'), '');
+  cachedUserAgent = `${base} ${product.userAgentToken}/${app.getVersion()}`;
   return cachedUserAgent;
 }
 
@@ -143,7 +146,7 @@ function askPermission(origin, kinds) {
   const what = names.join(s.permJoin);
   return showBox(win && !win.isDestroyed() ? win : undefined, {
     type: 'question',
-    title: 'Z',
+    title: NAME,
     message: s.permAsk.replace('{what}', what),
     detail: `${i18n.ltrRun(new URL(origin).host)}\n\n${s.permDetail}`,
     buttons: [s.permAllow, s.permDeny],
@@ -517,7 +520,7 @@ function secureWebPreferences(withPreload, display) {
 function ask(type, message, detail, buttons) {
   return showBox(win && !win.isDestroyed() ? win : undefined, {
     type,
-    title: 'Z',
+    title: NAME,
     message,
     detail,
     buttons,
@@ -531,7 +534,7 @@ let lastRelease = null;
 
 async function fetchLatestRelease() {
   const res = await net.fetch(RELEASES_API, {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': `ZDesktop/${app.getVersion()}` },
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': `${product.userAgentToken}/${app.getVersion()}` },
   });
   if (res.status === 404) return null; // nothing published yet
   if (!res.ok) throw new Error(`releases ${res.status}`);
@@ -645,10 +648,10 @@ const updates = createUpdates({
 
 // The new release's title as typed on GitHub ("Z · DNA 0.4.4"), when it is plain and its number is this version's.
 function releaseTitle(raw, v) {
-  if (typeof raw !== 'string') return `Z ${v}`;
+  if (typeof raw !== 'string') return `${NAME} ${v}`;
   const n = raw.normalize('NFC').replace(/[^\p{L}0-9 ·\-.,:()'_]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 40).trim();
   const nums = n.match(/\d+\.\d+\.\d+/g) || [];
-  if (!n || nums.some((x) => x !== v) || n === v || n === `v${v}`) return `Z ${v}`;
+  if (!n || nums.some((x) => x !== v) || n === v || n === `v${v}`) return `${NAME} ${v}`;
   return nums.length ? n : `${n} ${v}`;
 }
 
@@ -1573,7 +1576,7 @@ function spanWindowOptions() {
     movable: false,
     autoHideMenuBar: true,
     backgroundColor: '#2b2b2d',
-    title: RELEASE_NAME ? `Z ${RELEASE_NAME}` : 'Z',
+    title: RELEASE_NAME ? `${NAME} ${RELEASE_NAME}` : NAME,
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
   };
 }
@@ -1594,7 +1597,7 @@ function createWindow() {
     fullscreenable: true,
     autoHideMenuBar: true,
     backgroundColor: '#2b2b2d',
-    title: RELEASE_NAME ? `Z ${RELEASE_NAME}` : 'Z',
+    title: RELEASE_NAME ? `${NAME} ${RELEASE_NAME}` : NAME,
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     // Our own window bar (sketch 3); the system keeps drawing its window buttons over it.
     titleBarStyle: 'hidden',
@@ -1772,7 +1775,7 @@ function buildMenu() {
   // Mac needs a menu for copy, paste and the usual shortcuts.
   const template = [
     {
-      label: 'Z',
+      label: NAME,
       submenu: [
         { role: 'about', label: s.menuAbout },
         { label: s.updCheck, click: () => updates.checkNow() },

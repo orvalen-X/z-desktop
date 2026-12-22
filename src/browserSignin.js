@@ -20,8 +20,10 @@
 // the same account, so this computer needs no approval screen. No device id travels in any address (a forged link only
 // hands the grant to whoever's browser did Google). The email code never asks (&via=zid has no g).
 
-const SCHEME = 'me.orvalen.z';
-const PAGE = 'https://orvalen.me/desktop-signin';
+const { product } = require('./product');
+
+const SCHEME = product.signinScheme;
+const PAGE = product.signinPage;
 const TTL_MS = 10 * 60 * 1000;
 const INFO = 'z-desktop-signin v1';
 const AAD_PREFIX = 'zds1|';

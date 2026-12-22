@@ -3,16 +3,18 @@
 // Where Z lives. Only Z loads inside the Z window.
 // Everything else opens in the person's normal browser.
 
-const START_URL = 'https://orvalen.me/';
+const { product } = require('./product');
+
+const START_URL = product.startUrl;
 
 // Z itself, exact hosts only (no subdomains). The marketing site is not here on purpose: the window shows Z.
-const APP_HOSTS = ['orvalen.me'];
+const APP_HOSTS = product.appHosts;
 
 // Google blocks sign-in inside embedded browsers such as this one, so Z's Google sign-in runs in the person's browser
 // and comes back to the app (browserSignin.js). Its start: Base44's provider sign-in (/api/apps/auth/login, where
 // Google is the default provider; on Z's own address or on base44.app) or Google's own page.
 const GOOGLE_SIGNIN_HOSTS = ['accounts.google.com'];
-const AUTH_HOSTS = ['orvalen.me', 'base44.app'];
+const AUTH_HOSTS = [...product.appHosts, 'base44.app'];
 const AUTH_LOGIN_PATH = '/api/apps/auth/login';
 // Z ID's email-code sign-in (O 06.12) starts as Base44's SSO sign-in for Z's app. Like Google it would end in the
 // browser's Z, so it goes to the browser through the same page (desktop-signin with &via=zid).
@@ -58,7 +60,7 @@ function isZidSignIn(url) {
 // card) stays in the Z window for its whole SSO chain, so the code typed in the window counts there: Base44's SSO
 // start and return on Z's address or base44.app, the Z ID Worker, and Base44's SSO callback. navGuard allows these only
 // for a short while after that start; anything else still goes to the browser.
-const ZID_HOST = 'id.orvalen.me';
+const ZID_HOST = product.zidHost;
 const ZID_SSO_PATH = /^\/api\/apps\/[a-f0-9]{24}\/auth\/sso(\/[a-z]+)?$/;
 const ZID_CALLBACK_HOST = 'app.base44.com';
 // Base44's SSO start on Z's address now answers 307 to the same start on app.base44.com (seen 16.12: a code typed in the

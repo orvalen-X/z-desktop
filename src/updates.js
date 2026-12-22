@@ -15,8 +15,10 @@
 //   macOS and Linux DEB: a short notice with a Download button. macOS only installs signed updates, and a DEB
 //     is installed by the system's package tool. Both become automatic in the signing layer.
 
-const RELEASES_API = 'https://api.github.com/repos/orvalen-X/z-desktop-releases/releases/latest';
-const RELEASES_PAGE = 'https://github.com/orvalen-X/z-desktop-releases/releases/';
+const { product } = require('./product');
+
+const RELEASES_API = `https://api.github.com/repos/${product.releasesRepo}/releases/latest`;
+const RELEASES_PAGE = `https://github.com/${product.releasesRepo}/releases/`;
 const FIRST_CHECK_MS = 30 * 1000;
 const LAUNCH_CHECK_MS = 4000;
 const EVERY_MS = 6 * 60 * 60 * 1000;
