@@ -1,0 +1,12 @@
+{
+  "id": "z",
+  "name": "Z",
+  "startUrl": "https://orvalen.me/",
+  "appHosts": ["orvalen.me"],
+  "zidHost": "id.orvalen.me",
+  "signinScheme": "me.orvalen.z",
+  "signinPage": "https://orvalen.me/desktop-signin",
+  "releasesRepo": "orvalen-X/z-desktop-releases",
+  "userAgentToken": "ZDesktop",
+  "prefsFile": "z-desktop.json"
+}

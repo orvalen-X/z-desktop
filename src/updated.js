@@ -6,7 +6,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { product } = require('./product');
+
 const NOTES_DIR = path.join(__dirname, '..', 'notes');
+const NAME = product.name;
 
 function parts(v) {
   const m = /^(\d{1,5})\.(\d{1,5})\.(\d{1,5})$/.exec(String(v || ''));
@@ -64,7 +67,7 @@ function updatedName(releaseName, v) {
     .trim()
     .slice(0, 30)
     .trim();
-  return n ? `Z - ${n} · ${v}` : `Z · ${v}`;
+  return n ? `${NAME} - ${n} · ${v}` : `${NAME} · ${v}`;
 }
 
 module.exports = { isNewer, justUpdated, updatedNotes, updatedName, NOTES_DIR };

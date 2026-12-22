@@ -1767,7 +1767,7 @@ test('update notice: words in five languages; the name reads "Z - DNA · 0.4.9"'
   const main = readFileSyncSafe('src/main.js');
   const src = main.slice(main.indexOf('function releaseTitle('), main.indexOf('\n}\n', main.indexOf('function releaseTitle(')) + 3) +
     main.slice(main.indexOf('function noticeName('), main.indexOf('\n}\n', main.indexOf('function noticeName(')) + 3);
-  const noticeName = new Function(`${src}; return noticeName;`)();
+  const noticeName = new Function(`const NAME = 'Z'; ${src}; return noticeName;`)();
   assert.equal(noticeName({ tag_name: 'v0.4.9', name: 'Z - DNA' }, '0.4.9'), 'Z - DNA · 0.4.9');
   assert.equal(noticeName({ tag_name: 'v0.4.9', name: 'Z · DNA · 0.4.9' }, '0.4.9'), 'Z · DNA · 0.4.9');
   assert.equal(noticeName({ tag_name: 'v0.4.8', name: 'Z - DNA' }, '0.4.9'), 'Z · 0.4.9');
@@ -2570,6 +2570,55 @@ test('window keys: F11 and Ctrl+Alt+Esc on every view of Z, and a closed card gi
   assert.equal((main.match(/key === 'F11'/g) || []).length, 1, 'one place for F11');
   assert.ok(/function hideNotice\(\) \{[\s\S]{0,200}if \(!v\) return;\n\s+keyboardBackToZ\(v\);/.test(main));
   assert.ok(/function hideUpdated\(\) \{[\s\S]{0,200}if \(!v\) return;\n\s+keyboardBackToZ\(v\);/.test(main));
+});
+test('product: Z is the default product, with exactly the values it had before (Babi desktop L1, O 22.12)', () => {
+  const pr = require('../src/product.js');
+  const pkgJson = require('../package.json');
+  assert.equal(pkgJson.zProduct, undefined, 'no product named: the app is Z');
+  assert.deepEqual({ ...pr.product, appHosts: [...pr.product.appHosts] }, {
+    id: 'z',
+    name: 'Z',
+    startUrl: 'https://orvalen.me/',
+    appHosts: ['orvalen.me'],
+    zidHost: 'id.orvalen.me',
+    signinScheme: 'me.orvalen.z',
+    signinPage: 'https://orvalen.me/desktop-signin',
+    releasesRepo: 'orvalen-X/z-desktop-releases',
+    userAgentToken: 'ZDesktop',
+    prefsFile: 'z-desktop.json',
+  });
+  assert.ok(Object.isFrozen(pr.product) && Object.isFrozen(pr.product.appHosts));
+  // the readers see the same values as before
+  assert.equal(cfg.START_URL, 'https://orvalen.me/');
+  assert.ok(cfg.isAppUrl('https://orvalen.me/x') && !cfg.isAppUrl('https://babi.chat/'));
+  assert.ok(cfg.isZidChainUrl('https://id.orvalen.me/authorize'));
+  assert.equal(require('../src/browserSignin.js').SCHEME, 'me.orvalen.z');
+  // a product is taken only whole and exact; anything else stops the app
+  assert.throws(() => pr.pickProduct('nope'), /unknown/);
+  assert.throws(() => pr.pickProduct('__proto__'), /unknown/);
+  assert.throws(() => pr.pickProduct(5), /unknown/);
+  const z = pr.PRODUCTS.z;
+  const bad = [
+    { ...z, startUrl: 'https://evil.example/' },
+    { ...z, startUrl: 'http://orvalen.me/' },
+    { ...z, startUrl: 'https://orvalen.me:8443/' },
+    { ...z, signinPage: 'https://evil.example/desktop-signin' },
+    { ...z, appHosts: [] },
+    { ...z, appHosts: ['orvalen.me/x'] },
+    { ...z, zidHost: 'id orvalen.me' },
+    { ...z, signinScheme: 'Me Orvalen' },
+    { ...z, releasesRepo: 'a/b/c' },
+    { ...z, userAgentToken: 'Z Desktop' },
+    { ...z, prefsFile: '../x.json' },
+    { ...z, name: '' },
+  ];
+  for (const b of bad) assert.throws(() => pr.checkProduct(b), /product:/, JSON.stringify(b));
+  // the shared core never names the product: its name, address, scheme and files repo come from the product file
+  const core = ['config.js', 'updates.js', 'browserSignin.js', 'updated.js', 'main.js'].map((f) => [f, readFileSyncSafe(`src/${f}`)]);
+  for (const [f, src] of core) {
+    const code = src.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
+    assert.ok(!/'Z'|`Z |me\.orvalen\.z'|z-desktop-releases|ZDesktop|z-desktop\.json|'https:\/\/orvalen\.me\/|'id\.orvalen\.me'/.test(code), f);
+  }
 });
 await Promise.all(pending);
 if (failed) {
