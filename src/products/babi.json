@@ -1,0 +1,16 @@
+{
+  "id": "babi",
+  "name": "Babi",
+  "title": "Babi.Chat",
+  "window": "normal",
+  "icon": "build/babi/icon.png",
+  "dataDir": "Babi",
+  "startUrl": "https://babi.chat/",
+  "appHosts": ["babi.chat"],
+  "zidHost": "id.babi.chat",
+  "signinScheme": "chat.babi",
+  "signinPage": "https://babi.chat/desktop-signin",
+  "releasesRepo": "orvalen-X/babi-desktop-releases",
+  "userAgentToken": "BabiDesktop",
+  "prefsFile": "babi-desktop.json"
+}

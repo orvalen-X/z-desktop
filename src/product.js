@@ -4,16 +4,25 @@
 // (its name, its address, its sign-in scheme, where its updates come from) is read from src/products/<id>.json, so the
 // shared core never names a product itself. package.json "zProduct" picks the product; without it the app is Z, as
 // every release before 0.4.39 was. An unknown or malformed product stops the app at start instead of guessing.
+//
+// Babi desktop L2 (O 22.12): "window" says how the product's window behaves. "full" is Z: it opens in full screen and
+// owns every display (span, extend, the Windows key, its own window bar, the page API). "normal" is Babi: a normal
+// window of the system (resize, minimize, maximize, move between displays, remembered), with the system's own title
+// bar showing "title", and no page API. Run from source, `electron . --product=babi` picks another product; a
+// packaged app reads package.json only (an argument or the environment can never switch it).
 
 const pkg = require('../package.json');
 
-const PRODUCTS = Object.freeze({ z: require('./products/z.json') });
+const PRODUCTS = Object.freeze({ z: require('./products/z.json'), babi: require('./products/babi.json') });
 
 const HOST_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 const REPO_RE = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
 const SCHEME_RE = /^[a-z][a-z0-9.+-]*$/;
 const WORD_RE = /^[A-Za-z][A-Za-z0-9]*$/;
 const FILE_RE = /^[a-z0-9-]+\.json$/;
+const ICON_RE = /^build\/([a-z]+\/)?icon\.png$/;
+const DIR_RE = /^[A-Za-z][A-Za-z0-9]{0,29}$/;
+const WINDOWS = ['full', 'normal'];
 
 function httpsUrl(v) {
   try {
@@ -32,6 +41,10 @@ function checkProduct(p) {
   if (!p || typeof p !== 'object') bad('missing');
   if (typeof p.id !== 'string' || !/^[a-z]+$/.test(p.id)) bad('id');
   if (typeof p.name !== 'string' || !p.name.trim() || p.name.length > 30) bad('name');
+  if (typeof p.title !== 'string' || !p.title.trim() || p.title.length > 30) bad('title');
+  if (!WINDOWS.includes(p.window)) bad('window');
+  if (typeof p.icon !== 'string' || !ICON_RE.test(p.icon)) bad('icon');
+  if (typeof p.dataDir !== 'string' || !DIR_RE.test(p.dataDir)) bad('dataDir');
   if (!Array.isArray(p.appHosts) || !p.appHosts.length || !p.appHosts.every((h) => typeof h === 'string' && HOST_RE.test(h))) bad('appHosts');
   const start = httpsUrl(p.startUrl);
   if (!start || !p.appHosts.includes(start.hostname)) bad('startUrl');
@@ -51,6 +64,17 @@ function pickProduct(id) {
   return checkProduct(PRODUCTS[key]);
 }
 
-const product = pickProduct(pkg.zProduct);
+// From source only (`electron . --product=babi`): process.defaultApp is set by Electron's own default app, never in
+// a packaged app, and plain node (the checks) has no such flag.
+function fromSource(argv, defaultApp) {
+  if (!defaultApp || !Array.isArray(argv)) return undefined;
+  const a = argv.find((x) => typeof x === 'string' && x.startsWith('--product='));
+  return a ? a.slice('--product='.length) : undefined;
+}
 
-module.exports = { product, pickProduct, checkProduct, PRODUCTS };
+const picked = fromSource(process.argv, process.defaultApp);
+const product = pickProduct(picked === undefined ? pkg.zProduct : picked);
+// The package's own product (today Z): only it carries package.json's release name ("DNA").
+const isPackageProduct = product.id === (pkg.zProduct === undefined ? 'z' : pkg.zProduct);
+
+module.exports = { product, isPackageProduct, pickProduct, checkProduct, fromSource, PRODUCTS };

@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-/3EmdCehoYyTBKsgOVJ7BbgHmhqV1GkoK7p0W/zw85o='; img-src data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-vSQWtlpCnZE7aQUEGrcvpBRuLURayuIGCB8JPVHH8M8='; img-src data:">
 <title>Z</title>
 <style>
   :root { color-scheme: dark; --bg:#2b2b2d; --ink:#f5f5f7; --ink2:#a1a1a6; --z:#3d9bff; }
@@ -20,7 +20,7 @@
 </head>
 <body>
   <div class="box">
-    <div class="logo" aria-hidden="true">Z</div>
+    <div class="logo" id="mark" aria-hidden="true">Z</div>
     <h1 id="title"></h1>
     <p id="body"></p>
     <button id="retry" type="button"></button>
@@ -30,6 +30,11 @@
   var q = new URLSearchParams(location.search);
   document.documentElement.lang = q.get('lang') || 'en';
   document.documentElement.dir = q.get('dir') === 'rtl' ? 'rtl' : 'ltr';
+  var name = (q.get('name') || 'Z').slice(0, 30);
+  document.title = name;
+  document.getElementById('mark').textContent = name.charAt(0);
+  var home = q.get('home') || '';
+  if (!/^https:\/\/[a-z0-9.-]+\/$/.test(home)) home = 'https://orvalen.me/';
   document.getElementById('title').textContent = q.get('title') || 'No internet connection';
   document.getElementById('body').textContent = q.get('body') || '';
   var btn = document.getElementById('retry');
@@ -37,7 +42,7 @@
   btn.addEventListener('click', function () {
     btn.disabled = true;
     btn.textContent = q.get('trying') || '…';
-    location.href = 'https://orvalen.me/';
+    location.href = home;
   });
 })();
 </script>

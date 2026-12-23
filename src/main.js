@@ -29,9 +29,20 @@ const { createScreenPick, pickAction } = require('./screenPick');
 const { SCHEME: SIGNIN_SCHEME, createBrowserSignin, linkOf: signinLinkOf, signedInUrl } = require('./browserSignin');
 const { createLoopback, pageHtml: loopbackPage } = require('./loopback');
 const pkg = require('../package.json');
-const { product } = require('./product');
+const { product, isPackageProduct } = require('./product');
+const { placeWindow, keepOf, readKept } = require('./windowMemory');
 // The product's own name (Z), on its windows, boxes and menu.
 const NAME = product.name;
+// Z's window (full screen, every display) or a normal window of the system (Babi, L2). See product.js.
+const FULL = product.window === 'full';
+
+// Another product than the package's own (run from source): its own name and its own folder of data (sign-in,
+// preferences, the one-instance lock), never Z's. The package's own product never moves its folder (Closure-old MUST
+// on #82): its folder is the one named by package.json productName, as in every release before.
+if (!isPackageProduct && product.dataDir !== app.getName()) {
+  app.setName(product.name);
+  app.setPath('userData', path.join(app.getPath('appData'), product.dataDir));
+}
 
 // One Z per computer: a second launch focuses the running one.
 if (!app.requestSingleInstanceLock()) {
@@ -59,7 +70,10 @@ const UPDATE_DONE_STALL_MS = 5 * 60 * 1000;
 // Height of the window bar shown when Z leaves full screen (sketch 3). In full screen it is 0.
 const BAR_HEIGHT = 34;
 // The name people see instead of a version number (O 26.11: "Z · DNA"); the number stays for updates.
-const RELEASE_NAME = typeof pkg.zReleaseName === 'string' && pkg.zReleaseName.trim() ? pkg.zReleaseName.trim() : '';
+const RELEASE_NAME = isPackageProduct && typeof pkg.zReleaseName === 'string' && pkg.zReleaseName.trim() ? pkg.zReleaseName.trim() : '';
+// The window's title (Z: "Z DNA"; Babi: "Babi.Chat", O 22.12).
+const TITLE = RELEASE_NAME ? `${product.title} ${RELEASE_NAME}` : product.title;
+const ICON = path.join(__dirname, '..', ...product.icon.split('/'));
 
 // The Z window holds two views: the window bar on top (only outside full screen) and Z below it.
 let win = null;
@@ -96,6 +110,8 @@ function loadPrefs() {
     if (p && p.winKeys === false) prefs.winKeys = false;
     // the version that ran last: its first start after an update says so once (updated.js)
     if (p && typeof p.lastRun === 'string' && p.lastRun.length <= 20) prefs.lastRun = p.lastRun;
+    // a normal window's place (windowMemory.js); only that exact shape is taken
+    if (!FULL && p && readKept(p.win)) prefs.win = readKept(p.win);
     prefsHad = true;
   } catch {
     /* first run */
@@ -112,7 +128,7 @@ function lang() {
   return i18n.pickLang(prefs.lang, app.getPreferredSystemLanguages());
 }
 function t() {
-  return i18n.strings(lang());
+  return i18n.strings(lang(), NAME);
 }
 
 // ---------- the browser identity Z sees ----------
@@ -1058,6 +1074,9 @@ function showOffline() {
       body: s.offlineBody,
       retry: s.offlineRetry,
       trying: s.offlineTrying,
+      // the product's own name and address (Babi L2: "Try again" opened Z's address before)
+      name: NAME,
+      home: cfg.START_URL,
     },
   });
   scheduleRetry();
@@ -1128,7 +1147,8 @@ const isFullscreen = () => !!win && !win.isDestroyed() && (span && span.active()
 // page's own full screen (the hold) never resizes it: Electron only marks the page full screen, which is all the
 // keyboard lock needs.
 const winKeys = createWinKeys({
-  platform: process.platform,
+  // Z's only: a normal window (Babi) never holds the Windows key (no system answers 'none', so nothing is held)
+  platform: FULL ? process.platform : 'none',
   enabled: () => prefs.winKeys !== false,
   wanted: () =>
     isFullscreen() &&
@@ -1181,9 +1201,12 @@ function layout() {
     syncNotice();
     return;
   }
-  const bar = isFullscreen() ? 0 : BAR_HEIGHT;
-  barView.setVisible(bar > 0);
-  barView.setBounds({ x: 0, y: 0, width, height: bar });
+  // a normal window: the system draws its title bar outside the content, so the page fills all of it
+  const bar = !barView || isFullscreen() ? 0 : BAR_HEIGHT;
+  if (barView) {
+    barView.setVisible(bar > 0);
+    barView.setBounds({ x: 0, y: 0, width, height: bar });
+  }
   zView.setBounds({ x: 0, y: bar, width, height: Math.max(0, height - bar) });
   syncNotice();
 }
@@ -1576,16 +1599,71 @@ function spanWindowOptions() {
     movable: false,
     autoHideMenuBar: true,
     backgroundColor: '#2b2b2d',
-    title: RELEASE_NAME ? `${NAME} ${RELEASE_NAME}` : NAME,
-    icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    title: TITLE,
+    icon: ICON,
   };
+}
+
+// ---------- a normal window (Babi, L2) ----------
+
+// O 22.12: Babi is not full screen only: a normal window of the system, which opens where it was last (windowMemory.js).
+const NORMAL_SIZE = Object.freeze({ width: 1100, height: 760 });
+const NORMAL_MIN = Object.freeze({ width: 420, height: 560 });
+// a moved or resized window is kept this long after the hand stops (and at once when it closes)
+const KEEP_WINDOW_MS = 500;
+let normalPlace = null;
+let keepTimer = null;
+
+function normalWindowOptions() {
+  let displays = [];
+  let primary = null;
+  try {
+    displays = screen.getAllDisplays();
+    primary = screen.getPrimaryDisplay();
+  } catch {
+    /* no displays to read: the default place */
+  }
+  normalPlace = placeWindow(prefs.win, { displays, primary, size: NORMAL_SIZE, min: NORMAL_MIN });
+  return {
+    ...normalPlace.bounds,
+    minWidth: NORMAL_MIN.width,
+    minHeight: NORMAL_MIN.height,
+    show: false,
+    fullscreenable: true,
+    autoHideMenuBar: true,
+    backgroundColor: '#2b2b2d',
+    title: TITLE,
+    icon: ICON,
+  };
+}
+
+// The window's size, place, maximized state and display, kept in the preferences file. Not while in full screen (its
+// size then is the display's, and leaving it gives back the size it had).
+function keepWindow(now) {
+  clearTimeout(keepTimer);
+  keepTimer = null;
+  const save = () => {
+    if (!win || win.isDestroyed() || win.isFullScreen() || win.isMinimized()) return;
+    let rec = null;
+    try {
+      const b = win.getNormalBounds();
+      rec = keepOf(b, win.isMaximized(), screen.getDisplayMatching(b).id);
+    } catch {
+      rec = null;
+    }
+    if (!rec || JSON.stringify(rec) === JSON.stringify(prefs.win)) return;
+    prefs.win = rec;
+    savePrefs();
+  };
+  if (now) save();
+  else keepTimer = setTimeout(save, KEEP_WINDOW_MS);
 }
 
 function createWindow() {
   // The display the person chose for Z (Settings > Displays > Main display), when it is still connected.
   const start = surfaces ? surfaces.startBounds() : null;
   const spanning = !!span && span.active();
-  win = new BaseWindow(spanning ? spanWindowOptions() : {
+  win = new BaseWindow(!FULL ? normalWindowOptions() : spanning ? spanWindowOptions() : {
     width: 1440,
     height: 900,
     ...(start || {}),
@@ -1597,28 +1675,29 @@ function createWindow() {
     fullscreenable: true,
     autoHideMenuBar: true,
     backgroundColor: '#2b2b2d',
-    title: RELEASE_NAME ? `${NAME} ${RELEASE_NAME}` : NAME,
-    icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    title: TITLE,
+    icon: ICON,
     // Our own window bar (sketch 3); the system keeps drawing its window buttons over it.
     titleBarStyle: 'hidden',
     ...(isMac ? { trafficLightPosition: { x: 12, y: 10 } } : { titleBarOverlay: barColors() }),
   });
   // It opens in full screen (fullscreen: true above, before any listener); its own events tell every change after.
-  winFull = !spanning;
+  winFull = FULL && !spanning;
   if (spanning) {
     win.on('focus', liftSpan);
     win.on('blur', liftSpan);
   }
 
-  barView = new WebContentsView({ webPreferences: secureWebPreferences(false) });
-  barView.setBackgroundColor(barColors().color);
+  // A normal window (Babi) has the system's own title bar: no bar of ours (a bar of its own comes in a later layer).
+  if (FULL) barView = new WebContentsView({ webPreferences: secureWebPreferences(false) });
+  if (barView) barView.setBackgroundColor(barColors().color);
   // Span mode: the window has no system frame, so the bar draws its own minimize and close buttons (span mode is fixed
   // for the run). A button asks by trying to open the bar's own page with ?do=minimize or ?do=close; that is refused
   // like every other navigation here, and only that exact page and those two words do anything.
-  barView.webContents.loadFile(TITLEBAR_FILE, {
+  if (barView) barView.webContents.loadFile(TITLEBAR_FILE, {
     query: { name: RELEASE_NAME || app.getVersion(), ...(spanning ? { controls: '1' } : {}) },
   });
-  barView.webContents.on('will-navigate', (event, url) => {
+  if (barView) barView.webContents.on('will-navigate', (event, url) => {
     event.preventDefault();
     if (!spanning || !win || win.isDestroyed()) return;
     const what = barAction(url);
@@ -1626,7 +1705,8 @@ function createWindow() {
     else if (what === 'close') win.close();
   });
 
-  zView = new WebContentsView({ webPreferences: secureWebPreferences(true) });
+  // The page API (preload) is Z's only: babi.chat sees a plain browser window until it knows the app (L4).
+  zView = new WebContentsView({ webPreferences: secureWebPreferences(FULL) });
   zView.setBackgroundColor('#2b2b2d');
   zView.webContents.setUserAgent(userAgent());
   // under Z Setup's screen (topmost, covering it) Windows may count Z as hidden and stop its frames: Z draws anyway
@@ -1666,7 +1746,7 @@ function createWindow() {
   errorLog.attach(zView.webContents);
 
   win.contentView.addChildView(zView);
-  win.contentView.addChildView(barView);
+  if (barView) win.contentView.addChildView(barView);
   if (spanning) spanBootStart();
   layout();
 
@@ -1675,8 +1755,11 @@ function createWindow() {
   const show = () => {
     if (shown || !win || win.isDestroyed()) return;
     shown = true;
-    win.show();
+    // a normal window that was maximized opens maximized (maximize also shows it)
+    if (!FULL && normalPlace && normalPlace.max) win.maximize();
+    else win.show();
     // Some systems keep a new window inside one display: place it over all of them again once it shows.
+    if (!FULL) return void zView.webContents.focus();
     if (spanning) fitSpan();
     // Main display only: Z is on its main display once it shows, also when Windows opened it elsewhere (O 30.11)
     else setTimeout(keepMainDisplay, KEEP_MAIN_MS);
@@ -1703,8 +1786,9 @@ function createWindow() {
   });
   win.on('leave-full-screen', () => {
     winFull = false;
-    // On its way to another display (Main display), the move places the window itself.
-    if (!win.isMaximized() && !(surfaces && surfaces.moving())) win.maximize();
+    // On its way to another display (Main display), the move places the window itself. A normal window goes back
+    // to the size it had.
+    if (FULL && !win.isMaximized() && !(surfaces && surfaces.moving())) win.maximize();
     layout();
     tellZ();
     if (surfaces) surfaces.followFullScreen(false);
@@ -1714,7 +1798,7 @@ function createWindow() {
   });
   win.on('focus', () => zView && !zView.webContents.isDestroyed() && zView.webContents.focus());
 
-  nativeTheme.on('updated', () => {
+  if (FULL) nativeTheme.on('updated', () => {
     if (!win || win.isDestroyed()) return;
     barView.setBackgroundColor(barColors().color);
     if (!isMac && !spanning) win.setTitleBarOverlay(barColors());
@@ -1722,7 +1806,7 @@ function createWindow() {
 
   // F11 everywhere (and Ctrl+Cmd+F on Mac through the menu) switches full screen.
   bindWindowKeys(zView.webContents);
-  bindWindowKeys(barView.webContents);
+  if (barView) bindWindowKeys(barView.webContents);
 
   zView.webContents.on('did-fail-load', (event, code, desc, url, isMainFrame) => {
     // -3 = a navigation was replaced by another one: not a failure.
@@ -1744,7 +1828,12 @@ function createWindow() {
     // The display Z's own window is on gets no extra Z; the one it left gets one.
     if (desks) desks.sync();
   });
+  if (!FULL) {
+    for (const ev of ['resize', 'move', 'maximize', 'unmaximize']) win.on(ev, () => keepWindow(false));
+    win.on('close', () => keepWindow(true));
+  }
   win.on('closed', () => {
+    clearTimeout(keepTimer);
     if (displays) displays.closeIdentify();
     hideNotice();
     hideUpdated();
@@ -1856,6 +1945,8 @@ function buildIconMenu() {
 // ---------- app life ----------
 
 app.on('second-instance', (event, argv) => {
+  // a normal window on a Mac may be closed while the app runs: a second launch opens it again
+  if (!win && !FULL && app.isReady()) createWindow();
   if (!win) return;
   // Windows and Linux: the browser page's me.orvalen.z:// address arrives as a launch of a second Z
   const link = signinLinkOf(argv);
@@ -1873,6 +1964,7 @@ app.on('second-instance', (event, argv) => {
 // macOS sends the browser page's me.orvalen.z:// address here (a cold start has no attempt waiting: the note says so)
 app.on('open-url', (event, url) => {
   event.preventDefault();
+  if (app.isReady() && !win && !FULL) createWindow();
   if (app.isReady() && win) onSigninLink(url);
 });
 
@@ -1932,7 +2024,9 @@ app.whenReady().then(async () => {
   listenToZ();
   buildMenu();
   buildIconMenu();
-  span = createSpan({
+  // Z's own window over every display (span, extend, moving windows between displays, the display list): Z's only. A
+  // normal window (Babi) is moved between displays by the person, like any other window of the system.
+  if (FULL) span = createSpan({
     screen,
     platform: process.platform,
     env: process.env,
@@ -1944,7 +2038,7 @@ app.whenReady().then(async () => {
     },
   });
   // Span mode is the whole extend: no Z per display (way A) and no blank windows per display (way B) in this run.
-  if (!span.active()) startExtend();
+  if (FULL && !span.active()) startExtend();
   const moveDeps = {
     screen,
     newToken: () => randomBytes(16).toString('hex'),
@@ -1954,8 +2048,10 @@ app.whenReady().then(async () => {
     targetOf: (id) =>
       id === mainDisplayId() ? (zView && !zView.webContents.isDestroyed() ? zView.webContents : null) : desks ? desks.webContentsOf(id) : null,
   };
-  windowMove = createWindowMove(moveDeps);
-  windowLive = createWindowLive(moveDeps);
+  if (FULL) {
+    windowMove = createWindowMove(moveDeps);
+    windowLive = createWindowLive(moveDeps);
+  }
   // Windows locked (Win+L, which no app can catch): Z's own window locks Z too (O 27.11). Only where the key is Z's.
   if (winKeys.supported) {
     powerMonitor.on('lock-screen', () => {
@@ -1965,7 +2061,7 @@ app.whenReady().then(async () => {
   app.on('browser-window-focus', checkFocus);
   app.on('browser-window-blur', checkFocus);
   createWindow();
-  startDisplays();
+  if (FULL) startDisplays();
   registerSigninScheme();
   // Z was closed when the browser page opened its address: no attempt waits any more (the note says to press again)
   if (signinLinkOf(process.argv)) onSigninLink(signinLinkOf(process.argv));
@@ -1978,5 +2074,9 @@ app.whenReady().then(async () => {
   });
 });
 
-// Closing the window quits Z (staying in the tray comes in a later layer).
-app.on('window-all-closed', () => app.quit());
+// Closing the window quits Z (staying in the tray comes in a later layer). A normal window on a Mac (Babi) closes like
+// any Mac app's: the app stays in the Dock and its icon opens the window again ('activate').
+app.on('window-all-closed', () => {
+  if (isMac && !FULL) return;
+  app.quit();
+});

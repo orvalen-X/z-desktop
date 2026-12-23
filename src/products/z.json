@@ -1,6 +1,10 @@
 {
   "id": "z",
   "name": "Z",
+  "title": "Z",
+  "window": "full",
+  "icon": "build/icon.png",
+  "dataDir": "Z",
   "startUrl": "https://orvalen.me/",
   "appHosts": ["orvalen.me"],
   "zidHost": "id.orvalen.me",

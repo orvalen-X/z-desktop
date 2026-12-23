@@ -78,6 +78,7 @@ Requires Node.js 22.
 ```bash
 npm install
 npm start            # run it
+npm run start:babi   # run the Babi product from source (a normal window on babi.chat, src/products/babi.json)
 npm run check        # quick checks
 npm run dist:linux   # or dist:win, dist:mac (each on its own system)
 npm run dist:setup   # Z Setup (dist/Z-Setup.exe), needs Go; builds on any system
