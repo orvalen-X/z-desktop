@@ -2759,6 +2759,9 @@ test('normal window (Babi L2): no span, extend, display list, Windows key, bar o
   assert.ok(src.includes('win = !FULL ? new BrowserWindow({ ...normalWindowOptions(), webPreferences: secureWebPreferences(false) }) : new BaseWindow(spanning ? spanWindowOptions() : {'));
   assert.ok(src.includes('zView = FULL ? new WebContentsView({ webPreferences: secureWebPreferences(true) }) : ownPageView(win);'));
   assert.ok(src.includes('  if (FULL) win.contentView.addChildView(zView);'), 'its own page is not added again');
+  // the own page stands in for zView only with what main.js asks of zView (Closure-old MUST on #86 r2)
+  assert.deepEqual([...new Set(src.match(/\bzView\.[A-Za-z]+/g))].sort(), ['zView.getBounds', 'zView.setBackgroundColor', 'zView.setBounds', 'zView.webContents']);
+  assert.ok(/^const \{ app, BaseWindow, BrowserWindow, WebContentsView,/m.test(src), 'BrowserWindow is imported');
   assert.ok(/function ownPageView\(w\) \{\n\s+return \{\n\s+webContents: w\.webContents,\n\s+setBounds\(\) \{\},/.test(src));
   assert.ok(src.includes('  if (FULL) span = createSpan({'));
   assert.ok(src.includes('  if (FULL) startDisplays();'));
