@@ -12,5 +12,9 @@
   "signinPage": "https://orvalen.me/desktop-signin",
   "releasesRepo": "orvalen-X/z-desktop-releases",
   "userAgentToken": "ZDesktop",
-  "prefsFile": "z-desktop.json"
+  "prefsFile": "z-desktop.json",
+  "appId": "me.orvalen.z",
+  "packageName": "z-desktop",
+  "notesDir": "notes",
+  "setup": true
 }

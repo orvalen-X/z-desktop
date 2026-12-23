@@ -10,16 +10,29 @@
 # with its one secret Z_RELEASES_TOKEN (environment "release", so only a run Orvalen approved can read it), which may
 # write the contents of z-desktop-releases and nothing else. The files are attached to a draft first and the draft is
 # published at the end of the same step, so nobody ever sees a release with only part of its files.
+#
+# Babi desktop L3 (O 22.12): the same run makes Babi when "product" is babi. Babi is built from its product file
+# (scripts/product-build.mjs), with its own version (package.json productVersions.babi) and notes (notes/babi), and is
+# published only in its own files-only repo, orvalen-X/babi-desktop-releases, with its own secret BABI_RELEASES_TOKEN
+# (environment "release"). A run reads only the token of the product it makes. Z is made exactly as before.
 name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      product:
+        description: Which app to release
+        type: choice
+        default: z
+        options:
+          - z
+          - babi
 
 permissions:
   contents: read
 
 concurrency:
-  group: release
+  group: release-${{ inputs.product }}
   cancel-in-progress: false
 
 jobs:
@@ -32,9 +45,9 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - { name: Windows, os: windows-latest, cmd: npm run dist:setup && npm run dist:win }
-          - { name: macOS, os: macos-latest, cmd: npx electron-builder --mac --publish never }
-          - { name: Linux, os: ubuntu-latest, cmd: npx electron-builder --linux --publish never }
+          - { name: Windows, os: windows-latest, babi: npm run dist:babi:win, cmd: npm run dist:setup && npm run dist:win }
+          - { name: macOS, os: macos-latest, babi: npm run dist:babi:mac, cmd: npx electron-builder --mac --publish never }
+          - { name: Linux, os: ubuntu-latest, babi: npm run dist:babi:linux, cmd: npx electron-builder --linux --publish never }
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
@@ -49,7 +62,7 @@ jobs:
       - run: npm run check
 
       - name: Build installers (unsigned)
-        run: ${{ matrix.cmd }}
+        run: ${{ inputs.product == 'babi' && matrix.babi || matrix.cmd }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
@@ -101,19 +114,39 @@ jobs:
           path: out
           merge-multiple: true
 
-      - name: Publish in z-desktop-releases
+      - name: Publish in the product's files repo
         env:
+          PRODUCT: ${{ inputs.product }}
           FILES_REPO: orvalen-X/z-desktop-releases
-          FILES_TOKEN: ${{ secrets.Z_RELEASES_TOKEN }}
+          FILES_TOKEN: ${{ inputs.product != 'babi' && secrets.Z_RELEASES_TOKEN || '' }}
+          BABI_TOKEN: ${{ inputs.product == 'babi' && secrets.BABI_RELEASES_TOKEN || '' }}
         run: |
           set -euo pipefail
           version="$(node -p "require('./package.json').version")"
-          tag="v${version}"
           # The title people see on the site and the update screen: the release name first, then the site adds the
           # number ("Z - DNA" -> "Z - DNA · 0.4.9", O 29.11). Without zReleaseName in package.json: "Z <version>".
           title="$(node -p "const n = String(require('./package.json').zReleaseName || '').trim(); n ? 'Z - ' + n : 'Z ' + require('./package.json').version")"
+          releasename="$(node -p "String(require('./package.json').zReleaseName || '').trim()")"
+          notesdir=notes
+          secret=Z_RELEASES_TOKEN
+          preflight_product=""
+          if [ "$PRODUCT" = "babi" ]; then
+            # Babi: its own repo, token, version and notes, all from its product file; no release name (yet)
+            FILES_REPO="$(node -p "require('./src/products/babi.json').releasesRepo")"
+            FILES_TOKEN="$BABI_TOKEN"
+            version="$(node -p "require('./package.json').productVersions.babi")"
+            title="Babi ${version}"
+            releasename=""
+            notesdir="$(node -p "require('./src/products/babi.json').notesDir")"
+            secret=BABI_RELEASES_TOKEN
+            preflight_product=babi
+          elif [ "$PRODUCT" != "z" ]; then
+            echo "::error::Unknown product $PRODUCT."
+            exit 1
+          fi
+          tag="v${version}"
           if [ -z "$FILES_TOKEN" ]; then
-            echo "::error::The secret Z_RELEASES_TOKEN (environment release) is missing, so nothing was made."
+            echo "::error::The secret $secret (environment release) is missing, so nothing was made."
             exit 1
           fi
           # Each version is published once. To make a new one, raise "version" in package.json first.
@@ -136,17 +169,17 @@ jobs:
           rm out/SHA256SUMS-*.txt
           ls -l out
           # Straight to live, so a missing installer, update file or checksum stops the run here (Closure-old S1 on #46).
-          node scripts/release-preflight.mjs out "$version" "$(node -p "String(require('./package.json').zReleaseName || '').trim()")"
+          node scripts/release-preflight.mjs out "$version" "$releasename" $preflight_product
           # What is new, from notes/<version>.json (npm run check requires it, five languages): English as a list for
           # the page, and every language as one line in a z-notes block, which the update screen shows in the
           # person's language (O 28.11). From 0.4.10 also its fixes and security work, short (O 29.11).
           node -e '
-            const n = JSON.parse(require("fs").readFileSync(`notes/${process.argv[1]}.json`, "utf8"));
+            const n = JSON.parse(require("fs").readFileSync(`${process.argv[2]}/${process.argv[1]}.json`, "utf8"));
             const fixes = n.fixes && Array.isArray(n.fixes.en) ? ["", "Fixes and security:", ...n.fixes.en.map((l) => `- ${l}`)] : [];
             console.log(["What is new:", ...n.en.map((l) => `- ${l}`), ...fixes, "", "```z-notes", JSON.stringify(n), "```"].join("\n"));
-          ' "$version" > whatsnew.md
+          ' "$version" "$notesdir" > whatsnew.md
           {
-            echo "Z for desktop ${version}"
+            if [ "$PRODUCT" = "babi" ]; then echo "Babi for desktop ${version}"; else echo "Z for desktop ${version}"; fi
             echo
             cat whatsnew.md
             echo

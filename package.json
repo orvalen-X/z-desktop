@@ -3,6 +3,9 @@
   "productName": "Z",
   "version": "0.4.38",
   "zReleaseName": "DNA",
+  "productVersions": {
+    "babi": "0.1.0"
+  },
   "description": "Z by Orvalen for desktop: the whole screen becomes Z.",
   "homepage": "https://orvalen-official.com",
   "author": "Orvalen",
@@ -17,7 +20,10 @@
     "dist:linux": "electron-builder --linux --publish never",
     "dist:setup": "node scripts/build-setup.mjs",
     "dist:win": "electron-builder --win nsis-web --x64 --arm64 --publish never && electron-builder --win nsis --x64 --publish never -c.directories.output=dist-full && node scripts/collect-windows.mjs",
-    "dist:mac": "electron-builder --mac --publish never"
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:babi:win": "node scripts/product-build.mjs babi win",
+    "dist:babi:mac": "node scripts/product-build.mjs babi mac",
+    "dist:babi:linux": "node scripts/product-build.mjs babi linux"
   },
   "devDependencies": {
     "electron": "45.1.0",

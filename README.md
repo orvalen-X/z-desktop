@@ -71,6 +71,14 @@ This app is a small, focused window around [orvalen.me](https://orvalen.me). It 
 
 Only Orvalen can make a release: `main` and the `v*` tags are protected, and the release run waits for Orvalen's approval. Raise `version` in `package.json` and write what is new in `notes/<version>.json` (the same lines in he, en, es, ar and ru, 1 to 8 short lines each, and from 0.4.10 also `"fixes"`: the fixes and security work in the same five languages, short and plain; `npm run check` refuses the bump without them), merge to `main`, then run **Actions → Release → Run workflow** and approve it. It builds every installer and publishes them in one place only, z-desktop-releases, straight to live once Orvalen approves the run (O 29.11). The files are attached to a draft first and published at the end of the same step, so nobody sees a half-uploaded release; a run that stopped half-way leaves that draft, and running again removes it and starts over. Before publishing, the run checks that every installer, update file and checksum is there, and publishes nothing otherwise. Nothing is released in this repo any more: installs of 0.4.7 and older find the last version published here (0.4.9) and move on from there. The run writes to z-desktop-releases with the environment secret `Z_RELEASES_TOKEN`, a fine-grained token for that repo's contents only that expires every 90 days, so renew it before then: from that moment the download links and the apps' update check see the new version.
 
+## Babi for desktop
+
+The same base also makes Babi (babi.chat) in a normal window. Its installers are made from `src/products/babi.json`:
+`npm run dist:babi:win`, `dist:babi:mac`, `dist:babi:linux` (files named `Babi-…`). Its version is
+`productVersions.babi` in package.json, its "what is new" is `notes/babi/<version>.json` (five languages), and it is
+released by the same Release workflow with product `babi`, only in the files-only repo `orvalen-X/babi-desktop-releases`
+(secret `BABI_RELEASES_TOKEN`, environment `release`). Run from source: `npm run start:babi`.
+
 ## Build from source
 
 Requires Node.js 22.

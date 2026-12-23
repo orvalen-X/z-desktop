@@ -23,6 +23,10 @@ const FILE_RE = /^[a-z0-9-]+\.json$/;
 const ICON_RE = /^build\/([a-z]+\/)?icon\.png$/;
 const DIR_RE = /^[A-Za-z][A-Za-z0-9]{0,29}$/;
 const WINDOWS = ['full', 'normal'];
+// Babi desktop L3 (packaging): the installers are made from the same file (scripts/product-build.mjs).
+const APPID_RE = /^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*)+$/;
+const PKG_RE = /^[a-z][a-z0-9-]{0,40}$/;
+const NOTES_RE = /^notes(\/[a-z]+)?$/;
 
 function httpsUrl(v) {
   try {
@@ -45,6 +49,8 @@ function checkProduct(p) {
   if (!WINDOWS.includes(p.window)) bad('window');
   if (typeof p.icon !== 'string' || !ICON_RE.test(p.icon)) bad('icon');
   if (typeof p.dataDir !== 'string' || !DIR_RE.test(p.dataDir)) bad('dataDir');
+  // packaged, the folder follows the name (productName); from source, dataDir: they must be one (Closure-old on #83)
+  if (p.dataDir !== p.name) bad('dataDir must equal name');
   if (!Array.isArray(p.appHosts) || !p.appHosts.length || !p.appHosts.every((h) => typeof h === 'string' && HOST_RE.test(h))) bad('appHosts');
   const start = httpsUrl(p.startUrl);
   if (!start || !p.appHosts.includes(start.hostname)) bad('startUrl');
@@ -55,6 +61,10 @@ function checkProduct(p) {
   if (typeof p.releasesRepo !== 'string' || !REPO_RE.test(p.releasesRepo)) bad('releasesRepo');
   if (typeof p.userAgentToken !== 'string' || !WORD_RE.test(p.userAgentToken)) bad('userAgentToken');
   if (typeof p.prefsFile !== 'string' || !FILE_RE.test(p.prefsFile)) bad('prefsFile');
+  if (typeof p.appId !== 'string' || !APPID_RE.test(p.appId)) bad('appId');
+  if (typeof p.packageName !== 'string' || !PKG_RE.test(p.packageName)) bad('packageName');
+  if (typeof p.notesDir !== 'string' || !NOTES_RE.test(p.notesDir)) bad('notesDir');
+  if (typeof p.setup !== 'boolean') bad('setup');
   return Object.freeze({ ...p, appHosts: Object.freeze([...p.appHosts]) });
 }
 

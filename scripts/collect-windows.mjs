@@ -4,6 +4,13 @@
 //                   not overwrite latest.yml); only the installer itself is taken from there
 import { copyFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { createRequire } from 'node:module';
+
+// node scripts/collect-windows.mjs [product]: Z without an argument, as before; Babi desktop L3: another product's
+// files carry its own name (Babi-Web-Setup-…), and only a product with its own Setup needs one.
+const { pickProduct } = createRequire(import.meta.url)('../src/product.js');
+const p = pickProduct(process.argv[2] || 'z');
+const N = p.name;
 
 function take(dir, test, expectAtLeast) {
   const files = existsSync(dir) ? readdirSync(dir).filter(test) : [];
@@ -17,12 +24,12 @@ function take(dir, test, expectAtLeast) {
   }
 }
 
-take(join('dist', 'nsis-web'), (f) => /^Z-Web-Setup-.*\.exe$/.test(f), 1);
+take(join('dist', 'nsis-web'), (f) => f.startsWith(`${N}-Web-Setup-`) && f.endsWith('.exe'), 1);
 take(join('dist', 'nsis-web'), (f) => /\.nsis\.7z$/.test(f), 2); // x64 and arm64
 take(join('dist', 'nsis-web'), (f) => /\.blockmap$/.test(f) || f === 'latest.yml', 0);
-take('dist-full', (f) => /^Z-Setup-.*\.exe$/.test(f), 1);
+take('dist-full', (f) => f.startsWith(`${N}-Setup-`) && f.endsWith('.exe'), 1);
 // Z Setup was built first (npm run dist:setup): the site's copy is still here and Z carries its own (layer 3).
-for (const f of [join('dist', 'Z-Setup.exe'), join('build', 'zsetup', 'ZSetup.exe')]) {
+for (const f of p.setup ? [join('dist', 'Z-Setup.exe'), join('build', 'zsetup', 'ZSetup.exe')] : []) {
   if (!existsSync(f)) {
     console.error(`${f} is missing: run npm run dist:setup before npm run dist:win`);
     process.exit(1);

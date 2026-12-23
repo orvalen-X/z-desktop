@@ -6,3 +6,4 @@ out/
 dist-full/
 installer/*.syso
 build/zsetup/
+dist-config/
