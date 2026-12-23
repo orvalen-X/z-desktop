@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS on the Intel runner (23.12: the arm64 macos-latest runner was not given twice, so nothing could be
+        # macOS on the Intel runner (23.12: the arm64 macOS runner was not given twice, so nothing could be
         # released). It still makes the universal DMG (Intel + Apple silicon).
         include:
           - { name: Windows, os: windows-latest, cmd: npm run dist:setup && npm run dist:win }
