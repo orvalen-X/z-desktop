@@ -2744,7 +2744,15 @@ test('normal window (Babi L2): no span, extend, display list, Windows key, bar o
   assert.ok(src.includes('if (!FULL && p && readKept(p.win)) prefs.win = readKept(p.win);'));
   assert.ok(!/let prefs = \{[^\n]*win:/.test(src), "Z's preferences file gets no new key");
   // its own folder of data and lock, before the one-instance lock; Z's stays as it was
-  assert.ok(/if \(product\.dataDir !== app\.getName\(\)\) \{\n\s+app\.setName\(product\.name\);\n\s+app\.setPath\('userData', path\.join\(app\.getPath\('appData'\), product\.dataDir\)\);\n\}\n\n[^\n]*\nif \(!app\.requestSingleInstanceLock\(\)\) \{/.test(src));
+  assert.ok(/if \(!isPackageProduct && product\.dataDir !== app\.getName\(\)\) \{\n\s+app\.setName\(product\.name\);\n\s+app\.setPath\('userData', path\.join\(app\.getPath\('appData'\), product\.dataDir\)\);\n\}\n\n[^\n]*\nif \(!app\.requestSingleInstanceLock\(\)\) \{/.test(src));
+  // the package's product is named as its folder is (an update never moves Z's sign-in and preferences)
+  const pkgJson = require('../package.json');
+  const zp = require('../src/product.js').PRODUCTS.z;
+  assert.equal(pkgJson.productName, zp.dataDir);
+  assert.equal(pkgJson.productName, zp.name);
+  assert.equal(pkgJson.build.productName, zp.dataDir);
+  // the Dock icon opens a closed window again
+  assert.ok(/app\.on\('activate', \(\) => \{\n\s+if \(!win\) createWindow\(\);\n\s+\}\);/.test(src));
   // Mac: closing the window keeps the app in the Dock; the Dock icon, a second launch or a sign-in link open it again
   assert.ok(/app\.on\('window-all-closed', \(\) => \{\n\s+if \(isMac && !FULL\) return;\n\s+app\.quit\(\);\n\}\);/.test(src));
   assert.ok(src.includes("  if (!win && !FULL && app.isReady()) createWindow();\n  if (!win) return;"));

@@ -36,9 +36,10 @@ const NAME = product.name;
 // Z's window (full screen, every display) or a normal window of the system (Babi, L2). See product.js.
 const FULL = product.window === 'full';
 
-// Another product than the package's own name (run from source): its own name and its own folder of data (sign-in,
-// preferences, the one-instance lock), never Z's. Z's own name and folder stay exactly as they were.
-if (product.dataDir !== app.getName()) {
+// Another product than the package's own (run from source): its own name and its own folder of data (sign-in,
+// preferences, the one-instance lock), never Z's. The package's own product never moves its folder (Closure-old MUST
+// on #82): its folder is the one named by package.json productName, as in every release before.
+if (!isPackageProduct && product.dataDir !== app.getName()) {
   app.setName(product.name);
   app.setPath('userData', path.join(app.getPath('appData'), product.dataDir));
 }

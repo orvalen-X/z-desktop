@@ -1,6 +1,9 @@
 'use strict';
 
 // The wrapper's own words, in Z's five languages. Z itself brings its own translations.
+// Babi desktop L2: strings(lang, name) puts another product's name in place of every standalone "Z" here. A string
+// that means Z the platform (not the app it is in) must not use a bare "Z": write it so it is not replaced (Closure-old
+// SHOULD on #82). None does today.
 
 const STRINGS = {
   he: {
