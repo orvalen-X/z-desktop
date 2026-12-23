@@ -1,0 +1,34 @@
+{
+  "en": [
+    "Babi's update screens show the B"
+  ],
+  "he": [
+    "מסכי העדכון של Babi מציגים את ה-B"
+  ],
+  "es": [
+    "Las pantallas de actualización de Babi muestran la B"
+  ],
+  "ar": [
+    "شاشات تحديث Babi تعرض حرف B"
+  ],
+  "ru": [
+    "Экраны обновления Babi показывают букву B"
+  ],
+  "fixes": {
+    "en": [
+      "The update screen showed Z's mark instead of Babi's B"
+    ],
+    "he": [
+      "מסך העדכון הציג את סמל ה-Z במקום ה-B של Babi"
+    ],
+    "es": [
+      "La pantalla de actualización mostraba la marca de Z en lugar de la B de Babi"
+    ],
+    "ar": [
+      "كانت شاشة التحديث تعرض شعار Z بدل حرف B الخاص بـ Babi"
+    ],
+    "ru": [
+      "Экран обновления показывал знак Z вместо буквы B Babi"
+    ]
+  }
+}

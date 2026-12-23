@@ -699,6 +699,7 @@ function showUpdateScreen(v, rel, auto) {
   const s = t();
   zView.webContents.loadFile(UPDATE_FILE, {
     query: {
+      mark: product.id,
       lang: lang(),
       dir: s.dir,
       dark: nativeTheme.shouldUseDarkColors ? '1' : '0',
@@ -913,6 +914,7 @@ function makeNotice() {
   wc.on('will-redirect', onNavigate);
   wc.loadFile(NOTICE_FILE, {
     query: {
+      mark: product.id,
       lang: lang(),
       dir: s.dir,
       dark: nativeTheme.shouldUseDarkColors ? '1' : '0',
@@ -1031,6 +1033,7 @@ function makeUpdated() {
   wc.on('render-process-gone', giveUp);
   wc.loadFile(UPDATED_FILE, {
     query: {
+      mark: product.id,
       lang: lang(),
       dir: s.dir,
       dark: nativeTheme.shouldUseDarkColors ? '1' : '0',
