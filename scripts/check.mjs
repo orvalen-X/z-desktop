@@ -2996,6 +2996,18 @@ test('Babi 0.1.0 test (O 23.12): Babi\'s start screen shows its B, never the Z; 
   assert.ok(!/\[data-product="babi"\][^{]*\{[^}]*(--or|background:|border-color)/.test(ui.replace(/-webkit-mask:url\([^)]*\)[^;}]*;?|mask:url\([^)]*\)[^;}]*/g, '')), 'no colour of its own: Z\'s orange');
   assert.ok(ui.includes('[data-product="babi"] .zfill{') && ui.includes('[data-product="babi"] .zedge{'), 'the B mark stays');
 });
+test('Babi 0.1.1 test (O 23.12 "Z ?"): the update screens show the product\'s mark; Z\'s stay as they were', () => {
+  const m = readFileSyncSafe('src/main.js');
+  for (const f of ['UPDATE_FILE', 'NOTICE_FILE', 'UPDATED_FILE']) {
+    assert.ok(new RegExp('loadFile\\(' + f + ', \\{\\n\\s+query: \\{\\n\\s+mark: product\\.id,').test(m), f + ' gets the product');
+  }
+  for (const f of ['update', 'updated', 'notice']) {
+    const h = readFileSyncSafe('src/' + f + '.html');
+    assert.ok(h.includes("if (q.get('mark') === 'babi')") && h.includes('M61.7 85.1C65.1'), f + ': Babi\'s B');
+    assert.ok(f !== 'update' || (h.includes("'BABI BY ORVALEN'") && h.includes('>Z BY ORVALEN<')), 'brand line');
+    assert.ok(f === 'update' ? (h.match(/points="14,14 86,14/g) || []).length === 4 : h.includes('d="M9 9h18L9 27h18"'), f + ': Z\'s mark unchanged');
+  }
+});
 await Promise.all(pending);
 if (failed) {
   console.log(`\n${failed} failed`);
