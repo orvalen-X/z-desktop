@@ -2755,13 +2755,17 @@ test('window memory: the same size and place, the display gone falls back to the
 test('normal window (Babi L2): no span, extend, display list, Windows key, bar or page API; remembers its place', () => {
   const src = readFileSyncSafe('src/main.js');
   assert.ok(src.includes("const FULL = product.window === 'full';"));
-  assert.ok(src.includes('win = new BaseWindow(!FULL ? normalWindowOptions() : spanning ? spanWindowOptions() : {'));
+  // Babi 0.1.1 (O 23.12, the card jumped on maximize): a normal window is a BrowserWindow, its own page sized by the system
+  assert.ok(src.includes('win = !FULL ? new BrowserWindow({ ...normalWindowOptions(), webPreferences: secureWebPreferences(false) }) : new BaseWindow(spanning ? spanWindowOptions() : {'));
+  assert.ok(src.includes('zView = FULL ? new WebContentsView({ webPreferences: secureWebPreferences(true) }) : ownPageView(win);'));
+  assert.ok(src.includes('  if (FULL) win.contentView.addChildView(zView);'), 'its own page is not added again');
+  assert.ok(/function ownPageView\(w\) \{\n\s+return \{\n\s+webContents: w\.webContents,\n\s+setBounds\(\) \{\},/.test(src));
   assert.ok(src.includes('  if (FULL) span = createSpan({'));
   assert.ok(src.includes('  if (FULL) startDisplays();'));
   assert.ok(/if \(FULL\) \{\n\s+windowMove = createWindowMove\(moveDeps\);\n\s+windowLive = createWindowLive\(moveDeps\);\n\s+\}/.test(src));
   assert.ok(src.includes("platform: FULL ? process.platform : 'none',"), 'the Windows key is never held');
   assert.ok(src.includes('  if (FULL) barView = new WebContentsView('), 'the system title bar');
-  assert.ok(src.includes('zView = new WebContentsView({ webPreferences: secureWebPreferences(FULL) });'), 'no page API');
+  assert.ok(src.includes('zView = FULL ? new WebContentsView({ webPreferences: secureWebPreferences(true) }) : ownPageView(win);'), 'no page API');
   assert.ok(/function normalWindowOptions\(\) \{[\s\S]{0,700}minWidth: NORMAL_MIN\.width,[\s\S]{0,200}fullscreenable: true,[\s\S]{0,120}title: TITLE,/.test(src));
   assert.ok(!/function normalWindowOptions\(\) \{[\s\S]{0,900}fullscreen: true/.test(src), 'never opens in full screen');
   assert.ok(src.includes("for (const ev of ['resize', 'move', 'maximize', 'unmaximize']) win.on(ev, () => keepWindow(false));"));
@@ -2965,7 +2969,8 @@ test('Babi 0.1.0 test (O 23.12): the in-page Z ID finish stays in Babi\'s window
       assert.ok(!stopped, u);
     }
     assert.deepEqual(outside, []);
-    // outside a chain the issuer's pages still go to the browser, as Z ID's pages always did
+    // outside a chain the issuer's hop never stays in the window: main.js drops it as a stray start (onZidStray, Z's own
+    // window signs in); this guard has no onZidStray, so here it would go outside (Audit-2 SHOULD on #86)
     nav({ preventDefault: () => {} }, 'https://id.orvalen.me/far?p=babi');
     assert.equal(outside.length, 1);
   } finally {
