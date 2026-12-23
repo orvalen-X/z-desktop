@@ -2631,6 +2631,7 @@ test('product: Z is the default product, with exactly the values it had before (
     { ...z, notesDir: '../notes' },
     { ...z, notesDir: 'notes/' },
     { ...z, setup: 'yes' },
+    { ...z, dataDir: 'Zed' },
     (({ setup: _s, ...rest }) => rest)(z),
   ];
   for (const b of bad) assert.throws(() => pr.checkProduct(b), /product:/, JSON.stringify(b));
@@ -2817,7 +2818,7 @@ test('packaging (Babi L3): Babi\'s installers carry only Babi\'s names, its own 
   assert.equal(c.nsis.shortcutName, 'Babi');
   assert.equal(c.nsis.uninstallDisplayName, 'Babi');
   assert.ok(!('extraResources' in c.win), 'no Z Setup inside Babi');
-  assert.deepEqual(c.files, ['src/**/*', 'notes/babi/**/*', 'package.json']);
+  assert.deepEqual(c.files, ['src/**/*', 'notes/babi/**/*', 'build/babi/icon.png', 'package.json']);
   assert.equal(c.linux.executableName, 'babi-desktop');
   assert.deepEqual(c.extraMetadata, { name: 'babi-desktop', productName: 'Babi', version: productVersion(pkgJson, 'babi'), zProduct: 'babi', zReleaseName: '', desktopName: 'babi-desktop.desktop', description: 'Babi for desktop.' });
   // the packaged app opens as Babi, in Babi's own folder (src/product.js reads zProduct; main.js keeps it as named)
@@ -2868,6 +2869,9 @@ test('release (Babi L3): one run makes one product; Babi in its own repo with it
   assert.ok(wf.includes('FILES_REPO="$(node -p "require(\'./src/products/babi.json\').releasesRepo")"') && wf.includes('FILES_TOKEN="$BABI_TOKEN"'));
   assert.ok(wf.includes('node scripts/release-preflight.mjs out "$version" "$releasename" $preflight_product'));
   assert.equal((wf.match(/BABI_TOKEN/g) || []).length, 2, 'read once, used once');
+  // the product's repo and token are chosen before any gh call, so a Babi run never touches z-desktop-releases
+  const pick = wf.indexOf('if [ "$PRODUCT" = "babi" ]; then');
+  assert.ok(pick > 0 && pick < wf.indexOf('clear_draft "$FILES_REPO"') && pick < wf.indexOf('gh release'), 'product switch first');
   for (const s of ['dist:babi:win', 'dist:babi:mac', 'dist:babi:linux']) assert.ok(wf.includes(`npm run ${s}`) && require('../package.json').scripts[s], s);
   // preflight with Babi's names and no Setup of its own
   const { mkdtempSync, writeFileSync, rmSync } = require('node:fs');

@@ -49,6 +49,8 @@ function checkProduct(p) {
   if (!WINDOWS.includes(p.window)) bad('window');
   if (typeof p.icon !== 'string' || !ICON_RE.test(p.icon)) bad('icon');
   if (typeof p.dataDir !== 'string' || !DIR_RE.test(p.dataDir)) bad('dataDir');
+  // packaged, the folder follows the name (productName); from source, dataDir: they must be one (Closure-old on #83)
+  if (p.dataDir !== p.name) bad('dataDir must equal name');
   if (!Array.isArray(p.appHosts) || !p.appHosts.length || !p.appHosts.every((h) => typeof h === 'string' && HOST_RE.test(h))) bad('appHosts');
   const start = httpsUrl(p.startUrl);
   if (!start || !p.appHosts.includes(start.hostname)) bad('startUrl');
