@@ -8,7 +8,8 @@ const path = require('node:path');
 
 const { product } = require('./product');
 
-const NOTES_DIR = path.join(__dirname, '..', 'notes');
+// Z's notes are in notes/, another product's in its own folder (notes/babi, Babi desktop L3).
+const NOTES_DIR = path.join(__dirname, '..', ...product.notesDir.split('/'));
 const NAME = product.name;
 
 function parts(v) {

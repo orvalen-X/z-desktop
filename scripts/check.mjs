@@ -174,7 +174,7 @@ test('updates: every reader and the release run use the one files repo, z-deskto
   assert.equal(upd.RELEASES_PAGE, 'https://github.com/orvalen-X/z-desktop-releases/releases/');
   assert.ok(readFileSyncSafe('installer/setup.go').includes('releaseLatest = "https://github.com/orvalen-X/z-desktop-releases/releases/latest"'));
   const wf = readFileSyncSafe('.github/workflows/release.yml');
-  assert.ok(wf.includes('FILES_REPO: orvalen-X/z-desktop-releases') && wf.includes('FILES_TOKEN: ${{ secrets.Z_RELEASES_TOKEN }}'));
+  assert.ok(wf.includes('FILES_REPO: orvalen-X/z-desktop-releases') && wf.includes("FILES_TOKEN: ${{ inputs.product != 'babi' && secrets.Z_RELEASES_TOKEN || '' }}"));
   // one place, straight to live (O 29.11): every file on a draft first, then published as the latest, in the same step
   assert.ok(/GH_TOKEN="\$FILES_TOKEN" gh release create "\$tag" out\/\* --repo "\$FILES_REPO" --draft --title "\$title" --notes-file notes\.md\n\s+GH_TOKEN="\$FILES_TOKEN" gh release edit "\$tag" --repo "\$FILES_REPO" --draft=false --latest\n/.test(wf), 'files first, then live');
   assert.equal((wf.match(/gh release (create|edit)/g) || []).length, 2, 'nothing else is released');
@@ -2590,6 +2590,11 @@ test('product: Z is the default product, with exactly the values it had before (
     releasesRepo: 'orvalen-X/z-desktop-releases',
     userAgentToken: 'ZDesktop',
     prefsFile: 'z-desktop.json',
+    // packaging (Babi L3): what package.json already builds for Z
+    appId: 'me.orvalen.z',
+    packageName: 'z-desktop',
+    notesDir: 'notes',
+    setup: true,
   });
   assert.ok(Object.isFrozen(pr.product) && Object.isFrozen(pr.product.appHosts));
   // the readers see the same values as before
@@ -2620,6 +2625,13 @@ test('product: Z is the default product, with exactly the values it had before (
     { ...z, icon: '../icon.png' },
     { ...z, dataDir: '../Z' },
     (({ window: _w, ...rest }) => rest)(z),
+    { ...z, appId: 'Me Orvalen' },
+    { ...z, appId: 'z' },
+    { ...z, packageName: '../z' },
+    { ...z, notesDir: '../notes' },
+    { ...z, notesDir: 'notes/' },
+    { ...z, setup: 'yes' },
+    (({ setup: _s, ...rest }) => rest)(z),
   ];
   for (const b of bad) assert.throws(() => pr.checkProduct(b), /product:/, JSON.stringify(b));
   // the shared core never names the product: its name, address, scheme and files repo come from the product file
@@ -2647,10 +2659,14 @@ test('product: Babi is a normal window on babi.chat, with its own name, scheme, 
     releasesRepo: 'orvalen-X/babi-desktop-releases',
     userAgentToken: 'BabiDesktop',
     prefsFile: 'babi-desktop.json',
+    appId: 'chat.babi.desktop',
+    packageName: 'babi-desktop',
+    notesDir: 'notes/babi',
+    setup: false,
   });
   // nothing of Z's is shared: another scheme, folder, preferences file, files repo and browser token
   const z = pr.PRODUCTS.z;
-  for (const k of ['name', 'title', 'window', 'icon', 'dataDir', 'startUrl', 'zidHost', 'signinScheme', 'signinPage', 'releasesRepo', 'userAgentToken', 'prefsFile'])
+  for (const k of ['name', 'title', 'window', 'icon', 'dataDir', 'startUrl', 'zidHost', 'signinScheme', 'signinPage', 'releasesRepo', 'userAgentToken', 'prefsFile', 'appId', 'packageName', 'notesDir'])
     assert.notEqual(b[k], z[k], k);
   assert.ok(require('node:fs').existsSync(new URL('../build/babi/icon.png', import.meta.url)), 'its icon is there');
   // from source only: `--product=babi` counts when Electron's default app runs, never in a packaged app or plain node
@@ -2768,6 +2784,112 @@ test('offline page: "Try again" opens the product\'s own address, and shows its 
   assert.ok(html.includes('location.href = home;') && !html.includes("location.href = 'https://"));
   const src = readFileSyncSafe('src/main.js');
   assert.ok(/offlineTrying,\n[^\n]*\n\s+name: NAME,\n\s+home: cfg\.START_URL,/.test(src));
+});
+test('packaging (Babi L3): Z\'s product file says what package.json builds, so both come from one place', () => {
+  const pkgJson = require('../package.json');
+  const z = require('../src/product.js').PRODUCTS.z;
+  const b = pkgJson.build;
+  assert.equal(b.appId, z.appId);
+  assert.equal(pkgJson.name, z.packageName);
+  assert.equal(b.linux.executableName, z.packageName);
+  assert.equal(pkgJson.desktopName, `${z.packageName}.desktop`);
+  assert.deepEqual(b.protocols.flatMap((p) => p.schemes), [z.signinScheme]);
+  assert.deepEqual(b.publish.map((p) => `${p.owner}/${p.repo}`), [z.releasesRepo]);
+  assert.equal(b.win.icon, z.icon);
+  assert.equal(z.notesDir, 'notes');
+  assert.equal(z.setup, true);
+  assert.ok(!('zProduct' in pkgJson), 'the package is Z, as every release before');
+});
+test('packaging (Babi L3): Babi\'s installers carry only Babi\'s names, its own version, repo and notes', async () => {
+  const { builderConfig, installerNsh, productVersion } = await import('./product-build.mjs');
+  const pr = require('../src/product.js');
+  const pkgJson = require('../package.json');
+  const babi = pr.pickProduct('babi');
+  assert.throws(() => builderConfig(pkgJson, pr.PRODUCTS.z), /package\.json/);
+  const c = builderConfig(pkgJson, babi);
+  assert.equal(c.appId, 'chat.babi.desktop');
+  assert.equal(c.productName, 'Babi');
+  assert.deepEqual(c.protocols, [{ name: 'Babi sign-in', schemes: ['chat.babi'] }]);
+  assert.deepEqual(c.publish, [{ provider: 'github', owner: 'orvalen-X', repo: 'babi-desktop-releases', releaseType: 'draft' }]);
+  assert.equal(c.nsis.artifactName, 'Babi-Setup-${version}.${ext}');
+  assert.equal(c.nsisWeb.artifactName, 'Babi-Web-Setup-${version}.${ext}');
+  assert.equal(c.nsis.include, 'dist-config/babi/installer.nsh');
+  assert.equal(c.nsis.shortcutName, 'Babi');
+  assert.equal(c.nsis.uninstallDisplayName, 'Babi');
+  assert.ok(!('extraResources' in c.win), 'no Z Setup inside Babi');
+  assert.deepEqual(c.files, ['src/**/*', 'notes/babi/**/*', 'package.json']);
+  assert.equal(c.linux.executableName, 'babi-desktop');
+  assert.deepEqual(c.extraMetadata, { name: 'babi-desktop', productName: 'Babi', version: productVersion(pkgJson, 'babi'), zProduct: 'babi', zReleaseName: '', desktopName: 'babi-desktop.desktop', description: 'Babi for desktop.' });
+  // the packaged app opens as Babi, in Babi's own folder (src/product.js reads zProduct; main.js keeps it as named)
+  assert.equal(c.extraMetadata.productName, babi.dataDir);
+  for (const v of [c.win.icon, c.mac.icon, c.linux.icon]) assert.equal(v, babi.icon);
+  // nothing in it names Z, Z's id, scheme, files repo or program, except the shared copyright and maintainer
+  const text = JSON.stringify({ ...c, copyright: '', linux: { ...c.linux, maintainer: '' } });
+  assert.ok(!/me\.orvalen\.z|z-desktop|ZSetup|"Z"|Z-|Z uses|\bZ\.exe/.test(text), text);
+  // Z's build settings are untouched by making Babi's
+  assert.equal(pkgJson.build.appId, 'me.orvalen.z');
+  assert.equal(pkgJson.build.nsis.artifactName, 'Z-Setup-${version}.${ext}');
+  // the uninstall steps: Z's file, Z's names give it back exactly; Babi's has none of them
+  const tpl = readFileSyncSafe('build/installer.nsh');
+  assert.equal(installerNsh(tpl, pr.PRODUCTS.z), tpl);
+  const nsh = installerNsh(tpl, babi);
+  const code = nsh.split('\n').filter((l) => !/^\s*;/.test(l)).join('\n');
+  assert.ok(!/Z\.exe|me\.orvalen\.z|z-desktop|ZSetup|\\Z\\|\\Z"/.test(code));
+  for (const want of ['"$INSTDIR\\Babi.exe"', 'Software\\Classes\\chat.babi', '"$APPDATA\\Babi\\babi-desktop.json"', 'RMDir /r "$APPDATA\\Babi"', '$LOCALAPPDATA\\babi-desktop-updater'])
+    assert.ok(code.includes(want), want);
+  // a changed Z file is never carried half: every name must be found as often as before
+  assert.throws(() => installerNsh(tpl.replace('me.orvalen.z', 'x'), babi), /installer\.nsh/);
+  assert.throws(() => productVersion({ productVersions: { babi: '1.0' } }, 'babi'), /productVersions/);
+});
+test('packaging (Babi L3): notes/babi/<version>.json for Babi\'s version, five languages, with fixes', () => {
+  const fs = require('node:fs');
+  const { STRINGS } = require('../src/i18n.js');
+  const v = require('../package.json').productVersions.babi;
+  const files = fs.readdirSync('notes/babi');
+  assert.ok(files.includes(`${v}.json`), `notes/babi/${v}.json is missing`);
+  for (const f of files) {
+    assert.match(f, /^\d+\.\d+\.\d+\.json$/, f);
+    const n = JSON.parse(fs.readFileSync(`notes/babi/${f}`, 'utf8'));
+    for (const part of [n, n.fixes]) {
+      for (const l of Object.keys(STRINGS)) {
+        assert.ok(Array.isArray(part[l]) && part[l].length >= 1 && part[l].length <= 8, `${f} ${l}: 1–8 lines`);
+        for (const line of part[l]) assert.ok(typeof line === 'string' && line.trim() && line.length <= 140 && !/[\r\n`]/.test(line), `${f} ${l}: ${line}`);
+      }
+    }
+  }
+  // the packaged Babi reads them from its own folder
+  assert.ok(readFileSyncSafe('src/updated.js').includes("const NOTES_DIR = path.join(__dirname, '..', ...product.notesDir.split('/'));"));
+});
+test('release (Babi L3): one run makes one product; Babi in its own repo with its own token, Z as before', async () => {
+  const wf = readFileSyncSafe('.github/workflows/release.yml');
+  assert.ok(/inputs:\n\s+product:\n[\s\S]{0,120}type: choice\n\s+default: z\n\s+options:\n\s+- z\n\s+- babi\n/.test(wf));
+  assert.ok(wf.includes("BABI_TOKEN: ${{ inputs.product == 'babi' && secrets.BABI_RELEASES_TOKEN || '' }}"), 'Babi\'s token only in a Babi run');
+  assert.ok(wf.includes("run: ${{ inputs.product == 'babi' && matrix.babi || matrix.cmd }}"));
+  assert.ok(wf.includes('FILES_REPO="$(node -p "require(\'./src/products/babi.json\').releasesRepo")"') && wf.includes('FILES_TOKEN="$BABI_TOKEN"'));
+  assert.ok(wf.includes('node scripts/release-preflight.mjs out "$version" "$releasename" $preflight_product'));
+  assert.equal((wf.match(/BABI_TOKEN/g) || []).length, 2, 'read once, used once');
+  for (const s of ['dist:babi:win', 'dist:babi:mac', 'dist:babi:linux']) assert.ok(wf.includes(`npm run ${s}`) && require('../package.json').scripts[s], s);
+  // preflight with Babi's names and no Setup of its own
+  const { mkdtempSync, writeFileSync, rmSync } = require('node:fs');
+  const { tmpdir } = require('node:os');
+  const { join } = require('node:path');
+  const { createHash } = require('node:crypto');
+  const { preflight } = await import('./release-preflight.mjs');
+  const babi = require('../src/product.js').pickProduct('babi');
+  const dir = mkdtempSync(join(tmpdir(), 'brel-'));
+  try {
+    const files = { 'Babi-Web-Setup-0.1.0.exe': 'w', 'babi-desktop-0.1.0-x64.nsis.7z': 'a', 'babi-desktop-0.1.0-arm64.nsis.7z': 'b', 'Babi-Setup-0.1.0.exe': 'f', 'Babi-0.1.0-linux-x86_64.AppImage': 'l' };
+    for (const [f, b] of Object.entries(files)) writeFileSync(join(dir, f), b);
+    writeFileSync(join(dir, 'latest.yml'), 'version: 0.1.0\npath: Babi-Web-Setup-0.1.0.exe\n');
+    writeFileSync(join(dir, 'latest-linux.yml'), 'version: 0.1.0\npath: Babi-0.1.0-linux-x86_64.AppImage\n');
+    writeFileSync(join(dir, 'SHA256SUMS.txt'), Object.entries(files).map(([f, b]) => `${createHash('sha256').update(b).digest('hex')}  ${f}`).join('\n') + '\n');
+    assert.deepEqual(preflight(dir, '0.1.0', '', babi), []);
+    assert.ok(preflight(dir, '0.1.0', '').some((p) => /Z-Web-Setup-0\.1\.0\.exe is missing/.test(p)), 'Z is still checked as Z');
+    rmSync(join(dir, 'Babi-Web-Setup-0.1.0.exe'));
+    assert.ok(preflight(dir, '0.1.0', '', babi).some((p) => /Babi-Web-Setup-0\.1\.0\.exe is missing/.test(p)));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 await Promise.all(pending);
 if (failed) {

@@ -1,0 +1,44 @@
+{
+  "en": [
+    "Babi on your computer, in its own window",
+    "The window opens where you left it, at the same size",
+    "Updates arrive by themselves"
+  ],
+  "he": [
+    "Babi במחשב שלך, בחלון משלו",
+    "החלון נפתח איפה שהשארת אותו, באותו גודל",
+    "עדכונים מגיעים לבד"
+  ],
+  "es": [
+    "Babi en tu ordenador, en su propia ventana",
+    "La ventana se abre donde la dejaste, con el mismo tamaño",
+    "Las actualizaciones llegan solas"
+  ],
+  "ar": [
+    "Babi على حاسوبك، في نافذته الخاصة",
+    "تُفتح النافذة حيث تركتها، بالحجم نفسه",
+    "تصل التحديثات تلقائيًا"
+  ],
+  "ru": [
+    "Babi на вашем компьютере, в собственном окне",
+    "Окно открывается там, где вы его оставили, того же размера",
+    "Обновления приходят сами"
+  ],
+  "fixes": {
+    "en": [
+      "Sign-in and settings are kept apart from Z on the same computer"
+    ],
+    "he": [
+      "ההתחברות וההגדרות נשמרות בנפרד מ-Z באותו מחשב"
+    ],
+    "es": [
+      "El inicio de sesión y los ajustes se guardan aparte de Z en el mismo ordenador"
+    ],
+    "ar": [
+      "يُحفظ تسجيل الدخول والإعدادات بشكل منفصل عن Z على الحاسوب نفسه"
+    ],
+    "ru": [
+      "Вход и настройки хранятся отдельно от Z на том же компьютере"
+    ]
+  }
+}

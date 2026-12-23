@@ -12,5 +12,9 @@
   "signinPage": "https://babi.chat/desktop-signin",
   "releasesRepo": "orvalen-X/babi-desktop-releases",
   "userAgentToken": "BabiDesktop",
-  "prefsFile": "babi-desktop.json"
+  "prefsFile": "babi-desktop.json",
+  "appId": "chat.babi.desktop",
+  "packageName": "babi-desktop",
+  "notesDir": "notes/babi",
+  "setup": false
 }

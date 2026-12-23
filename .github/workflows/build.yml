@@ -1,4 +1,4 @@
-# Builds the installers for Windows, macOS and Linux on every pull request.
+# Builds the installers for Windows, macOS and Linux on every pull request, Z's and Babi's (Babi desktop L3).
 # No secrets, no signing, no publishing: the files are kept as downloadable build artifacts for testing.
 name: Build installers
 
@@ -25,6 +25,10 @@ jobs:
           - { name: Windows, os: windows-latest, cmd: npm run dist:setup && npm run dist:win }
           - { name: macOS, os: macos-latest, cmd: npx electron-builder --mac --publish never }
           - { name: Linux, os: ubuntu-latest, cmd: npx electron-builder --linux --publish never }
+          # Babi desktop L3: Babi's installers, made from its product file (scripts/product-build.mjs)
+          - { name: Babi-Windows, os: windows-latest, cmd: npm run dist:babi:win }
+          - { name: Babi-macOS, os: macos-latest, cmd: npm run dist:babi:mac }
+          - { name: Babi-Linux, os: ubuntu-latest, cmd: npm run dist:babi:linux }
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
@@ -48,7 +52,7 @@ jobs:
 
       - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
-          name: Z-${{ matrix.name }}
+          name: ${{ startsWith(matrix.name, 'Babi') && matrix.name || format('Z-{0}', matrix.name) }}
           retention-days: 14
           if-no-files-found: error
           path: |
