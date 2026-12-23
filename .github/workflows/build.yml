@@ -21,13 +21,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # macOS on the Intel runner (23.12: the arm64 macos-latest runner was not given twice, so nothing could be
+        # released). It still makes the universal DMG (Intel + Apple silicon).
         include:
           - { name: Windows, os: windows-latest, cmd: npm run dist:setup && npm run dist:win }
-          - { name: macOS, os: macos-latest, cmd: npx electron-builder --mac --publish never }
+          - { name: macOS, os: macos-15-intel, cmd: npx electron-builder --mac --publish never }
           - { name: Linux, os: ubuntu-latest, cmd: npx electron-builder --linux --publish never }
           # Babi desktop L3: Babi's installers, made from its product file (scripts/product-build.mjs)
           - { name: Babi-Windows, os: windows-latest, cmd: npm run dist:babi:win }
-          - { name: Babi-macOS, os: macos-latest, cmd: npm run dist:babi:mac }
+          - { name: Babi-macOS, os: macos-15-intel, cmd: npm run dist:babi:mac }
           - { name: Babi-Linux, os: ubuntu-latest, cmd: npm run dist:babi:linux }
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0

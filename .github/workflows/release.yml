@@ -44,9 +44,11 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
+        # macOS on the Intel runner (23.12: the arm64 macos-latest runner was not given twice, so nothing could be
+        # released). It still makes the universal DMG (Intel + Apple silicon).
         include:
           - { name: Windows, os: windows-latest, babi: npm run dist:babi:win, cmd: npm run dist:setup && npm run dist:win }
-          - { name: macOS, os: macos-latest, babi: npm run dist:babi:mac, cmd: npx electron-builder --mac --publish never }
+          - { name: macOS, os: macos-15-intel, babi: npm run dist:babi:mac, cmd: npx electron-builder --mac --publish never }
           - { name: Linux, os: ubuntu-latest, babi: npm run dist:babi:linux, cmd: npx electron-builder --linux --publish never }
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0

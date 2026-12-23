@@ -2895,6 +2895,13 @@ test('release (Babi L3): one run makes one product; Babi in its own repo with it
     rmSync(dir, { recursive: true, force: true });
   }
 });
+test('release: macOS builds on the Intel runner, the DMG stays universal (23.12, arm64 runner not given)', () => {
+  for (const wf of ['.github/workflows/release.yml', '.github/workflows/build.yml']) {
+    const src = readFileSyncSafe(wf);
+    assert.ok(!src.includes('macos-latest') && /name: macOS, os: macos-15-intel,/.test(src), wf);
+  }
+  assert.deepEqual(require('../package.json').build.mac.target, [{ target: 'dmg', arch: ['universal'] }]);
+});
 await Promise.all(pending);
 if (failed) {
   console.log(`\n${failed} failed`);
