@@ -20,7 +20,7 @@ const test = (name, fn) => {
   }
 };
 
-for (const f of ['src/main.js', 'src/preload.js', 'src/config.js', 'src/i18n.js', 'src/permissions.js', 'src/updates.js', 'src/autostart.js', 'src/displays.js', 'src/navGuard.js', 'src/surfaces.js', 'src/desks.js', 'src/winKeys.js', 'src/errorLog.js', 'src/setuphold.js', 'src/handover.js', 'src/browserSignin.js', 'src/loopback.js', 'src/screenPick.js']) {
+for (const f of ['src/main.js', 'src/preload.js', 'src/config.js', 'src/i18n.js', 'src/permissions.js', 'src/updates.js', 'src/autostart.js', 'src/displays.js', 'src/navGuard.js', 'src/surfaces.js', 'src/desks.js', 'src/winKeys.js', 'src/errorLog.js', 'src/setuphold.js', 'src/handover.js', 'src/browserSignin.js', 'src/loopback.js', 'src/screenPick.js', 'src/product.js', 'src/windowMemory.js']) {
   test(`syntax ${f}`, () => execFileSync(process.execPath, ['--check', f]));
 }
 
@@ -684,7 +684,7 @@ test('main checks every Z request comes from Z itself', () => {
     assert.deepEqual(win.op, [0, 1]);
     assert.ok(!s0.moving());
     const src = readFileSyncSafe('src/main.js');
-    assert.ok(src.includes("if (!win.isMaximized() && !(surfaces && surfaces.moving())) win.maximize();"));
+    assert.ok(src.includes("if (FULL && !win.isMaximized() && !(surfaces && surfaces.moving())) win.maximize();"));
     assert.ok(src.includes("app.on('browser-window-blur', checkFocus);"));
   });
   test('main display (O 30.11): one answer for the tick and the start; Settings told after every choice', () => {
@@ -1937,7 +1937,7 @@ test('update notice: words in five languages; the name reads "Z - DNA · 0.4.9"'
   });
   test('span: main turns off both extend ways and follows display changes', () => {
     const src = readFileSyncSafe('src/main.js');
-    assert.ok(/if \(!span\.active\(\)\) startExtend\(\);/.test(src));
+    assert.ok(/if \(FULL && !span\.active\(\)\) startExtend\(\);/.test(src));
     assert.ok(/send: \(snap\) => \{\n\s+if \(span && span\.active\(\)\) fitSpan\(\);/.test(src));
     assert.ok(/p && p\.span === true/.test(src), 'only a real true turns it on');
     // A way out that does not need Z's page (it may be offline), and a restart never repeats one-time arguments.
@@ -2083,7 +2083,7 @@ test('update notice: words in five languages; the name reads "Z - DNA · 0.4.9"'
     assert.ok(/windowFull = \(\) => \(process\.platform === 'win32' \? winFull : win\.isFullScreen\(\)\)/.test(src));
     assert.ok(/win\.on\('enter-full-screen', \(\) => \{\n\s+winFull = true;/.test(src), 'set first, before anything reads it');
     assert.ok(/win\.on\('leave-full-screen', \(\) => \{\n\s+winFull = false;/.test(src), 'cleared first');
-    assert.ok(/winFull = !spanning;/.test(src), 'it opens in full screen');
+    assert.ok(/winFull = FULL && !spanning;/.test(src), 'it opens in full screen');
     assert.ok(!/wanted: \(\) =>[\s\S]{0,200}win\.isFullScreen\(\)/.test(src), 'the hold never asks the window inside its event');
     assert.ok(/const isFullscreen = \(\) => [^\n]*span\.full\(\) : windowFull\(\)/.test(src));
     assert.ok(/cfg\.isAppUrl\(zView\.webContents\.getURL\(\)\)/.test(src), 'never the offline page');
@@ -2578,6 +2578,10 @@ test('product: Z is the default product, with exactly the values it had before (
   assert.deepEqual({ ...pr.product, appHosts: [...pr.product.appHosts] }, {
     id: 'z',
     name: 'Z',
+    title: 'Z',
+    window: 'full',
+    icon: 'build/icon.png',
+    dataDir: 'Z',
     startUrl: 'https://orvalen.me/',
     appHosts: ['orvalen.me'],
     zidHost: 'id.orvalen.me',
@@ -2611,6 +2615,11 @@ test('product: Z is the default product, with exactly the values it had before (
     { ...z, userAgentToken: 'Z Desktop' },
     { ...z, prefsFile: '../x.json' },
     { ...z, name: '' },
+    { ...z, title: '' },
+    { ...z, window: 'kiosk' },
+    { ...z, icon: '../icon.png' },
+    { ...z, dataDir: '../Z' },
+    (({ window: _w, ...rest }) => rest)(z),
   ];
   for (const b of bad) assert.throws(() => pr.checkProduct(b), /product:/, JSON.stringify(b));
   // the shared core never names the product: its name, address, scheme and files repo come from the product file
@@ -2619,6 +2628,138 @@ test('product: Z is the default product, with exactly the values it had before (
     const code = src.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
     assert.ok(!/'Z'|`Z |me\.orvalen\.z'|z-desktop-releases|ZDesktop|z-desktop\.json|'https:\/\/orvalen\.me\/|'id\.orvalen\.me'/.test(code), f);
   }
+});
+test('product: Babi is a normal window on babi.chat, with its own name, scheme, folder and files (Babi desktop L2, O 22.12)', () => {
+  const pr = require('../src/product.js');
+  const b = pr.pickProduct('babi');
+  assert.deepEqual({ ...b, appHosts: [...b.appHosts] }, {
+    id: 'babi',
+    name: 'Babi',
+    title: 'Babi.Chat',
+    window: 'normal',
+    icon: 'build/babi/icon.png',
+    dataDir: 'Babi',
+    startUrl: 'https://babi.chat/',
+    appHosts: ['babi.chat'],
+    zidHost: 'id.babi.chat',
+    signinScheme: 'chat.babi',
+    signinPage: 'https://babi.chat/desktop-signin',
+    releasesRepo: 'orvalen-X/babi-desktop-releases',
+    userAgentToken: 'BabiDesktop',
+    prefsFile: 'babi-desktop.json',
+  });
+  // nothing of Z's is shared: another scheme, folder, preferences file, files repo and browser token
+  const z = pr.PRODUCTS.z;
+  for (const k of ['name', 'title', 'window', 'icon', 'dataDir', 'startUrl', 'zidHost', 'signinScheme', 'signinPage', 'releasesRepo', 'userAgentToken', 'prefsFile'])
+    assert.notEqual(b[k], z[k], k);
+  assert.ok(require('node:fs').existsSync(new URL('../build/babi/icon.png', import.meta.url)), 'its icon is there');
+  // from source only: `--product=babi` counts when Electron's default app runs, never in a packaged app or plain node
+  assert.equal(pr.fromSource(['electron', '.', '--product=babi'], true), 'babi');
+  assert.equal(pr.fromSource(['Z.exe', '--product=babi'], undefined), undefined);
+  assert.equal(pr.fromSource(['Z.exe', '--product=babi'], false), undefined);
+  assert.equal(pr.fromSource(['electron', '.'], true), undefined);
+  assert.equal(pr.isPackageProduct, true, 'the checks run as Z');
+});
+test('product words: another product\'s name in every wrapper string, Z\'s own untouched (L2)', () => {
+  const i18n = require('../src/i18n.js');
+  for (const l of i18n.SUPPORTED) {
+    const z = i18n.strings(l);
+    assert.equal(i18n.strings(l, 'Z'), z, 'Z: the same object');
+    const b = i18n.strings(l, 'Babi');
+    assert.deepEqual(Object.keys(b), Object.keys(z));
+    for (const [k, v] of Object.entries(b)) {
+      if (typeof v !== 'string') continue;
+      assert.ok(!/(^|[^A-Za-z0-9])Z(?![A-Za-z0-9])/.test(v), `${l}.${k} still names Z: ${v}`);
+      // only the name changed: the same text with Babi back to Z
+      assert.equal(v.replace(/Babi/g, 'Z'), z[k].replace(/Babi/g, 'Z'), `${l}.${k}`);
+    }
+    assert.ok(b.offlineBody.includes('Babi') && b.permAsk.includes('Babi'), l);
+  }
+  assert.equal(i18n.strings('en', 'Babi').menuQuit, 'Quit Babi');
+  assert.equal(i18n.strings('he', 'Babi').menuQuit, 'יציאה מ-Babi');
+});
+test('window memory: the same size and place, the display gone falls back to the primary, never unreachable (L2)', () => {
+  const { placeWindow, keepOf, readKept } = require('../src/windowMemory.js');
+  const size = { width: 1100, height: 760 };
+  const min = { width: 420, height: 560 };
+  const A = { id: 1, workArea: { x: 0, y: 0, width: 1920, height: 1040 } };
+  const B = { id: 2, workArea: { x: 1920, y: 0, width: 2560, height: 1400 } };
+  const L = { id: 3, workArea: { x: -1280, y: 200, width: 1280, height: 984 } };
+  const o = (displays, primary = A) => ({ displays, primary, size, min });
+  // first run: the default size, centred on the primary
+  assert.deepEqual(placeWindow(undefined, o([A, B])), { bounds: { x: 410, y: 140, width: 1100, height: 760 }, max: false, why: 'default' });
+  // ten round trips on three displays (left of the primary too): what was kept is what opens
+  const kept = [
+    [{ x: 100, y: 50, width: 900, height: 700 }, A, false],
+    [{ x: 2000, y: 100, width: 1600, height: 1000 }, B, true],
+    [{ x: -1200, y: 260, width: 800, height: 600 }, L, false],
+    [{ x: 0, y: 0, width: 1920, height: 1040 }, A, false],
+    [{ x: 1920, y: 0, width: 420, height: 560 }, B, false],
+    [{ x: 1500, y: 600, width: 600, height: 600 }, A, true],
+    [{ x: -500, y: 300, width: 1000, height: 700 }, A, false],
+    [{ x: 3800, y: 700, width: 700, height: 650 }, B, false],
+    [{ x: -1280, y: 200, width: 1280, height: 984 }, L, true],
+    [{ x: 300, y: 300, width: 1200, height: 700 }, A, false],
+  ];
+  for (const [b, d, max] of kept) {
+    const rec = readKept(JSON.parse(JSON.stringify(keepOf(b, max, d.id))));
+    const p = placeWindow(rec, o([A, B, L]));
+    assert.equal(p.why, 'kept', JSON.stringify(b));
+    assert.deepEqual(p.bounds, b, JSON.stringify(b));
+    assert.equal(p.max, max);
+  }
+  // the display is unplugged: the same size, centred on the primary, still maximized if it was
+  for (const gone of [B, L]) {
+    const p = placeWindow(keepOf({ x: gone.workArea.x + 50, y: gone.workArea.y + 50, width: 1000, height: 700 }, true, gone.id), o([A]));
+    assert.deepEqual(p, { bounds: { x: 460, y: 170, width: 1000, height: 700 }, max: true, why: 'primary' });
+  }
+  // a kept window larger than the primary it falls back to: as large as the work area, never larger
+  assert.deepEqual(placeWindow(keepOf({ x: 2000, y: 0, width: 2500, height: 1400 }, false, 2), o([A])).bounds, { x: 0, y: 0, width: 1920, height: 1040 });
+  // the display is there but the window is off it (its layout changed) or its title bar above it: centred on it
+  assert.equal(placeWindow(keepOf({ x: 5000, y: 100, width: 800, height: 600 }, false, 2), o([A, B])).why, 'centred');
+  assert.equal(placeWindow(keepOf({ x: 100, y: -300, width: 800, height: 600 }, false, 1), o([A])).why, 'centred');
+  // a small screen: never smaller than the minimum it has room for, never larger than the screen
+  const tiny = { id: 9, workArea: { x: 0, y: 0, width: 1024, height: 520 } };
+  assert.deepEqual(placeWindow(undefined, o([tiny], tiny)).bounds, { x: 0, y: 0, width: 1024, height: 520 });
+  // anything unreadable is the default, never an error
+  for (const bad of [null, 5, 'x', {}, { x: 1, y: 2, width: 0, height: 5, max: false, display: '1' }, { x: 1.5, y: 2, width: 9, height: 9, max: false, display: '1' }, { x: 1, y: 2, width: 9, height: 9, max: 'yes', display: '1' }, { x: 1, y: 2, width: 9, height: 9, max: false, display: '1; x' }])
+    assert.equal(placeWindow(bad, o([A])).why, 'default', JSON.stringify(bad));
+  assert.equal(keepOf({ x: NaN, y: 0, width: 1, height: 1 }, false, 1), null);
+});
+test('normal window (Babi L2): no span, extend, display list, Windows key, bar or page API; remembers its place', () => {
+  const src = readFileSyncSafe('src/main.js');
+  assert.ok(src.includes("const FULL = product.window === 'full';"));
+  assert.ok(src.includes('win = new BaseWindow(!FULL ? normalWindowOptions() : spanning ? spanWindowOptions() : {'));
+  assert.ok(src.includes('  if (FULL) span = createSpan({'));
+  assert.ok(src.includes('  if (FULL) startDisplays();'));
+  assert.ok(/if \(FULL\) \{\n\s+windowMove = createWindowMove\(moveDeps\);\n\s+windowLive = createWindowLive\(moveDeps\);\n\s+\}/.test(src));
+  assert.ok(src.includes("platform: FULL ? process.platform : 'none',"), 'the Windows key is never held');
+  assert.ok(src.includes('  if (FULL) barView = new WebContentsView('), 'the system title bar');
+  assert.ok(src.includes('zView = new WebContentsView({ webPreferences: secureWebPreferences(FULL) });'), 'no page API');
+  assert.ok(/function normalWindowOptions\(\) \{[\s\S]{0,700}minWidth: NORMAL_MIN\.width,[\s\S]{0,200}fullscreenable: true,[\s\S]{0,120}title: TITLE,/.test(src));
+  assert.ok(!/function normalWindowOptions\(\) \{[\s\S]{0,900}fullscreen: true/.test(src), 'never opens in full screen');
+  assert.ok(src.includes("for (const ev of ['resize', 'move', 'maximize', 'unmaximize']) win.on(ev, () => keepWindow(false));"));
+  assert.ok(src.includes("win.on('close', () => keepWindow(true));"));
+  assert.ok(/function keepWindow\(now\) \{[\s\S]{0,300}win\.isFullScreen\(\) \|\| win\.isMinimized\(\)\) return;/.test(src), 'not kept in full screen or minimized');
+  assert.ok(src.includes('if (!FULL && p && readKept(p.win)) prefs.win = readKept(p.win);'));
+  assert.ok(!/let prefs = \{[^\n]*win:/.test(src), "Z's preferences file gets no new key");
+  // its own folder of data and lock, before the one-instance lock; Z's stays as it was
+  assert.ok(/if \(product\.dataDir !== app\.getName\(\)\) \{\n\s+app\.setName\(product\.name\);\n\s+app\.setPath\('userData', path\.join\(app\.getPath\('appData'\), product\.dataDir\)\);\n\}\n\n[^\n]*\nif \(!app\.requestSingleInstanceLock\(\)\) \{/.test(src));
+  // Mac: closing the window keeps the app in the Dock; the Dock icon, a second launch or a sign-in link open it again
+  assert.ok(/app\.on\('window-all-closed', \(\) => \{\n\s+if \(isMac && !FULL\) return;\n\s+app\.quit\(\);\n\}\);/.test(src));
+  assert.ok(src.includes("  if (!win && !FULL && app.isReady()) createWindow();\n  if (!win) return;"));
+  assert.ok(src.includes('  if (app.isReady() && !win && !FULL) createWindow();\n  if (app.isReady() && win) onSigninLink(url);'));
+  // Z leaving full screen is maximized as before; a normal window goes back to its own size
+  assert.ok(src.includes('if (FULL && !win.isMaximized() && !(surfaces && surfaces.moving())) win.maximize();'));
+  // the release name is the package's product's only
+  assert.ok(src.includes('const RELEASE_NAME = isPackageProduct && '));
+});
+test('offline page: "Try again" opens the product\'s own address, and shows its name (L2)', () => {
+  const html = readFileSyncSafe('src/offline.html');
+  assert.ok(html.includes("var home = q.get('home') || '';") && html.includes("if (!/^https:\\/\\/[a-z0-9.-]+\\/$/.test(home)) home = 'https://orvalen.me/';"));
+  assert.ok(html.includes('location.href = home;') && !html.includes("location.href = 'https://"));
+  const src = readFileSyncSafe('src/main.js');
+  assert.ok(/offlineTrying,\n[^\n]*\n\s+name: NAME,\n\s+home: cfg\.START_URL,/.test(src));
 });
 await Promise.all(pending);
 if (failed) {

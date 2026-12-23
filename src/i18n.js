@@ -368,8 +368,20 @@ function pickLang(preferred, systemLocales) {
   return 'en';
 }
 
-function strings(lang) {
-  return STRINGS[lang] || STRINGS.en;
+// Babi desktop L2: the wrapper's words name the product the app is. They are written with "Z"; another product's
+// name takes the place of every standalone Z (not a Z inside a word), in all five languages.
+const NAMED = new Map();
+const STANDALONE_Z = /(^|[^A-Za-z0-9])Z(?![A-Za-z0-9])/g;
+function strings(lang, name) {
+  const base = STRINGS[lang] || STRINGS.en;
+  if (name === undefined || name === 'Z') return base;
+  const key = `${lang}|${name}`;
+  if (!NAMED.has(key)) {
+    const out = {};
+    for (const [k, v] of Object.entries(base)) out[k] = typeof v === 'string' ? v.replace(STANDALONE_Z, (m, pre) => pre + name) : v;
+    NAMED.set(key, Object.freeze(out));
+  }
+  return NAMED.get(key);
 }
 
 // System message boxes (Windows above all) lay text out left to right whatever the language, so Hebrew and Arabic
