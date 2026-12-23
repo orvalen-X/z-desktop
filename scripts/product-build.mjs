@@ -36,9 +36,8 @@ export function builderConfig(pkg, p) {
   // its notes, and its icon, which main.js gives its window at run time (Closure-old SHOULD on #83)
   b.files = ['src/**/*', `${p.notesDir}/**/*`, p.icon, 'package.json'];
   b.win.icon = p.icon;
-  // Z Setup (the branded window of the install) is Z's own; until the product has its own, its install and its
-  // updates are the plain installer's (src/handover.js finds no Setup and installs as before).
-  if (p.setup) throw new Error(`${p.id}: a branded Setup is not built for this product yet`);
+  // The product's own Setup (L3b, scripts/build-setup.mjs <product>) is only the first install's downloader: the app
+  // carries no copy, so its updates stay the plain installer's (src/handover.js finds no Setup and installs as before).
   delete b.win.extraResources;
   b.nsis = { ...b.nsis, artifactName: `${name}-Setup-\${version}.\${ext}`, shortcutName: name, uninstallDisplayName: name, include: `dist-config/${p.id}/installer.nsh` };
   b.nsisWeb = { ...b.nsisWeb, artifactName: `${name}-Web-Setup-\${version}.\${ext}` };
@@ -114,7 +113,9 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   writeFileSync(fullFile, JSON.stringify(full, null, 2) + '\n');
   const eb = (args, file = cfgFile) => run('npx', ['electron-builder', '--config', file, ...args, '--publish', 'never']);
   if (target === 'win') {
-    // as Z: the small web installer (x64 and arm64 packages, and latest.yml for updates), then the full x64 installer
+    // as Z: its branded Setup first (L3b), the small web installer (x64 and arm64 packages, and latest.yml for
+    // updates), then the full x64 installer
+    if (p.setup) run(process.execPath, ['scripts/build-setup.mjs', p.id]);
     eb(['--win', 'nsis-web', '--x64', '--arm64']);
     eb(['--win', 'nsis', '--x64'], fullFile);
     run(process.execPath, ['scripts/collect-windows.mjs', p.id]);

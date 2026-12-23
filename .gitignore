@@ -7,3 +7,4 @@ dist-full/
 installer/*.syso
 build/zsetup/
 dist-config/
+installer/winres/*.gen.json

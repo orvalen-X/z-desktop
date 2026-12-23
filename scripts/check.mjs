@@ -172,7 +172,8 @@ test('updates: every reader and the release run use the one files repo, z-deskto
   assert.deepEqual(pkgJson.build.publish.map((p) => `${p.provider}:${p.owner}/${p.repo}`), ['github:orvalen-X/z-desktop-releases']);
   assert.equal(upd.RELEASES_API, 'https://api.github.com/repos/orvalen-X/z-desktop-releases/releases/latest');
   assert.equal(upd.RELEASES_PAGE, 'https://github.com/orvalen-X/z-desktop-releases/releases/');
-  assert.ok(readFileSyncSafe('installer/setup.go').includes('releaseLatest = "https://github.com/orvalen-X/z-desktop-releases/releases/latest"'));
+  assert.ok(readFileSyncSafe('installer/product.go').includes('Latest:    "https://github.com/orvalen-X/z-desktop-releases/releases/latest"'));
+  assert.ok(readFileSyncSafe('installer/setup.go').includes('var releaseLatest = prod.Latest'));
   const wf = readFileSyncSafe('.github/workflows/release.yml');
   assert.ok(wf.includes('FILES_REPO: orvalen-X/z-desktop-releases') && wf.includes("FILES_TOKEN: ${{ inputs.product != 'babi' && secrets.Z_RELEASES_TOKEN || '' }}"));
   // one place, straight to live (O 29.11): every file on a draft first, then published as the latest, in the same step
@@ -2663,7 +2664,7 @@ test('product: Babi is a normal window on babi.chat, with its own name, scheme, 
     appId: 'chat.babi.desktop',
     packageName: 'babi-desktop',
     notesDir: 'notes/babi',
-    setup: false,
+    setup: true,
   });
   // nothing of Z's is shared: another scheme, folder, preferences file, files repo and browser token
   const z = pr.PRODUCTS.z;
@@ -2861,6 +2862,21 @@ test('packaging (Babi L3): notes/babi/<version>.json for Babi\'s version, five l
   // the packaged Babi reads them from its own folder
   assert.ok(readFileSyncSafe('src/updated.js').includes("const NOTES_DIR = path.join(__dirname, '..', ...product.notesDir.split('/'));"));
 });
+test('Babi Setup (L3b): one Setup program, built per product; Z Setup keeps every name', () => {
+  const pg = readFileSyncSafe('installer/product.go');
+  for (const w of ['Latest:    "https://github.com/orvalen-X/babi-desktop-releases/releases/latest"', 'Installer: regexp.MustCompile(`^Babi-Setup-(\\d+\\.\\d+\\.\\d+)\\.exe$`)', 'Exe:       "Babi.exe"', 'FirstMin:  0,', 'Updates:   false,'])
+    assert.ok(pg.includes(w), w);
+  assert.ok(pg.includes('var productID = "z"'), 'the default build is Z Setup');
+  const bs = readFileSyncSafe('scripts/build-setup.mjs');
+  assert.ok(bs.includes("const ldflags = isZ ? '-s -w -H windowsgui' : `-s -w -H windowsgui -X main.productID=${p.id}`;"), 'Z is built with its old flags');
+  assert.ok(readFileSyncSafe('scripts/product-build.mjs').includes("if (p.setup) run(process.execPath, ['scripts/build-setup.mjs', p.id]);"));
+  // the page: Babi only when the Go side says so, before the first paint; Z's page otherwise as before
+  const ui = readFileSyncSafe('installer/ui/index.html');
+  assert.ok(ui.includes('if(window.zsProduct==="babi")document.documentElement.dataset.product="babi";'));
+  assert.ok(ui.indexOf('window.zsProduct') < ui.indexOf('<style>'), 'set before the styles apply');
+  assert.ok(readFileSyncSafe('installer/main_windows.go').includes('w.Init("window.zsProduct=" + jsString(prod.ID))'));
+  for (const l of ['he', 'en', 'es', 'ar', 'ru']) assert.ok(new RegExp(`\\n ${l}:\\{welE:"Babi by Orvalen"`).test(ui), `Babi words in ${l}`);
+});
 test('release (Babi L3): one run makes one product; Babi in its own repo with its own token, Z as before', async () => {
   const wf = readFileSyncSafe('.github/workflows/release.yml');
   assert.ok(/inputs:\n\s+product:\n[\s\S]{0,120}type: choice\n\s+default: z\n\s+options:\n\s+- z\n\s+- babi\n/.test(wf));
@@ -2882,13 +2898,16 @@ test('release (Babi L3): one run makes one product; Babi in its own repo with it
   const babi = require('../src/product.js').pickProduct('babi');
   const dir = mkdtempSync(join(tmpdir(), 'brel-'));
   try {
-    const files = { 'Babi-Web-Setup-0.1.0.exe': 'w', 'babi-desktop-0.1.0-x64.nsis.7z': 'a', 'babi-desktop-0.1.0-arm64.nsis.7z': 'b', 'Babi-Setup-0.1.0.exe': 'f', 'Babi-0.1.0-linux-x86_64.AppImage': 'l' };
+    const files = { 'Babi-Web-Setup-0.1.0.exe': 'w', 'babi-desktop-0.1.0-x64.nsis.7z': 'a', 'babi-desktop-0.1.0-arm64.nsis.7z': 'b', 'Babi-Setup-0.1.0.exe': 'f', 'Babi-Setup.exe': 's', 'Babi-0.1.0-linux-x86_64.AppImage': 'l' };
     for (const [f, b] of Object.entries(files)) writeFileSync(join(dir, f), b);
     writeFileSync(join(dir, 'latest.yml'), 'version: 0.1.0\npath: Babi-Web-Setup-0.1.0.exe\n');
     writeFileSync(join(dir, 'latest-linux.yml'), 'version: 0.1.0\npath: Babi-0.1.0-linux-x86_64.AppImage\n');
     writeFileSync(join(dir, 'SHA256SUMS.txt'), Object.entries(files).map(([f, b]) => `${createHash('sha256').update(b).digest('hex')}  ${f}`).join('\n') + '\n');
     assert.deepEqual(preflight(dir, '0.1.0', '', babi), []);
     assert.ok(preflight(dir, '0.1.0', '').some((p) => /Z-Web-Setup-0\.1\.0\.exe is missing/.test(p)), 'Z is still checked as Z');
+    // Babi Setup (L3b): the download page's small file must be in every Babi release
+    rmSync(join(dir, 'Babi-Setup.exe'));
+    assert.ok(preflight(dir, '0.1.0', '', babi).some((p) => /Babi-Setup\.exe is missing/.test(p)));
     rmSync(join(dir, 'Babi-Web-Setup-0.1.0.exe'));
     assert.ok(preflight(dir, '0.1.0', '', babi).some((p) => /Babi-Web-Setup-0\.1\.0\.exe is missing/.test(p)));
   } finally {

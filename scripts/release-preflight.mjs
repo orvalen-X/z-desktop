@@ -2,7 +2,7 @@
 // and the download page need must be in out/, or nothing is published (Closure-old S1 on #46).
 //   node scripts/release-preflight.mjs <dir> <version> [releaseName] [product]
 // Another product (Babi desktop L3) is checked by the same list with its own name (Babi-Web-Setup-<version>.exe),
-// and without the branded Setup files while it has none (its product file says "setup": false).
+// and its branded Setup (Babi-Setup.exe, L3b) when its product file says "setup": true.
 // - latest.yml (Windows updates) and latest-linux.yml (AppImage updates), for this version, and every file they name
 // - the web installer Z-Web-Setup-<version>.exe and its packages (*.nsis.7z, x64 and arm64)
 // - Z-Setup.exe (old links and the site's fallback) and, with a release name, Z-<Name>-<version>.exe (download page)

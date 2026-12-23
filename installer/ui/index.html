@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
 <title>Z</title>
+<script>/* Babi Setup (L3b): the Go side sets window.zsProduct before the page runs; mark the root before the first paint. */
+if(window.zsProduct==="babi")document.documentElement.dataset.product="babi";</script>
 <style>
 /* Layout: sketch board, then ONE window with no columns and no bar. The window itself is the vessel:
    the Tide rises across its full width, burning bright inside a window-height Z. The percent and one app at a time
@@ -138,6 +140,18 @@ body{padding:0;background:var(--w0)}
 .win{width:100vw;height:100vh;aspect-ratio:auto;border-radius:0;box-shadow:none;transition:none}
 .drag{position:absolute;inset:0 0 auto 0;height:44px;z-index:5}
 .win.bye{transition:opacity .5s ease;opacity:0}
+/* Babi Setup (Babi desktop L3b): the same window, with Babi's B mark and amber. Only with data-product="babi"
+   on the root (the head script sets it from window.zsProduct, which the Go side sets before the page runs); without it nothing below applies and Z Setup is as before. */
+:root[data-product="babi"]{--or:#a86400;--sea-a:rgba(255,159,10,.30);--sea-b:rgba(255,184,77,.16)}
+@media (prefers-color-scheme: dark){:root[data-product="babi"]:not([data-theme="light"]){--or:#ffb340;--sea-a:rgba(255,159,10,.26);--sea-b:rgba(255,184,77,.12)}}
+:root[data-product="babi"][data-theme="dark"]{--or:#ffb340;--sea-a:rgba(255,159,10,.26);--sea-b:rgba(255,184,77,.12)}
+[data-product="babi"] .zfill{-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill-rule='evenodd' d='M61.7 85.1C65.1 84.2 67.6 82.7 70.2 80.2C74.1 76.2 76.2 71.2 76.4 64.9C76.6 61.1 76.2 58.8 74.9 56.2C73.9 54.2 71.1 51.2 69.2 50.0C68.4 49.6 67.8 49.1 67.8 49.0C67.8 48.9 68.3 48.7 68.9 48.5C71.7 47.6 74.9 44.6 76.3 41.6C77.9 38.4 78.4 33.2 77.5 29.8C76.1 24.6 72.0 20.8 65.9 19.3C63.9 18.8 31.2 14.0 31.1 14.2C31.1 14.3 29.0 29.1 26.5 47.1C23.9 65.1 21.8 80.2 21.8 80.6L21.6 81.3L37.3 83.5C46.0 84.6 53.4 85.7 53.9 85.7C55.5 86.0 59.6 85.6 61.7 85.1ZM45.4 71.9C40.4 71.2 36.2 70.5 36.1 70.4C36.0 70.2 38.2 53.6 38.4 53.4C38.4 53.3 42.8 53.9 48.1 54.7C57.1 56.0 57.9 56.1 59.6 57.0C62.7 58.5 63.8 60.6 63.8 64.3C63.8 68.0 62.3 70.7 59.6 72.1C56.9 73.4 55.7 73.4 45.4 71.9ZM57.8 44.1C55.1 43.8 40.3 41.7 40.2 41.5C40.1 41.4 41.7 28.4 41.9 28.4C42.2 28.3 60.6 31.1 61.1 31.3C64.1 32.5 65.5 35.4 64.7 39.0C64.0 42.5 61.3 44.4 57.8 44.1Z'/%3E%3C/svg%3E") center / contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill-rule='evenodd' d='M61.7 85.1C65.1 84.2 67.6 82.7 70.2 80.2C74.1 76.2 76.2 71.2 76.4 64.9C76.6 61.1 76.2 58.8 74.9 56.2C73.9 54.2 71.1 51.2 69.2 50.0C68.4 49.6 67.8 49.1 67.8 49.0C67.8 48.9 68.3 48.7 68.9 48.5C71.7 47.6 74.9 44.6 76.3 41.6C77.9 38.4 78.4 33.2 77.5 29.8C76.1 24.6 72.0 20.8 65.9 19.3C63.9 18.8 31.2 14.0 31.1 14.2C31.1 14.3 29.0 29.1 26.5 47.1C23.9 65.1 21.8 80.2 21.8 80.6L21.6 81.3L37.3 83.5C46.0 84.6 53.4 85.7 53.9 85.7C55.5 86.0 59.6 85.6 61.7 85.1ZM45.4 71.9C40.4 71.2 36.2 70.5 36.1 70.4C36.0 70.2 38.2 53.6 38.4 53.4C38.4 53.3 42.8 53.9 48.1 54.7C57.1 56.0 57.9 56.1 59.6 57.0C62.7 58.5 63.8 60.6 63.8 64.3C63.8 68.0 62.3 70.7 59.6 72.1C56.9 73.4 55.7 73.4 45.4 71.9ZM57.8 44.1C55.1 43.8 40.3 41.7 40.2 41.5C40.1 41.4 41.7 28.4 41.9 28.4C42.2 28.3 60.6 31.1 61.1 31.3C64.1 32.5 65.5 35.4 64.7 39.0C64.0 42.5 61.3 44.4 57.8 44.1Z'/%3E%3C/svg%3E") center / contain no-repeat}
+[data-product="babi"] .zedge{-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='none' stroke='black' stroke-width='.7' stroke-linejoin='round' d='M61.7 85.1C65.1 84.2 67.6 82.7 70.2 80.2C74.1 76.2 76.2 71.2 76.4 64.9C76.6 61.1 76.2 58.8 74.9 56.2C73.9 54.2 71.1 51.2 69.2 50.0C68.4 49.6 67.8 49.1 67.8 49.0C67.8 48.9 68.3 48.7 68.9 48.5C71.7 47.6 74.9 44.6 76.3 41.6C77.9 38.4 78.4 33.2 77.5 29.8C76.1 24.6 72.0 20.8 65.9 19.3C63.9 18.8 31.2 14.0 31.1 14.2C31.1 14.3 29.0 29.1 26.5 47.1C23.9 65.1 21.8 80.2 21.8 80.6L21.6 81.3L37.3 83.5C46.0 84.6 53.4 85.7 53.9 85.7C55.5 86.0 59.6 85.6 61.7 85.1ZM45.4 71.9C40.4 71.2 36.2 70.5 36.1 70.4C36.0 70.2 38.2 53.6 38.4 53.4C38.4 53.3 42.8 53.9 48.1 54.7C57.1 56.0 57.9 56.1 59.6 57.0C62.7 58.5 63.8 60.6 63.8 64.3C63.8 68.0 62.3 70.7 59.6 72.1C56.9 73.4 55.7 73.4 45.4 71.9ZM57.8 44.1C55.1 43.8 40.3 41.7 40.2 41.5C40.1 41.4 41.7 28.4 41.9 28.4C42.2 28.3 60.6 31.1 61.1 31.3C64.1 32.5 65.5 35.4 64.7 39.0C64.0 42.5 61.3 44.4 57.8 44.1Z'/%3E%3C/svg%3E") center / contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='none' stroke='black' stroke-width='.7' stroke-linejoin='round' d='M61.7 85.1C65.1 84.2 67.6 82.7 70.2 80.2C74.1 76.2 76.2 71.2 76.4 64.9C76.6 61.1 76.2 58.8 74.9 56.2C73.9 54.2 71.1 51.2 69.2 50.0C68.4 49.6 67.8 49.1 67.8 49.0C67.8 48.9 68.3 48.7 68.9 48.5C71.7 47.6 74.9 44.6 76.3 41.6C77.9 38.4 78.4 33.2 77.5 29.8C76.1 24.6 72.0 20.8 65.9 19.3C63.9 18.8 31.2 14.0 31.1 14.2C31.1 14.3 29.0 29.1 26.5 47.1C23.9 65.1 21.8 80.2 21.8 80.6L21.6 81.3L37.3 83.5C46.0 84.6 53.4 85.7 53.9 85.7C55.5 86.0 59.6 85.6 61.7 85.1ZM45.4 71.9C40.4 71.2 36.2 70.5 36.1 70.4C36.0 70.2 38.2 53.6 38.4 53.4C38.4 53.3 42.8 53.9 48.1 54.7C57.1 56.0 57.9 56.1 59.6 57.0C62.7 58.5 63.8 60.6 63.8 64.3C63.8 68.0 62.3 70.7 59.6 72.1C56.9 73.4 55.7 73.4 45.4 71.9ZM57.8 44.1C55.1 43.8 40.3 41.7 40.2 41.5C40.1 41.4 41.7 28.4 41.9 28.4C42.2 28.3 60.6 31.1 61.1 31.3C64.1 32.5 65.5 35.4 64.7 39.0C64.0 42.5 61.3 44.4 57.8 44.1Z'/%3E%3C/svg%3E") center / contain no-repeat}
+[data-product="babi"] .zfill .back{background:#ffb84d}
+[data-product="babi"] :is(.zfill .front,.win.full .sea .wave){background:linear-gradient(#ffd68a,#ff9f0a 30%,#cf7400 85%)}
+[data-product="babi"] .glow{background:radial-gradient(closest-side,rgba(255,159,10,.16),transparent 70%)}
+[data-product="babi"] .auto .box{border-color:#ff9f0a}
+[data-product="babi"] .auto input:checked+.box{background:#ff9f0a;border-color:#ff9f0a}
 </style>
 </head>
 <body>
@@ -259,6 +273,53 @@ const M={
  ar:["نبدأ. Z في الطريق إليك.","ننزّل Z لك.","قطعنا ثلث الطريق. نواصل.","تجاوزنا النصف!","التنزيل يكاد ينتهي.","نتحقق أن كل شيء وصل كاملًا وآمنًا.","نثبّت الملفات على حاسوبك.","نجهّز سطح مكتبك.","كل شيء جاهز. أهلًا بك في Z!"],
  ru:["Начинаем. Z уже в пути.","Загружаем Z для вас.","Треть пути позади. Продолжаем.","Больше половины!","Загрузка почти завершена.","Проверяем, что всё дошло целым и безопасным.","Устанавливаем файлы на ваш компьютер.","Готовим ваш рабочий стол.","Всё готово. Добро пожаловать в Z!"]};
 
+// Babi Setup (Babi desktop L3b): the same page in Babi's words. Babi is "he" in Hebrew (as in babi.chat).
+// Only when the head script marked the root data-product="babi"; otherwise T, A and M stay Z's, untouched.
+const P=document.documentElement.dataset.product==="babi"?"babi":"z";
+if(P==="babi"){
+ const TB={
+ en:{welE:"Babi by Orvalen",welH:"Babi is on its way",dlH:"Bringing Babi to you",vfH:"Making sure it's really Babi",inP:"Putting Babi in place on this computer.",
+  rdH:"Babi is ready",rdP:"Opening Babi.",rdW:"Babi opens by itself in a few seconds. There's nothing you need to do.",
+  offP:"What's already downloaded is kept. Babi Setup continues from there.",badP:"Nothing was installed. Download Babi Setup again from babi.chat.",
+  haveH:"Babi is already here",updH:"A new version of Babi is ready",frH:"What Babi may use",frP:"Babi asks before using any of these. Change them any time in Babi's settings.",
+  lnxH:"Add Babi to your apps",lnxP:"Babi appears in your apps menu with its icon, and updates itself.",open:"Open Babi",done:"Continue to Babi",add:"Add Babi",
+  askSt:"Babi asks when it needs it",dmgCap:"Drag Babi into Applications",dmgSub:"Then open Babi from Applications or Launchpad."},
+ he:{welE:"Babi by Orvalen",welH:"Babi בדרך",dlH:"Babi מגיע",vfH:"מוודאים שזה באמת Babi",inP:"מציבים את Babi במחשב הזה.",
+  rdH:"Babi מוכן",rdP:"פותחים את Babi.",rdW:"עוד כמה שניות Babi ייפתח לבד. אין צורך לעשות כלום.",
+  badP:"שום דבר לא הותקן. אפשר להוריד שוב את התקנת Babi מ-babi.chat.",haveH:"Babi כבר כאן",haveP:"אפשר לפתוח אותו, או לתקן את ההתקנה אם משהו לא עובד.",
+  updH:"גרסה חדשה של Babi מוכנה",frH:"במה Babi יוכל להשתמש",frP:"Babi שואל לפני שימוש באחד מאלה. אפשר לשנות בכל רגע בהגדרות של Babi.",
+  lnxH:"להוסיף את Babi לאפליקציות",lnxP:"Babi יופיע בתפריט האפליקציות עם האייקון שלו ויתעדכן לבד.",open:"לפתוח את Babi",done:"להמשיך ל-Babi",add:"להוסיף את Babi",
+  askSt:"Babi ישאל כשיצטרך",dmgCap:"גוררים את Babi אל Applications",dmgSub:"ואז פותחים את Babi מ-Applications או מ-Launchpad."},
+ es:{welE:"Babi by Orvalen",welH:"Babi ya está en camino",dlH:"Babi está llegando",vfH:"Confirmando que es Babi de verdad",inP:"Colocando Babi en este equipo.",
+  rdH:"Babi está listo",rdP:"Abriendo Babi.",rdW:"Babi se abrirá solo en unos segundos. No tienes que hacer nada.",
+  badP:"No se instaló nada. Descarga de nuevo el instalador desde babi.chat.",haveH:"Babi ya está aquí",updH:"Hay una nueva versión de Babi",
+  frH:"Lo que Babi podrá usar",frP:"Babi pregunta antes de usar algo de esto. Cámbialo cuando quieras en los ajustes de Babi.",
+  lnxH:"Añadir Babi a tus apps",lnxP:"Babi aparece en el menú de apps con su icono y se actualiza solo.",open:"Abrir Babi",done:"Continuar a Babi",add:"Añadir Babi",
+  askSt:"Babi pregunta cuando lo necesita",dmgCap:"Arrastra Babi a Aplicaciones",dmgSub:"Luego abre Babi desde Aplicaciones o Launchpad."},
+ ar:{welE:"Babi by Orvalen",welH:"Babi في الطريق",dlH:"Babi قادم إليك",vfH:"نتأكد أنه Babi حقًا",inP:"نضع Babi في مكانه على هذا الكمبيوتر.",
+  rdH:"Babi جاهز",rdP:"نفتح Babi.",rdW:"سيُفتح Babi تلقائيًا خلال ثوانٍ. لا حاجة لفعل أي شيء.",
+  badP:"لم يُثبَّت أي شيء. نزّل مثبّت Babi مجددًا من babi.chat.",haveH:"Babi موجود هنا",haveP:"افتحه، أو أصلح التثبيت إذا كان هناك خلل.",
+  updH:"إصدار جديد من Babi جاهز",frH:"ما يمكن لـ Babi استخدامه",frP:"يسأل Babi قبل استخدام أي من هذه. غيّرها متى شئت من إعدادات Babi.",
+  lnxH:"أضف Babi إلى تطبيقاتك",lnxP:"يظهر Babi في قائمة التطبيقات بأيقونته ويُحدّث نفسه.",open:"افتح Babi",done:"تابع إلى Babi",add:"أضف Babi",
+  askSt:"يسأل Babi عندما يحتاجه",dmgCap:"اسحب Babi إلى Applications",dmgSub:"ثم افتح Babi من Applications أو Launchpad."},
+ ru:{welE:"Babi by Orvalen",welH:"Babi уже в пути",dlH:"Babi загружается",vfH:"Убеждаемся, что это настоящий Babi",inP:"Устанавливаем Babi на этот компьютер.",
+  rdH:"Babi готов",rdP:"Открываем Babi.",rdW:"Babi откроется сам через несколько секунд. Ничего делать не нужно.",
+  badP:"Ничего не установлено. Скачайте установщик Babi заново на babi.chat.",haveH:"Babi уже здесь",haveP:"Откройте его или восстановите установку, если что-то не работает.",
+  updH:"Новая версия Babi готова",frH:"Что сможет использовать Babi",frP:"Babi спрашивает перед использованием. Изменить можно в любой момент в настройках Babi.",
+  lnxH:"Добавить Babi в приложения",lnxP:"Babi появится в меню приложений со своим значком и будет обновляться сам.",open:"Открыть Babi",done:"Перейти в Babi",add:"Добавить Babi",
+  askSt:"Babi спросит, когда понадобится",dmgCap:"Перетащите Babi в «Программы»",dmgSub:"Затем откройте Babi из «Программ» или Launchpad."}};
+ const AB={he:"להפעיל את Babi כשהמחשב נדלק",en:"Start Babi when the computer turns on",es:"Abrir Babi al encender el equipo",ar:"تشغيل Babi عند تشغيل الحاسوب",ru:"Запускать Babi при включении компьютера"};
+ const MB={he:{0:"מתחילים. Babi בדרך אליך.",1:"מורידים את Babi אליך.",7:"מכינים את Babi.",8:"הכול מוכן. ברוכים הבאים ל-Babi!"},
+  en:{0:"Here we go. Babi is on its way to you.",1:"Downloading Babi for you.",7:"Getting Babi ready.",8:"All set. Welcome to Babi!"},
+  es:{0:"Empezamos. Babi va en camino.",1:"Descargando Babi para ti.",7:"Preparando Babi.",8:"Todo listo. ¡Te damos la bienvenida a Babi!"},
+  ar:{0:"نبدأ. Babi في الطريق إليك.",1:"ننزّل Babi لك.",7:"نجهّز Babi.",8:"كل شيء جاهز. أهلًا بك في Babi!"},
+  ru:{0:"Начинаем. Babi уже в пути.",1:"Загружаем Babi для вас.",7:"Готовим Babi.",8:"Всё готово. Добро пожаловать в Babi!"}};
+ for(const l in TB){Object.assign(T[l],TB[l]);Object.assign(M[l],MB[l]);}
+ Object.assign(A,AB);
+ document.title="Babi";
+ document.querySelector(".mark").textContent="BABI BY ORVALEN";
+ document.querySelector(".zfill").setAttribute("aria-label","Babi");
+}
 /* The real Z Setup (approved sketch 2, O 26.11). The Go side drives it:
    zs.init({lang, installed, have}) once, then zs.version(tag, newer), zs.progress({phase, p, done, total, secs}),
    zs.fail(kind, detail), zs.ready(), zs.bye().

@@ -28,16 +28,19 @@ import (
 const (
 	// The newest release's page. It redirects to /releases/tag/<tag>; both files are then read from that one tag,
 	// so a release published in between can never pair one release's checksums with another's installer.
-	releaseLatest = "https://github.com/orvalen-X/z-desktop-releases/releases/latest"
-	sumsName      = "SHA256SUMS.txt"
+	sumsName = "SHA256SUMS.txt"
 )
+
+// The newest release's page of the product this program installs (product.go): Z's is
+// https://github.com/orvalen-X/z-desktop-releases/releases/latest.
+var releaseLatest = prod.Latest
 
 var allowedHosts = []string{"github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"}
 
 // The full installer inside the release, e.g. "Z-Setup-0.3.0.exe".
 var tagPath = regexp.MustCompile(`/releases/tag/(v\d+\.\d+\.\d+)$`)
 
-var installerName = regexp.MustCompile(`^Z-Setup-(\d+\.\d+\.\d+)\.exe$`)
+var installerName = prod.Installer
 
 // Phases the window shows (sketch 2).
 const (
@@ -187,7 +190,7 @@ func (fl *Flow) get(ctx context.Context, name string, from int64) (*http.Respons
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "ZSetup")
+	req.Header.Set("User-Agent", prod.Agent)
 	if from > 0 {
 		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", from))
 	}
@@ -238,7 +241,7 @@ func (fl *Flow) ResolveLatest(ctx context.Context) error {
 	if err != nil {
 		return bad(err)
 	}
-	req.Header.Set("User-Agent", "ZSetup")
+	req.Header.Set("User-Agent", prod.Agent)
 	c := *fl.Client
 	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	res, err := c.Do(req)

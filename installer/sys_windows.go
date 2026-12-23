@@ -156,8 +156,8 @@ func installedZVersion() string { _, ver := findZ(""); return ver }
 func (s *winSys) Installed(version string) bool { exe, _ := findZ(version); return exe != "" }
 
 // findZ returns Z.exe and the version of the installed Z, of the given version ("" = any), or "", "".
-// It matches the full installer's Uninstall entry (DisplayName "Z", Publisher Orvalen), then looks for Z.exe in
-// the folders that entry and HKCU\Software\<same key> point to.
+// It matches the full installer's Uninstall entry (DisplayName "Z", Publisher Orvalen; Babi Setup: "Babi"), then
+// looks for Z.exe (Babi.exe) in the folders that entry and HKCU\Software\<same key> point to.
 func findZ(version string) (string, string) {
 	const root = `Software\Microsoft\Windows\CurrentVersion\Uninstall`
 	k, err := registry.OpenKey(registry.CURRENT_USER, root, registry.ENUMERATE_SUB_KEYS)
@@ -178,7 +178,7 @@ func findZ(version string) (string, string) {
 		icon, _, _ := sk.GetStringValue("DisplayIcon")
 		uninst, _, _ := sk.GetStringValue("UninstallString")
 		sk.Close()
-		if name != "Z" || !strings.Contains(pub, "Orvalen") || (version != "" && ver != version) {
+		if name != prod.Name || !strings.Contains(pub, "Orvalen") || (version != "" && ver != version) {
 			continue
 		}
 		var swLoc string
@@ -187,7 +187,7 @@ func findZ(version string) (string, string) {
 			ak.Close()
 		}
 		for _, d := range zDirCandidates(loc, swLoc, icon, uninst) {
-			exe := filepath.Join(d, "Z.exe")
+			exe := filepath.Join(d, prod.Exe)
 			if st, err := os.Stat(exe); err == nil && !st.IsDir() {
 				return exe, ver
 			}
@@ -278,14 +278,8 @@ func waitForZWindow(exe string, max time.Duration) bool {
 
 // noWebView: the window engine (WebView2, part of Windows 11 and updated Windows 10) is missing.
 func noWebView(lang string) {
-	msg := map[string]string{
-		"he": "חסר רכיב של Windows שהתקנת Z צריכה (WebView2). אפשר להוריד את ההתקנה המלאה של Z מ-orvalen-official.com.",
-		"ar": "ينقص مكوّن من Windows يحتاجه مثبّت Z ‏(WebView2). يمكنك تنزيل مثبّت Z الكامل من orvalen-official.com.",
-		"es": "Falta un componente de Windows que necesita el instalador de Z (WebView2). Descarga el instalador completo de Z en orvalen-official.com.",
-		"ru": "Не хватает компонента Windows, нужного установщику Z (WebView2). Скачайте полный установщик Z на orvalen-official.com.",
-		"en": "A Windows component Z Setup needs (WebView2) is missing. Download the full Z installer from orvalen-official.com.",
-	}[lang]
-	t, _ := windows.UTF16PtrFromString("Z")
+	msg := prod.NoWebView[lang]
+	t, _ := windows.UTF16PtrFromString(prod.Name)
 	m, _ := windows.UTF16PtrFromString(msg)
 	procMessageBoxW.Call(0, uintptr(unsafe.Pointer(m)), uintptr(unsafe.Pointer(t)), 0x40)
 }
