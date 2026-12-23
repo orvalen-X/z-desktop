@@ -2596,6 +2596,9 @@ test('product: Z is the default product, with exactly the values it had before (
     packageName: 'z-desktop',
     notesDir: 'notes',
     setup: true,
+    // Babi 0.1.0 test fixes (O 23.12): Z's host is the issuer (no hand-off), and Z keeps its boot.html
+    zidIssuer: 'id.orvalen.me',
+    boot: 'boot.html',
   });
   assert.ok(Object.isFrozen(pr.product) && Object.isFrozen(pr.product.appHosts));
   // the readers see the same values as before
@@ -2633,6 +2636,9 @@ test('product: Z is the default product, with exactly the values it had before (
     { ...z, notesDir: 'notes/' },
     { ...z, setup: 'yes' },
     { ...z, dataDir: 'Zed' },
+    { ...z, zidIssuer: 'id orvalen.me' },
+    { ...z, boot: '../boot.html' },
+    (({ boot: _b, ...rest }) => rest)(z),
     (({ setup: _s, ...rest }) => rest)(z),
   ];
   for (const b of bad) assert.throws(() => pr.checkProduct(b), /product:/, JSON.stringify(b));
@@ -2665,6 +2671,8 @@ test('product: Babi is a normal window on babi.chat, with its own name, scheme, 
     packageName: 'babi-desktop',
     notesDir: 'notes/babi',
     setup: true,
+    zidIssuer: 'id.orvalen.me',
+    boot: 'boot-babi.html',
   });
   // nothing of Z's is shared: another scheme, folder, preferences file, files repo and browser token
   const z = pr.PRODUCTS.z;
@@ -2747,13 +2755,20 @@ test('window memory: the same size and place, the display gone falls back to the
 test('normal window (Babi L2): no span, extend, display list, Windows key, bar or page API; remembers its place', () => {
   const src = readFileSyncSafe('src/main.js');
   assert.ok(src.includes("const FULL = product.window === 'full';"));
-  assert.ok(src.includes('win = new BaseWindow(!FULL ? normalWindowOptions() : spanning ? spanWindowOptions() : {'));
+  // Babi 0.1.1 (O 23.12, the card jumped on maximize): a normal window is a BrowserWindow, its own page sized by the system
+  assert.ok(src.includes('win = !FULL ? new BrowserWindow({ ...normalWindowOptions(), webPreferences: secureWebPreferences(false) }) : new BaseWindow(spanning ? spanWindowOptions() : {'));
+  assert.ok(src.includes('zView = FULL ? new WebContentsView({ webPreferences: secureWebPreferences(true) }) : ownPageView(win);'));
+  assert.ok(src.includes('  if (FULL) win.contentView.addChildView(zView);'), 'its own page is not added again');
+  // the own page stands in for zView only with what main.js asks of zView (Closure-old MUST on #86 r2)
+  assert.deepEqual([...new Set(src.match(/\bzView\.[A-Za-z]+/g))].sort(), ['zView.getBounds', 'zView.setBackgroundColor', 'zView.setBounds', 'zView.webContents']);
+  assert.ok(/^const \{ app, BaseWindow, BrowserWindow, WebContentsView,/m.test(src), 'BrowserWindow is imported');
+  assert.ok(/function ownPageView\(w\) \{\n\s+return \{\n\s+webContents: w\.webContents,\n\s+setBounds\(\) \{\},/.test(src));
   assert.ok(src.includes('  if (FULL) span = createSpan({'));
   assert.ok(src.includes('  if (FULL) startDisplays();'));
   assert.ok(/if \(FULL\) \{\n\s+windowMove = createWindowMove\(moveDeps\);\n\s+windowLive = createWindowLive\(moveDeps\);\n\s+\}/.test(src));
   assert.ok(src.includes("platform: FULL ? process.platform : 'none',"), 'the Windows key is never held');
   assert.ok(src.includes('  if (FULL) barView = new WebContentsView('), 'the system title bar');
-  assert.ok(src.includes('zView = new WebContentsView({ webPreferences: secureWebPreferences(FULL) });'), 'no page API');
+  assert.ok(src.includes('zView = FULL ? new WebContentsView({ webPreferences: secureWebPreferences(true) }) : ownPageView(win);'), 'no page API');
   assert.ok(/function normalWindowOptions\(\) \{[\s\S]{0,700}minWidth: NORMAL_MIN\.width,[\s\S]{0,200}fullscreenable: true,[\s\S]{0,120}title: TITLE,/.test(src));
   assert.ok(!/function normalWindowOptions\(\) \{[\s\S]{0,900}fullscreen: true/.test(src), 'never opens in full screen');
   assert.ok(src.includes("for (const ev of ['resize', 'move', 'maximize', 'unmaximize']) win.on(ev, () => keepWindow(false));"));
@@ -2920,6 +2935,66 @@ test('release: macOS builds on the Intel runner, the DMG stays universal (23.12,
     assert.ok(!src.includes('macos-latest') && /name: macOS, os: macos-15-intel,/.test(src), wf);
   }
   assert.deepEqual(require('../package.json').build.mac.target, [{ target: 'dmg', arch: ['universal'] }]);
+});
+test('Babi 0.1.0 test (O 23.12): the in-page Z ID finish stays in Babi\'s window; Z\'s chain is as before', () => {
+  const pr = require('../src/product.js');
+  const prKey = require.resolve('../src/product.js');
+  const cfgKey = require.resolve('../src/config.js');
+  const realPr = require.cache[prKey];
+  const realCfg = require.cache[cfgKey];
+  try {
+    require.cache[prKey] = { ...realPr, exports: { ...pr, product: pr.pickProduct('babi') } };
+    delete require.cache[cfgKey];
+    const b = require('../src/config.js');
+    // the card's finish on Babi's own Z ID host starts a chain (navGuard keeps it in the window)
+    assert.ok(b.isZidSignIn('https://id.babi.chat/p?p=babi&to=%2F'));
+    assert.ok(!b.isZidSignIn('https://id.babi.chat/px') && !b.isZidSignIn('https://id.babi.chat/') && !b.isZidSignIn('http://id.babi.chat/p'));
+    // the issuer's two hops are in the chain; nothing else of it
+    assert.ok(b.isZidChainUrl('https://id.orvalen.me/far?p=babi&to=%2F') && b.isZidChainUrl('https://id.orvalen.me/authorize?client_id=x'));
+    assert.ok(!b.isZidChainUrl('https://id.orvalen.me/lock?t=x') && !b.isZidChainUrl('https://id.orvalen.me/'));
+    assert.ok(b.isZidChainUrl('https://id.babi.chat/authorize?x=1') && b.isZidChainUrl('https://babi.chat/api/apps/0123456789abcdef01234567/auth/sso/login'));
+    // the whole chain of Babi's finish, through the guard: nothing opens outside, the window lands back on babi.chat
+    const { createNavigationGuard } = require('../src/navGuard.js');
+    const outside = [];
+    const nav = createNavigationGuard({ cfg: b, offlineUrl: 'file:///off.html', openOutside: (u) => outside.push(u), onGoogle: (u) => outside.push('g:' + u), zidInWindow: true });
+    for (const u of [
+      'https://id.babi.chat/p?p=babi&to=%2F',
+      'https://id.orvalen.me/far?p=babi&to=%2F',
+      'https://babi.chat/api/apps/0123456789abcdef01234567/auth/sso/login?from_url=x',
+      'https://app.base44.com/api/apps/0123456789abcdef01234567/auth/sso/login',
+      'https://id.orvalen.me/authorize?client_id=x',
+      'https://id.babi.chat/authorize?client_id=x',
+      'https://app.base44.com/api/apps/0123456789abcdef01234567/auth/sso/callback?code=c',
+      'https://babi.chat/',
+    ]) {
+      let stopped = false;
+      nav({ preventDefault: () => (stopped = true) }, u);
+      assert.ok(!stopped, u);
+    }
+    assert.deepEqual(outside, []);
+    // outside a chain the issuer's hop never stays in the window: main.js drops it as a stray start (onZidStray, Z's own
+    // window signs in); this guard has no onZidStray, so here it would go outside (Audit-2 SHOULD on #86)
+    nav({ preventDefault: () => {} }, 'https://id.orvalen.me/far?p=babi');
+    assert.equal(outside.length, 1);
+  } finally {
+    require.cache[prKey] = realPr;
+    if (realCfg) require.cache[cfgKey] = realCfg;
+    else delete require.cache[cfgKey];
+  }
+  // Z: no own host, so neither rule exists for it
+  const zc = require('../src/config.js');
+  assert.ok(!zc.isZidSignIn('https://id.orvalen.me/p?p=z'));
+  assert.ok(zc.isZidChainUrl('https://id.orvalen.me/lock?t=x'), 'Z\'s own host: every path, as before');
+});
+test('Babi 0.1.0 test (O 23.12): Babi\'s start screen shows its B, never the Z; Babi Setup fills the B in Z\'s orange', () => {
+  const zb = readFileSyncSafe('src/boot.html');
+  const bb = readFileSyncSafe('src/boot-babi.html');
+  assert.ok(zb.includes("points='14,14 86,14") && !bb.includes('polygon') && bb.includes("fill-rule='evenodd' d='M61.7 85.1"));
+  assert.ok(bb.includes("default-src 'none'") && !/<script/i.test(bb), 'a picture only, as boot.html');
+  assert.ok(readFileSyncSafe('src/main.js').includes('const BOOT_FILE = path.join(__dirname, product.boot);'));
+  const ui = readFileSyncSafe('installer/ui/index.html');
+  assert.ok(!/\[data-product="babi"\][^{]*\{[^}]*(--or|background:|border-color)/.test(ui.replace(/-webkit-mask:url\([^)]*\)[^;}]*;?|mask:url\([^)]*\)[^;}]*/g, '')), 'no colour of its own: Z\'s orange');
+  assert.ok(ui.includes('[data-product="babi"] .zfill{') && ui.includes('[data-product="babi"] .zedge{'), 'the B mark stays');
 });
 await Promise.all(pending);
 if (failed) {

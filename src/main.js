@@ -55,7 +55,7 @@ const RETRY_STEPS_MS = [5000, 10000, 20000, 30000];
 const OFFLINE_FILE = path.join(__dirname, 'offline.html');
 const OFFLINE_URL = pathToFileURL(OFFLINE_FILE).href;
 const TITLEBAR_FILE = path.join(__dirname, 'titlebar.html');
-const BOOT_FILE = path.join(__dirname, 'boot.html');
+const BOOT_FILE = path.join(__dirname, product.boot);
 // The update screen at start (O 28.11, sketch B): shown before Z loads when a newer version is ready.
 const UPDATE_FILE = path.join(__dirname, 'update.html');
 const onUpdatePage = () => !!zView && !zView.webContents.isDestroyed() && isPageFile(zView.webContents.getURL(), UPDATE_FILE);
@@ -1614,6 +1614,24 @@ const KEEP_WINDOW_MS = 500;
 let normalPlace = null;
 let keepTimer = null;
 
+// A normal window (Babi) is a BrowserWindow: the system sizes its own page together with the window, in the same frame.
+// A page view inside a BaseWindow is placed by layout() only after the window has changed, so on maximize and back the
+// old frame showed for a moment at the old size (O 23.12, Babi 0.1.0 on Windows: the sign-in card jumped; not in
+// Chrome). zView then stands for that own page: its webContents, the window's content size, and nothing to place.
+function ownPageView(w) {
+  return {
+    webContents: w.webContents,
+    setBounds() {},
+    getBounds() {
+      const b = w.getContentBounds();
+      return { x: 0, y: 0, width: b.width, height: b.height };
+    },
+    setBackgroundColor(c) {
+      w.setBackgroundColor(c);
+    },
+  };
+}
+
 function normalWindowOptions() {
   let displays = [];
   let primary = null;
@@ -1663,7 +1681,8 @@ function createWindow() {
   // The display the person chose for Z (Settings > Displays > Main display), when it is still connected.
   const start = surfaces ? surfaces.startBounds() : null;
   const spanning = !!span && span.active();
-  win = new BaseWindow(!FULL ? normalWindowOptions() : spanning ? spanWindowOptions() : {
+  // the page API (preload) is Z's only: a normal window's own page gets the same safe settings without it
+  win = !FULL ? new BrowserWindow({ ...normalWindowOptions(), webPreferences: secureWebPreferences(false) }) : new BaseWindow(spanning ? spanWindowOptions() : {
     width: 1440,
     height: 900,
     ...(start || {}),
@@ -1706,7 +1725,7 @@ function createWindow() {
   });
 
   // The page API (preload) is Z's only: babi.chat sees a plain browser window until it knows the app (L4).
-  zView = new WebContentsView({ webPreferences: secureWebPreferences(FULL) });
+  zView = FULL ? new WebContentsView({ webPreferences: secureWebPreferences(true) }) : ownPageView(win);
   zView.setBackgroundColor('#2b2b2d');
   zView.webContents.setUserAgent(userAgent());
   // under Z Setup's screen (topmost, covering it) Windows may count Z as hidden and stop its frames: Z draws anyway
@@ -1745,7 +1764,7 @@ function createWindow() {
   if (!errorLog) errorLog = createErrorLog({ fs, path, dir: path.join(app.getPath('userData'), 'logs') });
   errorLog.attach(zView.webContents);
 
-  win.contentView.addChildView(zView);
+  if (FULL) win.contentView.addChildView(zView);
   if (barView) win.contentView.addChildView(barView);
   if (spanning) spanBootStart();
   layout();
