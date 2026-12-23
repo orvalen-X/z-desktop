@@ -16,5 +16,7 @@
   "appId": "chat.babi.desktop",
   "packageName": "babi-desktop",
   "notesDir": "notes/babi",
-  "setup": true
+  "setup": true,
+  "zidIssuer": "id.orvalen.me",
+  "boot": "boot-babi.html"
 }

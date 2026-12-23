@@ -16,5 +16,7 @@
   "appId": "me.orvalen.z",
   "packageName": "z-desktop",
   "notesDir": "notes",
-  "setup": true
+  "setup": true,
+  "zidIssuer": "id.orvalen.me",
+  "boot": "boot.html"
 }

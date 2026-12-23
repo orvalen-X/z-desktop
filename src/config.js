@@ -50,10 +50,19 @@ function isGoogleSignIn(url) {
   return hostMatches(u.hostname, AUTH_HOSTS) && u.pathname.replace(/\/+$/, '') === AUTH_LOGIN_PATH;
 }
 
+// Babi 0.1.0 test (O 23.12: after Zpass the app opened in a browser tab): on a product's own Z ID host the in-page card
+// finishes through <own host>/p (z: src/lib/auth/zidInpage.js), which hands over to the issuer (/far, then Base44's SSO
+// start and the issuer's /authorize, which sends it back to <own host>/authorize). That hand-off is a sign-in start like
+// Base44's SSO start, and the issuer's two hops are part of its chain. Z has no own host (its host is the issuer): no change.
+const ZID_OWN_HOST = product.zidHost !== product.zidIssuer;
+const ZID_ISSUER_PATHS = ['/far', '/authorize'];
+
 function isZidSignIn(url) {
   const u = parse(url);
   if (!u || u.protocol !== 'https:' || u.port !== '') return false;
-  return hostMatches(u.hostname, AUTH_HOSTS) && ZID_LOGIN_PATH.test(u.pathname.replace(/\/+$/, ''));
+  const p = u.pathname.replace(/\/+$/, '');
+  if (ZID_OWN_HOST && u.hostname.toLowerCase() === product.zidHost && p === '/p') return true;
+  return hostMatches(u.hostname, AUTH_HOSTS) && ZID_LOGIN_PATH.test(p);
 }
 
 // Z ID in the window (S1d, O 08.12): a Z ID sign-in that starts on Z's own page (the code was already typed in Z's
@@ -73,6 +82,7 @@ function isZidChainUrl(url) {
   const h = u.hostname.toLowerCase();
   const p = u.pathname.replace(/\/+$/, '');
   if (h === ZID_HOST) return true;
+  if (ZID_OWN_HOST && h === product.zidIssuer) return ZID_ISSUER_PATHS.includes(p);
   if (h === ZID_CALLBACK_HOST) return ZID_CALLBACK_PATH.test(p);
   return hostMatches(h, AUTH_HOSTS) && ZID_SSO_PATH.test(p);
 }

@@ -55,7 +55,7 @@ const RETRY_STEPS_MS = [5000, 10000, 20000, 30000];
 const OFFLINE_FILE = path.join(__dirname, 'offline.html');
 const OFFLINE_URL = pathToFileURL(OFFLINE_FILE).href;
 const TITLEBAR_FILE = path.join(__dirname, 'titlebar.html');
-const BOOT_FILE = path.join(__dirname, 'boot.html');
+const BOOT_FILE = path.join(__dirname, product.boot);
 // The update screen at start (O 28.11, sketch B): shown before Z loads when a newer version is ready.
 const UPDATE_FILE = path.join(__dirname, 'update.html');
 const onUpdatePage = () => !!zView && !zView.webContents.isDestroyed() && isPageFile(zView.webContents.getURL(), UPDATE_FILE);

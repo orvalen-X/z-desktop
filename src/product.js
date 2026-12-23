@@ -55,6 +55,11 @@ function checkProduct(p) {
   const start = httpsUrl(p.startUrl);
   if (!start || !p.appHosts.includes(start.hostname)) bad('startUrl');
   if (typeof p.zidHost !== 'string' || !HOST_RE.test(p.zidHost)) bad('zidHost');
+  // Z ID's one issuer (id.orvalen.me). A product with its own Z ID host (Babi: id.babi.chat) hands each sign-in to it
+  // and back (z: src/lib/auth/zidHost.js), so the window keeps both in the chain (Babi 0.1.0 test, O 23.12).
+  if (typeof p.zidIssuer !== 'string' || !HOST_RE.test(p.zidIssuer)) bad('zidIssuer');
+  // the start screen's mark while the update check runs: Z's Tide Z, or the product's own (O 23.12: no Z in Babi)
+  if (typeof p.boot !== 'string' || !/^boot(-[a-z]+)?\.html$/.test(p.boot)) bad('boot');
   if (typeof p.signinScheme !== 'string' || !SCHEME_RE.test(p.signinScheme)) bad('signinScheme');
   const page = httpsUrl(p.signinPage);
   if (!page || !p.appHosts.includes(page.hostname)) bad('signinPage');

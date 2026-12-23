@@ -1,0 +1,40 @@
+{
+  "en": [
+    "Babi's start screen shows the B",
+    "Babi Setup fills the B in Babi's orange"
+  ],
+  "he": [
+    "מסך הפתיחה של Babi מציג את ה-B",
+    "התקנת Babi ממלאת את ה-B בכתום של Babi"
+  ],
+  "es": [
+    "La pantalla de inicio de Babi muestra la B",
+    "El instalador de Babi llena la B con el naranja de Babi"
+  ],
+  "ar": [
+    "شاشة بدء Babi تعرض حرف B",
+    "مثبّت Babi يملأ حرف B باللون البرتقالي لـ Babi"
+  ],
+  "ru": [
+    "Экран запуска Babi показывает букву B",
+    "Установщик Babi заполняет B оранжевым цветом Babi"
+  ]
+,
+  "fixes": {
+    "en": [
+      "Signing in with Zpass stays inside Babi's window instead of opening the browser"
+    ],
+    "he": [
+      "התחברות עם Zpass נשארת בתוך החלון של Babi ולא נפתחת בדפדפן"
+    ],
+    "es": [
+      "Iniciar sesión con Zpass sigue dentro de la ventana de Babi en lugar de abrir el navegador"
+    ],
+    "ar": [
+      "تسجيل الدخول عبر Zpass يبقى داخل نافذة Babi بدل فتح المتصفح"
+    ],
+    "ru": [
+      "Вход через Zpass остаётся в окне Babi и больше не открывает браузер"
+    ]
+  }
+}
