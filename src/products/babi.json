@@ -16,5 +16,5 @@
   "appId": "chat.babi.desktop",
   "packageName": "babi-desktop",
   "notesDir": "notes/babi",
-  "setup": false
+  "setup": true
 }

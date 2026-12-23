@@ -42,14 +42,15 @@ type app struct {
 
 func main() {
 	// Z hands an update's screen over with --update (update.go); bad arguments do nothing, and Z installs as before.
-	if u, err := ParseUpdateArgs(os.Args[1:], exeDir()); u != nil || err != nil {
+	// Only Z hands its updates over (product.go); Babi Setup always installs.
+	if u, err := ParseUpdateArgs(os.Args[1:], exeDir()); prod.Updates && (u != nil || err != nil) {
 		if err == nil {
 			runUpdate(u)
 		}
 		return
 	}
 	runtime.LockOSThread()
-	a := &app{workDir: filepath.Join(os.TempDir(), "ZSetup")}
+	a := &app{workDir: filepath.Join(os.TempDir(), prod.WorkDir)}
 	langs, _ := windows.GetUserPreferredUILanguages(windows.MUI_LANGUAGE_NAME)
 	a.lang = pickLang(langs)
 	_ = os.MkdirAll(a.workDir, 0o700)
@@ -59,7 +60,7 @@ func main() {
 		// Keep the browser's own files out of the Downloads folder.
 		DataPath: filepath.Join(a.workDir, "WebView2"),
 		WindowOptions: webview2.WindowOptions{
-			Title:  "Z",
+			Title:  prod.Name,
 			Width:  winW,
 			Height: winH,
 			IconId: 1,
@@ -87,6 +88,10 @@ func main() {
 
 	installed := findInstalledZ() != ""
 	init, _ := json.Marshal(map[string]any{"lang": a.lang, "installed": installed, "have": installedZVersion(), "autostart": false})
+	// The page's product, set before its first script (its head marks the root, so the first paint is already Babi's).
+	if prod.ID != "z" {
+		w.Init("window.zsProduct=" + jsString(prod.ID))
+	}
 	// zs.init runs once the page is ready; the page then asks to start (or shows "already installed").
 	w.Init("window.addEventListener('DOMContentLoaded',()=>zs.init(" + string(init) + "))")
 	w.SetHtml(page)
@@ -114,14 +119,14 @@ func (a *app) eval(js string) {
 }
 
 func (a *app) progress(p Progress) {
-	// O 29.11: at least MinShow on the screen; the bar and "ready" never run ahead of it
+	// O 29.11: at least the product's minimum on the screen (Z: MinShow); the bar and "ready" never run ahead of it
 	a.mu.Lock()
 	el := time.Since(a.started)
 	a.mu.Unlock()
-	if p.Phase == PhaseReady && el < MinShow {
+	if p.Phase == PhaseReady && el < prod.FirstMin {
 		p.Phase = PhaseInstall
 	}
-	p.P = capByTime(p.P, el, MinShow, 0)
+	p.P = capByTime(p.P, el, prod.FirstMin, 0)
 	b, _ := json.Marshal(p)
 	a.eval("zs.progress(" + string(b) + ")")
 }
@@ -187,7 +192,7 @@ func (a *app) finish() {
 		a.padding = exe
 		a.mu.Unlock()
 	}
-	for time.Since(started) < MinShow {
+	for time.Since(started) < prod.FirstMin {
 		a.progress(Progress{Phase: PhaseInstall, P: 1})
 		time.Sleep(250 * time.Millisecond)
 	}
@@ -201,8 +206,8 @@ func (a *app) finish() {
 	a.eval("zs.ready()")
 	if exe == "" {
 		// The screen just said Z opens by itself: say it didn't, and offer to try again, instead of closing.
-		a.logf("installed, but Z.exe was not found")
-		a.eval("zs.fail('inst','Z.exe not found')")
+		a.logf("installed, but %s was not found", prod.Exe)
+		a.eval("zs.fail('inst'," + jsString(prod.Exe+" not found") + ")")
 		return
 	}
 	if err := launchZ(exe, on); err != nil {
@@ -284,7 +289,7 @@ func (a *app) close() {
 	a.w.Dispatch(func() { a.w.Terminate() })
 }
 
-// logf keeps a short record in %TEMP%\ZSetup\setup.log, so a failure on someone's computer can be explained.
+// logf keeps a short record in %TEMP%\<ZSetup|BabiSetup>\setup.log, so a failure on someone's computer can be explained.
 func (a *app) logf(format string, args ...any) {
 	path := filepath.Join(a.workDir, "setup.log")
 	if st, err := os.Stat(path); err == nil && st.Size() > 256<<10 {
