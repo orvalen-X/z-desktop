@@ -1,0 +1,34 @@
+{
+  "en": [
+    "Babi's own title bar: menu, sidebar, back and forward, in Babi's day and night colours"
+  ],
+  "he": [
+    "שורת כותרת משל Babi: תפריט, סרגל צד, אחורה וקדימה, בצבעי היום והלילה של Babi"
+  ],
+  "es": [
+    "Barra de título propia de Babi: menú, barra lateral, atrás y adelante, con los colores de día y noche de Babi"
+  ],
+  "ar": [
+    "شريط عنوان خاص بـ Babi: القائمة والشريط الجانبي والرجوع والتقدّم، بألوان Babi في النهار والليل"
+  ],
+  "ru": [
+    "Собственная строка заголовка Babi: меню, боковая панель, назад и вперёд, в дневных и ночных цветах Babi"
+  ],
+  "fixes": {
+    "en": [
+      "The window buttons now follow the language chosen in Babi"
+    ],
+    "he": [
+      "כפתורי החלון עוברים עכשיו לשפה שנבחרה ב-Babi"
+    ],
+    "es": [
+      "Los botones de la ventana siguen ahora el idioma elegido en Babi"
+    ],
+    "ar": [
+      "أزرار النافذة تتبع الآن اللغة المختارة في Babi"
+    ],
+    "ru": [
+      "Кнопки окна теперь следуют языку, выбранному в Babi"
+    ]
+  }
+}

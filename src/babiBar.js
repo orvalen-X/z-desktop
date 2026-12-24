@@ -63,7 +63,7 @@ function windowOptions(isMac) {
 }
 
 // deps: { WebContentsView, Menu, nativeTheme, win, page (the window's own webContents), file, isMac, webPreferences,
-//   labels, isAppUrl, menu: { reload, fullscreen, checkUpdates, quit, labels }, isFullscreen, setFullscreen }
+//   labels(), isAppUrl, menu: { reload, fullscreen, checkUpdates, quit, labels() }, isFullscreen, setFullscreen }
 function createBabiBar(deps) {
   const { WebContentsView, Menu, nativeTheme, win, page, file, isMac } = deps;
   const view = new WebContentsView({ webPreferences: deps.webPreferences });
@@ -73,7 +73,7 @@ function createBabiBar(deps) {
   const alive = () => win && !win.isDestroyed() && !view.webContents.isDestroyed();
 
   view.setBackgroundColor(night() ? COLORS.night : COLORS.day);
-  view.webContents.loadFile(file, { query: { t: JSON.stringify(deps.labels), ...(isMac ? { mac: '1' } : {}) } });
+  view.webContents.loadFile(file, { query: { ...(isMac ? { mac: '1' } : {}) } });
 
   function state() {
     const h = page.navigationHistory;
@@ -82,6 +82,8 @@ function createBabiBar(deps) {
       night: night(),
       back: !!h && h.canGoBack(),
       forward: !!h && h.canGoForward(),
+      // the words go with every change (a language chosen in Babi reaches the bar at once)
+      t: deps.labels(),
     };
   }
   function sync() {
@@ -92,13 +94,14 @@ function createBabiBar(deps) {
 
   function popMenu() {
     const m = deps.menu;
+    const w = m.labels();
     Menu.buildFromTemplate([
-      { label: m.labels.reload, click: m.reload },
-      { label: m.labels.fullscreen, click: m.fullscreen },
+      { label: w.reload, click: m.reload },
+      { label: w.fullscreen, click: m.fullscreen },
       { type: 'separator' },
-      { label: m.labels.checkUpdates, click: m.checkUpdates },
+      { label: w.checkUpdates, click: m.checkUpdates },
       { type: 'separator' },
-      { label: m.labels.quit, click: m.quit },
+      { label: w.quit, click: m.quit },
     ]).popup({ window: win, x: isMac ? 80 : 12, y: BAR_HEIGHT });
   }
 

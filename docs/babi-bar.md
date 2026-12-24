@@ -6,7 +6,7 @@ Frozen canvas: `/mnt/project-files/babi-desktop/l5-titlebar/Main.dc.html` (artif
 ## Flag
 
 `src/products/babi.json` `"bar"`: `"system"` (the system's own title bar, today) or `"own"` (this bar).
-It stays `"system"` until babi.chat leaves the strip free (below) is live. From source, `npm run start:babi -- --bar=own`
+It is `"own"` since Babi 0.1.3, after babi.chat left the strip free (z#1601). From source, `npm run start:babi -- --bar=own`
 shows the bar while the flag is off. Z is always `"system"` (its window is full and has its own window bar).
 
 ## How it is built

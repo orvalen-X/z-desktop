@@ -1135,6 +1135,8 @@ function rememberZLanguage() {
         savePrefs();
         buildMenu();
         buildIconMenu();
+        // Babi's own bar speaks the new language at once (Closure-old SHOULD on #88)
+        if (ownBarCtl) ownBarCtl.sync();
       }
     })
     .catch(() => {});
@@ -1744,7 +1746,6 @@ function createWindow() {
   // The page API (preload) is Z's only: babi.chat sees a plain browser window until it knows the app (L4).
   zView = FULL ? new WebContentsView({ webPreferences: secureWebPreferences(true) }) : ownPageView(win);
   if (!FULL && ownBar) {
-    const s = t();
     ownBarCtl = babiBar.createBabiBar({
       WebContentsView,
       Menu,
@@ -1754,13 +1755,17 @@ function createWindow() {
       file: BABIBAR_FILE,
       isMac,
       webPreferences: secureWebPreferences(false),
-      labels: babiBar.barLabels(s),
+      // read at each change, so a new language reaches the bar without a restart
+      labels: () => babiBar.barLabels(t()),
       isAppUrl: (u) => cfg.isAppUrl(u),
       isFullscreen,
       setFullscreen,
       relayout: () => layout(),
       menu: {
-        labels: { reload: s.menuReload, fullscreen: s.menuFullscreen, checkUpdates: s.updCheck, quit: s.menuQuit },
+        labels: () => {
+          const s = t();
+          return { reload: s.menuReload, fullscreen: s.menuFullscreen, checkUpdates: s.updCheck, quit: s.menuQuit };
+        },
         reload: () => (offline ? loadZ() : zView && zView.webContents.reload()),
         fullscreen: toggleFullscreen,
         checkUpdates: () => updates.checkNow(),

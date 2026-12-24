@@ -2675,7 +2675,7 @@ test('product: Babi is a normal window on babi.chat, with its own name, scheme, 
     setup: true,
     zidIssuer: 'id.orvalen.me',
     boot: 'boot-babi.html',
-    bar: 'system',
+    bar: 'own',
   });
   // nothing of Z's is shared: another scheme, folder, preferences file, files repo and browser token
   const z = pr.PRODUCTS.z;
@@ -2689,13 +2689,14 @@ test('product: Babi is a normal window on babi.chat, with its own name, scheme, 
   assert.equal(pr.fromSource(['electron', '.'], true), undefined);
   assert.equal(pr.isPackageProduct, true, 'the checks run as Z');
 });
-test('Babi bar (L5): off for everyone, Z never; its page asks only with its own words', async () => {
+test('Babi bar (L5): Babi\'s own bar, Z never; its page asks only with its own words', async () => {
   const pr = require('../src/product.js');
   const bb = require('../src/babiBar.js');
   const path = require('node:path');
   const { pathToFileURL } = require('node:url');
-  // the flag: off in Babi's file, Z always the system's (its own window bar); "own" only for a normal window
-  assert.equal(pr.PRODUCTS.babi.bar, 'system');
+  // the flag: on in Babi's file since 0.1.3 (babi.chat leaves the strip, z#1601), Z always the system's (its own
+  // window bar); "own" only for a normal window
+  assert.equal(pr.PRODUCTS.babi.bar, 'own');
   assert.equal(pr.PRODUCTS.z.bar, 'system');
   assert.equal(pr.ownBar, false, 'the checks run without the bar');
   const z = pr.PRODUCTS.z;
@@ -2729,9 +2730,12 @@ test('Babi bar (L5): off for everyone, Z never; its page asks only with its own 
     assert.ok(html.includes(want), want);
   // main: the bar only with ownBar, its view with no preload, the page told by the user agent only
   const main = readFileSyncSafe('src/main.js');
-  assert.ok(main.includes('if (!FULL && ownBar) {') && main.includes('webPreferences: secureWebPreferences(false),\n      labels: babiBar.barLabels(s),'));
+  assert.ok(main.includes('if (!FULL && ownBar) {') && main.includes('webPreferences: secureWebPreferences(false),\n      // read at each change, so a new language reaches the bar without a restart\n      labels: () => babiBar.barLabels(t()),'));
   assert.ok(main.includes("${ownBar ? ` ${babiBar.UA_TOKEN}` : ''}"));
   assert.ok(main.includes('...(ownBar ? babiBar.windowOptions(isMac) : {}),'));
+  // a language chosen in Babi reaches the bar at once (Closure-old SHOULD on #88): the words travel with each state
+  assert.ok(main.includes('if (ownBarCtl) ownBarCtl.sync();') && readFileSyncSafe('src/babiBar.js').includes('t: deps.labels(),'));
+  assert.ok(html.includes("if (s.t && typeof s.t === 'object') labels = s.t;") && !html.includes("q.get('t')"));
 });
 test('product words: another product\'s name in every wrapper string, Z\'s own untouched (L2)', () => {
   const i18n = require('../src/i18n.js');
