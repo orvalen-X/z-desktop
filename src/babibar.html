@@ -1,0 +1,109 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-q1KuJYxm/Wn9d8nTg1DaQuHqFbBPDHpWwzqMMRn3Dh0='">
+<title>Babi</title>
+<style>
+  /* Babi's own title bar (L5, O 23.12 21:21Z, way B; frozen canvas babi-desktop/l5-titlebar/Main.dc.html): one 40px
+     bar, no name and no logo. Left: menu, sidebar, back, forward. Right (Windows order): minimize, maximize/restore,
+     close. Our own glyphs, monochrome; orange only on the menu's dot and behind close on hover. The whole bar moves
+     the window; the buttons do not. Nothing here can be selected or dragged out. */
+  :root { --bar:#1c1b1a; --ink:#ecebe8; --hov:rgba(255,255,255,.09); --prs:rgba(255,255,255,.13); --line:rgba(255,255,255,.08); }
+  body.day { --bar:#ecebe8; --ink:#1d1c1a; --hov:rgba(0,0,0,.06); --prs:rgba(0,0,0,.11); --line:rgba(0,0,0,.1); }
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body { background: var(--bar); color: var(--ink); display: flex; align-items: stretch; justify-content: space-between;
+         direction: ltr; user-select: none; -webkit-user-select: none; -webkit-app-region: drag; cursor: default;
+         font: 12px "Segoe UI", -apple-system, system-ui, sans-serif; }
+  button { -webkit-app-region: no-drag; border: 0; background: transparent; color: inherit; padding: 0; margin: 0;
+           display: flex; align-items: center; justify-content: center; cursor: default; font: inherit; }
+  svg { display: block; }
+  .left { display: flex; align-items: center; gap: 4px; padding-left: 12px; }
+  .sep { width: 1px; height: 14px; background: var(--line); margin: 0 4px; }
+  /* the left buttons: 32x40, the hover a soft 30x28 square */
+  .ci { width: 32px; height: 40px; }
+  .ci .cb { width: 30px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; transition: background .15s; }
+  .ci:hover .cb { background: var(--hov); }
+  .ci:active .cb { background: var(--prs); }
+  .ci:focus-visible { outline: 2px solid #8a8780; outline-offset: -4px; border-radius: 12px; }
+  .ci[aria-disabled="true"] { opacity: .4; }
+  .ci[aria-disabled="true"] .cb { background: transparent; }
+  /* the window buttons: 46x40 each */
+  .right { display: flex; }
+  .tb { width: 46px; height: 40px; }
+  .tb:hover { background: var(--hov); }
+  .tb:active { background: var(--prs); }
+  .tb:focus-visible { outline: 2px solid #8a8780; outline-offset: -2px; }
+  .tbx { border-top-right-radius: 8px; }
+  .tbx:hover { background: #EA7200; color: #fff; }
+  .tbx:active { background: #C96300; color: #fff; }
+  body.max .tbx { border-top-right-radius: 0; }
+  #restore, body.max #maximize { display: none; }
+  body.max #restore { display: block; }
+  /* Mac: the system's own three lights stay on the left (trafficLightPosition); no window buttons of ours */
+  body.mac .left { padding-left: 80px; }
+  body.mac .right { display: none; }
+  @media (prefers-reduced-motion: reduce) { .ci .cb { transition: none; } }
+  @media (forced-colors: active) {
+    body { background: Canvas; color: CanvasText; }
+    .ci:hover .cb, .tb:hover, .tbx:hover { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+    .dot { fill: CanvasText; }
+  }
+</style>
+</head>
+<body>
+  <div class="left">
+    <button class="ci" data-do="menu" id="menu"><span class="cb"><svg width="15" height="15" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.3h7M2.5 7.7h4"/><circle class="dot" cx="9.3" cy="7.7" r=".9" fill="#EA7200" stroke="none"/></svg></span></button>
+    <button class="ci" data-do="sidebar" id="sidebar"><span class="cb"><svg width="15" height="15" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="1.8" y="2.3" width="8.4" height="7.4" rx="2.2"/><path d="M1.8 4.5a2.2 2.2 0 0 1 2.2-2.2h1v7.4H4a2.2 2.2 0 0 1-2.2-2.2Z" fill="currentColor" stroke="none" opacity=".55"/></svg></span></button>
+    <span class="sep"></span>
+    <button class="ci" data-do="back" id="back" aria-disabled="true"><span class="cb"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 17v-1.5a4.5 4.5 0 0 0-4.5-4.5H6M10 7l-4 4 4 4"/></svg></span></button>
+    <button class="ci" data-do="forward" id="forward" aria-disabled="true"><span class="cb"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:scaleX(-1)"><path d="M19 17v-1.5a4.5 4.5 0 0 0-4.5-4.5H6M10 7l-4 4 4 4"/></svg></span></button>
+  </div>
+  <div class="right">
+    <button class="tb" data-do="minimize" id="minimize"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16.5h10"/></svg></button>
+    <button class="tb" data-do="maximize" id="max"><svg id="maximize" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9.5V7a2 2 0 0 1 2-2h2.5M14.5 5H17a2 2 0 0 1 2 2v2.5M19 14.5V17a2 2 0 0 1-2 2h-2.5M9.5 19H7a2 2 0 0 1-2-2v-2.5"/></svg><svg id="restore" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 5v2.5a2 2 0 0 1-2 2H5M14.5 5v2.5a2 2 0 0 0 2 2H19M19 14.5h-2.5a2 2 0 0 0-2 2V19M5 14.5h2.5a2 2 0 0 1 2 2V19"/></svg></button>
+    <button class="tb tbx" data-do="close" id="close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 7.5l9 9M16.5 7.5l-9 9"/></svg></button>
+  </div>
+<script>
+(function () {
+  // The app draws this page and keeps it in step (main.js babiBarState): it never reaches the network or the page.
+  // A button asks by trying to open this same page with ?do=<word>; the app refuses every navigation here and acts
+  // only on its own page and its own words (babiBarAction).
+  var q = new URLSearchParams(location.search);
+  var labels = {};
+  try { labels = JSON.parse(q.get('t') || '{}') || {}; } catch (e) { labels = {}; }
+  var state = { max: false, night: true, back: false, forward: false };
+  function label(el, key) {
+    var v = typeof labels[key] === 'string' ? labels[key].slice(0, 40) : '';
+    el.setAttribute('aria-label', v);
+    el.title = v;
+  }
+  function paint() {
+    var c = [];
+    if (state.max) c.push('max');
+    if (!state.night) c.push('day');
+    if (q.get('mac') === '1') c.push('mac');
+    document.body.className = c.join(' ');
+    document.getElementById('back').setAttribute('aria-disabled', state.back ? 'false' : 'true');
+    document.getElementById('forward').setAttribute('aria-disabled', state.forward ? 'false' : 'true');
+    ['menu', 'sidebar', 'back', 'forward', 'minimize', 'close'].forEach(function (k) { label(document.getElementById(k), k); });
+    label(document.getElementById('max'), state.max ? 'restore' : 'maximize');
+  }
+  window.babiBar = function (s) {
+    if (!s || typeof s !== 'object') return;
+    state = { max: s.max === true, night: s.night !== false, back: s.back === true, forward: s.forward === true };
+    paint();
+  };
+  document.querySelectorAll('button[data-do]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (b.getAttribute('aria-disabled') === 'true') return;
+      location.assign('?do=' + b.getAttribute('data-do'));
+    });
+  });
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  document.addEventListener('dragstart', function (e) { e.preventDefault(); });
+  paint();
+})();
+</script>
+</body>
+</html>
