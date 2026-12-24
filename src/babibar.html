@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-q1KuJYxm/Wn9d8nTg1DaQuHqFbBPDHpWwzqMMRn3Dh0='">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-RaEqAySxxen2SIkSSg8D7+km1hzfl10LEzjyHIJEj1U='">
 <title>Babi</title>
 <style>
   /* Babi's own title bar (L5, O 23.12 21:21Z, way B; frozen canvas babi-desktop/l5-titlebar/Main.dc.html): one 40px
@@ -71,7 +71,6 @@
   // only on its own page and its own words (babiBarAction).
   var q = new URLSearchParams(location.search);
   var labels = {};
-  try { labels = JSON.parse(q.get('t') || '{}') || {}; } catch (e) { labels = {}; }
   var state = { max: false, night: true, back: false, forward: false };
   function label(el, key) {
     var v = typeof labels[key] === 'string' ? labels[key].slice(0, 40) : '';
@@ -92,6 +91,7 @@
   window.babiBar = function (s) {
     if (!s || typeof s !== 'object') return;
     state = { max: s.max === true, night: s.night !== false, back: s.back === true, forward: s.forward === true };
+    if (s.t && typeof s.t === 'object') labels = s.t;
     paint();
   };
   document.querySelectorAll('button[data-do]').forEach(function (b) {
