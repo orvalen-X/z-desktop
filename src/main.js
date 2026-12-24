@@ -29,7 +29,8 @@ const { createScreenPick, pickAction } = require('./screenPick');
 const { SCHEME: SIGNIN_SCHEME, createBrowserSignin, linkOf: signinLinkOf, signedInUrl } = require('./browserSignin');
 const { createLoopback, pageHtml: loopbackPage } = require('./loopback');
 const pkg = require('../package.json');
-const { product, isPackageProduct } = require('./product');
+const { product, isPackageProduct, ownBar } = require('./product');
+const babiBar = require('./babiBar');
 const { placeWindow, keepOf, readKept } = require('./windowMemory');
 // The product's own name (Z), on its windows, boxes and menu.
 const NAME = product.name;
@@ -55,6 +56,8 @@ const RETRY_STEPS_MS = [5000, 10000, 20000, 30000];
 const OFFLINE_FILE = path.join(__dirname, 'offline.html');
 const OFFLINE_URL = pathToFileURL(OFFLINE_FILE).href;
 const TITLEBAR_FILE = path.join(__dirname, 'titlebar.html');
+// Babi's own title bar (L5, only with product "bar": "own"; babiBar.js)
+const BABIBAR_FILE = path.join(__dirname, 'babibar.html');
 const BOOT_FILE = path.join(__dirname, product.boot);
 // The update screen at start (O 28.11, sketch B): shown before Z loads when a newer version is ready.
 const UPDATE_FILE = path.join(__dirname, 'update.html');
@@ -79,6 +82,8 @@ const ICON = path.join(__dirname, '..', ...product.icon.split('/'));
 let win = null;
 let zView = null;
 let barView = null;
+// Babi's own title bar (L5): its view is barView too, placed and kept in step by babiBar.js
+let ownBarCtl = null;
 let offline = false;
 let retryTimer = null;
 let prefs = { lang: null, perms: {}, updSkipped: null, mainDisplay: null, span: false, winKeys: true, lastRun: null };
@@ -141,7 +146,8 @@ function userAgent() {
     .replace(/\sElectron\/\S+/i, '')
     .replace(new RegExp('\\s' + app.getName() + '\\/\\S+', 'i'), '')
     .replace(new RegExp('\\s' + product.userAgentToken + '\\/\\S+', 'i'), '');
-  cachedUserAgent = `${base} ${product.userAgentToken}/${app.getVersion()}`;
+  // with Babi's own bar, babi.chat learns that it must leave the bar's strip free (docs/babi-bar.md)
+  cachedUserAgent = `${base} ${product.userAgentToken}/${app.getVersion()}${ownBar ? ` ${babiBar.UA_TOKEN}` : ''}`;
   return cachedUserAgent;
 }
 
@@ -1204,6 +1210,12 @@ function layout() {
     syncNotice();
     return;
   }
+  // Babi's own bar: over the top of the window's own page, which leaves that strip free itself
+  if (ownBarCtl) {
+    ownBarCtl.layout(width);
+    syncNotice();
+    return;
+  }
   // a normal window: the system draws its title bar outside the content, so the page fills all of it
   const bar = !barView || isFullscreen() ? 0 : BAR_HEIGHT;
   if (barView) {
@@ -1655,6 +1667,8 @@ function normalWindowOptions() {
     backgroundColor: '#2b2b2d',
     title: TITLE,
     icon: ICON,
+    // Babi's own title bar (L5): no system frame (a Mac keeps its three lights)
+    ...(ownBar ? babiBar.windowOptions(isMac) : {}),
   };
 }
 
@@ -1729,6 +1743,32 @@ function createWindow() {
 
   // The page API (preload) is Z's only: babi.chat sees a plain browser window until it knows the app (L4).
   zView = FULL ? new WebContentsView({ webPreferences: secureWebPreferences(true) }) : ownPageView(win);
+  if (!FULL && ownBar) {
+    const s = t();
+    ownBarCtl = babiBar.createBabiBar({
+      WebContentsView,
+      Menu,
+      nativeTheme,
+      win,
+      page: zView.webContents,
+      file: BABIBAR_FILE,
+      isMac,
+      webPreferences: secureWebPreferences(false),
+      labels: babiBar.barLabels(s),
+      isAppUrl: (u) => cfg.isAppUrl(u),
+      isFullscreen,
+      setFullscreen,
+      relayout: () => layout(),
+      menu: {
+        labels: { reload: s.menuReload, fullscreen: s.menuFullscreen, checkUpdates: s.updCheck, quit: s.menuQuit },
+        reload: () => (offline ? loadZ() : zView && zView.webContents.reload()),
+        fullscreen: toggleFullscreen,
+        checkUpdates: () => updates.checkNow(),
+        quit: () => app.quit(),
+      },
+    });
+    barView = ownBarCtl.view;
+  }
   zView.setBackgroundColor('#2b2b2d');
   zView.webContents.setUserAgent(userAgent());
   // under Z Setup's screen (topmost, covering it) Windows may count Z as hidden and stop its frames: Z draws anyway
@@ -1867,6 +1907,7 @@ function createWindow() {
     win = null;
     zView = null;
     barView = null;
+    ownBarCtl = null;
     clearTimeout(retryTimer);
     clearTimeout(updateStall);
   });

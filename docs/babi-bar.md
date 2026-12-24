@@ -1,0 +1,34 @@
+# Babi's own title bar (Babi desktop L5)
+
+O approved the bar on 23.12 at 21:21Z (way B: frame:false, our own buttons) and confirmed way B on 24.12.
+Frozen canvas: `/mnt/project-files/babi-desktop/l5-titlebar/Main.dc.html` (artifact 5n3XhRnTZyksdSkRDApPu1).
+
+## Flag
+
+`src/products/babi.json` `"bar"`: `"system"` (the system's own title bar, today) or `"own"` (this bar).
+It stays `"system"` until babi.chat leaves the strip free (below) is live. From source, `npm run start:babi -- --bar=own`
+shows the bar while the flag is off. Z is always `"system"` (its window is full and has its own window bar).
+
+## How it is built
+
+- The window has no system frame (`frame: false`; a Mac keeps its three lights, `titleBarStyle: 'hidden'`).
+- The page stays the window's own page (Babi 0.1.1: the system sizes it with the window, nothing jumps on maximize).
+- The bar is a small local view (`src/babibar.html`, no preload, nothing from the network) over the page's top 40 px.
+  A button asks by opening its own page with `?do=<word>`; every navigation there is refused, and only these words act
+  (`src/babiBar.js` `barAction`): menu, sidebar, back, forward, minimize, maximize, close.
+- The whole bar moves the window (`-webkit-app-region: drag`); double-click maximizes, dragging to a screen edge and
+  Win+arrows snap. Lost: only the Windows 11 snap flyout on hovering maximize.
+
+## What babi.chat does (z repo, behind its own flag)
+
+1. The user agent ends with `BabiBar/1` → leave the top 40 px free (nothing of the page under the bar) and paint
+   that strip in the bar's colour: night `#1c1b1a`, day `#ecebe8`.
+2. Set `<meta name="theme-color">` to the same colour, and change it when day/night changes. The bar follows it
+   (dark colour = night); without it the bar follows the system.
+3. The sidebar button: `window.addEventListener('babi-app-bar', (e) => e.detail.do === 'sidebar' && toggleSidebar())`.
+   Only babi.chat's own pages hear it.
+4. Back/forward are the window's own history; the menu (reload, full screen, check for updates, quit) is the app's.
+
+## Order
+
+z-desktop PR (flag off) → babi.chat PR (flag off) → publish → one Babi release with `"bar": "own"`.

@@ -23,6 +23,10 @@ const FILE_RE = /^[a-z0-9-]+\.json$/;
 const ICON_RE = /^build\/([a-z]+\/)?icon\.png$/;
 const DIR_RE = /^[A-Za-z][A-Za-z0-9]{0,29}$/;
 const WINDOWS = ['full', 'normal'];
+// Babi desktop L5 (O 23.12, way B): "bar" says who draws a normal window's title bar. "system" is the system's own
+// bar; "own" is the product's own bar (src/babibar.html, frame:false) over a strip the page leaves free
+// (docs/babi-bar.md). Z's window is full and keeps its own window bar, so Z is always "system".
+const BARS = ['system', 'own'];
 // Babi desktop L3 (packaging): the installers are made from the same file (scripts/product-build.mjs).
 const APPID_RE = /^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*)+$/;
 const PKG_RE = /^[a-z][a-z0-9-]{0,40}$/;
@@ -70,6 +74,7 @@ function checkProduct(p) {
   if (typeof p.packageName !== 'string' || !PKG_RE.test(p.packageName)) bad('packageName');
   if (typeof p.notesDir !== 'string' || !NOTES_RE.test(p.notesDir)) bad('notesDir');
   if (typeof p.setup !== 'boolean') bad('setup');
+  if (!BARS.includes(p.bar) || (p.bar === 'own' && p.window !== 'normal')) bad('bar');
   return Object.freeze({ ...p, appHosts: Object.freeze([...p.appHosts]) });
 }
 
@@ -87,9 +92,17 @@ function fromSource(argv, defaultApp) {
   return a ? a.slice('--product='.length) : undefined;
 }
 
+// From source only, the own bar can be tried while the product's flag is still off: `--bar=own`.
+function barFromSource(argv, defaultApp) {
+  return !!defaultApp && Array.isArray(argv) && argv.includes('--bar=own');
+}
+
 const picked = fromSource(process.argv, process.defaultApp);
 const product = pickProduct(picked === undefined ? pkg.zProduct : picked);
 // The package's own product (today Z): only it carries package.json's release name ("DNA").
 const isPackageProduct = product.id === (pkg.zProduct === undefined ? 'z' : pkg.zProduct);
 
-module.exports = { product, isPackageProduct, pickProduct, checkProduct, fromSource, PRODUCTS };
+// The own title bar (L5): only a normal window, when its product says so or, from source, `--bar=own` asks for it.
+const ownBar = product.window === 'normal' && (product.bar === 'own' || barFromSource(process.argv, process.defaultApp));
+
+module.exports = { product, isPackageProduct, ownBar, pickProduct, checkProduct, fromSource, barFromSource, PRODUCTS };

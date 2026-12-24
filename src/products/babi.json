@@ -18,5 +18,6 @@
   "notesDir": "notes/babi",
   "setup": true,
   "zidIssuer": "id.orvalen.me",
-  "boot": "boot-babi.html"
+  "boot": "boot-babi.html",
+  "bar": "system"
 }

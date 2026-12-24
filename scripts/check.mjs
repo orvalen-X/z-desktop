@@ -351,7 +351,7 @@ test('autostart: Windows registers with --autostart, Mac without arguments', () 
 {
   const { readFileSync } = await import('node:fs');
   const { createHash } = await import('node:crypto');
-  for (const f of ['src/offline.html', 'src/titlebar.html', 'src/identify.html', 'src/update.html', 'src/notice.html', 'src/updated.html', 'src/screenpick.html']) {
+  for (const f of ['src/offline.html', 'src/titlebar.html', 'src/identify.html', 'src/update.html', 'src/notice.html', 'src/updated.html', 'src/screenpick.html', 'src/babibar.html']) {
     test(`${f}: CSP hash matches its script`, () => {
       const html = readFileSync(f, 'utf8');
       const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
@@ -2599,6 +2599,8 @@ test('product: Z is the default product, with exactly the values it had before (
     // Babi 0.1.0 test fixes (O 23.12): Z's host is the issuer (no hand-off), and Z keeps its boot.html
     zidIssuer: 'id.orvalen.me',
     boot: 'boot.html',
+    // Babi L5: Z keeps the system's bar choice (its own window bar, full window)
+    bar: 'system',
   });
   assert.ok(Object.isFrozen(pr.product) && Object.isFrozen(pr.product.appHosts));
   // the readers see the same values as before
@@ -2673,6 +2675,7 @@ test('product: Babi is a normal window on babi.chat, with its own name, scheme, 
     setup: true,
     zidIssuer: 'id.orvalen.me',
     boot: 'boot-babi.html',
+    bar: 'system',
   });
   // nothing of Z's is shared: another scheme, folder, preferences file, files repo and browser token
   const z = pr.PRODUCTS.z;
@@ -2685,6 +2688,50 @@ test('product: Babi is a normal window on babi.chat, with its own name, scheme, 
   assert.equal(pr.fromSource(['Z.exe', '--product=babi'], false), undefined);
   assert.equal(pr.fromSource(['electron', '.'], true), undefined);
   assert.equal(pr.isPackageProduct, true, 'the checks run as Z');
+});
+test('Babi bar (L5): off for everyone, Z never; its page asks only with its own words', async () => {
+  const pr = require('../src/product.js');
+  const bb = require('../src/babiBar.js');
+  const path = require('node:path');
+  const { pathToFileURL } = require('node:url');
+  // the flag: off in Babi's file, Z always the system's (its own window bar); "own" only for a normal window
+  assert.equal(pr.PRODUCTS.babi.bar, 'system');
+  assert.equal(pr.PRODUCTS.z.bar, 'system');
+  assert.equal(pr.ownBar, false, 'the checks run without the bar');
+  const z = pr.PRODUCTS.z;
+  for (const bar of ['own', 'yes', undefined, true]) assert.throws(() => pr.checkProduct({ ...z, bar }), /product: bar/, String(bar));
+  assert.equal(pr.checkProduct({ ...pr.PRODUCTS.babi, bar: 'own' }).bar, 'own');
+  // from source only: `--bar=own` with Electron's default app, never packaged
+  assert.equal(pr.barFromSource(['electron', '.', '--product=babi', '--bar=own'], true), true);
+  assert.equal(pr.barFromSource(['Babi.exe', '--bar=own'], undefined), false);
+  assert.equal(pr.barFromSource(['electron', '.'], true), false);
+  // a button: only the bar's own page, only its seven words
+  const file = path.resolve('src/babibar.html');
+  const u = pathToFileURL(file).href;
+  for (const w of bb.ACTIONS) assert.equal(bb.barAction(`${u}?do=${w}`, file), w);
+  for (const bad of [`${u}?do=quit`, `${u}?do=`, `${u}`, `${pathToFileURL(path.resolve('src/titlebar.html')).href}?do=close`, 'https://babi.chat/?do=close', 'nonsense'])
+    assert.equal(bb.barAction(bad, file), null, bad);
+  // night or day from the page's theme colour, else the system's
+  assert.equal(bb.nightOf('#1c1b1a', false), true);
+  assert.equal(bb.nightOf('#ecebe8', true), false);
+  assert.equal(bb.nightOf(null, true), true);
+  assert.equal(bb.nightOf('red', false), false);
+  // the window: no system frame on Windows/Linux, the Mac keeps its lights
+  assert.deepEqual(bb.windowOptions(false), { frame: false });
+  assert.equal(bb.windowOptions(true).titleBarStyle, 'hidden');
+  // its words in five languages
+  const i18n = require('../src/i18n.js');
+  for (const l of i18n.SUPPORTED) for (const [k, v] of Object.entries(bb.barLabels(i18n.strings(l, 'Babi')))) assert.ok(typeof v === 'string' && v.trim(), `${l}.${k}`);
+  // the page: no preload, no network, one script; the canvas's glyphs and colours
+  const html = readFileSyncSafe('src/babibar.html');
+  assert.ok(!/https?:\/\/(?!www\.w3\.org)/.test(html), 'no network');
+  for (const want of ['M19 17v-1.5a4.5 4.5 0 0 0-4.5-4.5H6M10 7l-4 4 4 4', 'M7 16.5h10', 'M7.5 7.5l9 9M16.5 7.5l-9 9', '#1c1b1a', '#ecebe8', '#EA7200', '#C96300', '-webkit-app-region: drag'])
+    assert.ok(html.includes(want), want);
+  // main: the bar only with ownBar, its view with no preload, the page told by the user agent only
+  const main = readFileSyncSafe('src/main.js');
+  assert.ok(main.includes('if (!FULL && ownBar) {') && main.includes('webPreferences: secureWebPreferences(false),\n      labels: babiBar.barLabels(s),'));
+  assert.ok(main.includes("${ownBar ? ` ${babiBar.UA_TOKEN}` : ''}"));
+  assert.ok(main.includes('...(ownBar ? babiBar.windowOptions(isMac) : {}),'));
 });
 test('product words: another product\'s name in every wrapper string, Z\'s own untouched (L2)', () => {
   const i18n = require('../src/i18n.js');

@@ -18,5 +18,6 @@
   "notesDir": "notes",
   "setup": true,
   "zidIssuer": "id.orvalen.me",
-  "boot": "boot.html"
+  "boot": "boot.html",
+  "bar": "system"
 }
