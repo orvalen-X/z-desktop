@@ -3087,6 +3087,8 @@ test('Babi opening (O 27.12 video): window, start screen and bar open in Babi\'s
   assert.ok(m.includes("zView.webContents.loadFile(BOOT_FILE, !FULL && windowGround() === babiBar.COLORS.day ? { hash: 'day' } : {});"));
   const bb = readFileSyncSafe('src/boot-babi.html');
   assert.ok(bb.includes('<div id="day">') && bb.includes('#day:target { background: #ecebe8; }'));
+  // the B fills with Z's orange liquid while Babi starts (O 27.12), CSS only, still calm with reduced motion
+  assert.ok(bb.includes('<div class="liquid"></div>') && bb.includes('linear-gradient(#ffb36b, #ff780b 35%, #c94b00 85%)') && bb.includes('.liquid::before, .liquid::after { animation: none;'));
   // the update screen found at start opens in the same ground (Closure-old MUST r1)
   const up = readFileSyncSafe('src/update.html');
   assert.ok(up.includes(":root.babi .sky { background: #1c1b1a; }") && up.includes(":root.babi.light .sky { background: #ecebe8; }") && up.includes("root.classList.add('babi');"));
