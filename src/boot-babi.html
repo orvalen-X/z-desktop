@@ -35,7 +35,7 @@
     background: rgba(255, 255, 255, 0.24);
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='none' stroke='black' stroke-width='1.2' stroke-linejoin='round' d='M61.7 85.1C65.1 84.2 67.6 82.7 70.2 80.2C74.1 76.2 76.2 71.2 76.4 64.9C76.6 61.1 76.2 58.8 74.9 56.2C73.9 54.2 71.1 51.2 69.2 50.0C68.4 49.6 67.8 49.1 67.8 49.0C67.8 48.9 68.3 48.7 68.9 48.5C71.7 47.6 74.9 44.6 76.3 41.6C77.9 38.4 78.4 33.2 77.5 29.8C76.1 24.6 72.0 20.8 65.9 19.3C63.9 18.8 31.2 14.0 31.1 14.2C31.1 14.3 29.0 29.1 26.5 47.1C23.9 65.1 21.8 80.2 21.8 80.6L21.6 81.3L37.3 83.5C46.0 84.6 53.4 85.7 53.9 85.7C55.5 86.0 59.6 85.6 61.7 85.1ZM45.4 71.9C40.4 71.2 36.2 70.5 36.1 70.4C36.0 70.2 38.2 53.6 38.4 53.4C38.4 53.3 42.8 53.9 48.1 54.7C57.1 56.0 57.9 56.1 59.6 57.0C62.7 58.5 63.8 60.6 63.8 64.3C63.8 68.0 62.3 70.7 59.6 72.1C56.9 73.4 55.7 73.4 45.4 71.9ZM57.8 44.1C55.1 43.8 40.3 41.7 40.2 41.5C40.1 41.4 41.7 28.4 41.9 28.4C42.2 28.3 60.6 31.1 61.1 31.3C64.1 32.5 65.5 35.4 64.7 39.0C64.0 42.5 61.3 44.4 57.8 44.1Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
   }
-  .fill {
+  .fill, .liquid {
     position: absolute;
     left: 50%;
     top: var(--cy);
@@ -45,6 +45,26 @@
     background: rgba(255, 255, 255, 0.06);
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill-rule='evenodd' d='M61.7 85.1C65.1 84.2 67.6 82.7 70.2 80.2C74.1 76.2 76.2 71.2 76.4 64.9C76.6 61.1 76.2 58.8 74.9 56.2C73.9 54.2 71.1 51.2 69.2 50.0C68.4 49.6 67.8 49.1 67.8 49.0C67.8 48.9 68.3 48.7 68.9 48.5C71.7 47.6 74.9 44.6 76.3 41.6C77.9 38.4 78.4 33.2 77.5 29.8C76.1 24.6 72.0 20.8 65.9 19.3C63.9 18.8 31.2 14.0 31.1 14.2C31.1 14.3 29.0 29.1 26.5 47.1C23.9 65.1 21.8 80.2 21.8 80.6L21.6 81.3L37.3 83.5C46.0 84.6 53.4 85.7 53.9 85.7C55.5 86.0 59.6 85.6 61.7 85.1ZM45.4 71.9C40.4 71.2 36.2 70.5 36.1 70.4C36.0 70.2 38.2 53.6 38.4 53.4C38.4 53.3 42.8 53.9 48.1 54.7C57.1 56.0 57.9 56.1 59.6 57.0C62.7 58.5 63.8 60.6 63.8 64.3C63.8 68.0 62.3 70.7 59.6 72.1C56.9 73.4 55.7 73.4 45.4 71.9ZM57.8 44.1C55.1 43.8 40.3 41.7 40.2 41.5C40.1 41.4 41.7 28.4 41.9 28.4C42.2 28.3 60.6 31.1 61.1 31.3C64.1 32.5 65.5 35.4 64.7 39.0C64.0 42.5 61.3 44.4 57.8 44.1Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
   }
+  /* The orange liquid inside the B while Babi starts (O 27.12: "not filled with the orange liquid like the update
+     screen?"): the same waves and colours as Z's tide boot screen and the update screen. This page has no script and
+     no real progress, so the level rises on its own and slows near the top (never full); Babi's page replaces it. */
+  .liquid { background: none; overflow: hidden; }
+  .liquid::before, .liquid::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 200%;
+    height: 120%;
+    clip-path: polygon(0% 5%, 1.25% 4.23%, 2.5% 3.53%, 3.75% 2.98%, 5% 2.62%, 6.25% 2.50%, 7.5% 2.62%, 8.75% 2.98%, 10% 3.53%, 11.25% 4.23%, 12.5% 5%, 13.75% 5.77%, 15% 6.47%, 16.25% 7.02%, 17.5% 7.38%, 18.75% 7.50%, 20% 7.38%, 21.25% 7.02%, 22.5% 6.47%, 23.75% 5.77%, 25% 5%, 26.25% 4.23%, 27.5% 3.53%, 28.75% 2.98%, 30% 2.62%, 31.25% 2.50%, 32.5% 2.62%, 33.75% 2.98%, 35% 3.53%, 36.25% 4.23%, 37.5% 5%, 38.75% 5.77%, 40% 6.47%, 41.25% 7.02%, 42.5% 7.38%, 43.75% 7.50%, 45% 7.38%, 46.25% 7.02%, 47.5% 6.47%, 48.75% 5.77%, 50% 5%, 51.25% 4.23%, 52.5% 3.53%, 53.75% 2.98%, 55% 2.62%, 56.25% 2.50%, 57.5% 2.62%, 58.75% 2.98%, 60% 3.53%, 61.25% 4.23%, 62.5% 5%, 63.75% 5.77%, 65% 6.47%, 66.25% 7.02%, 67.5% 7.38%, 68.75% 7.50%, 70% 7.38%, 71.25% 7.02%, 72.5% 6.47%, 73.75% 5.77%, 75% 5%, 76.25% 4.23%, 77.5% 3.53%, 78.75% 2.98%, 80% 2.62%, 81.25% 2.50%, 82.5% 2.62%, 83.75% 2.98%, 85% 3.53%, 86.25% 4.23%, 87.5% 5%, 88.75% 5.77%, 90% 6.47%, 91.25% 7.02%, 92.5% 7.38%, 93.75% 7.50%, 95% 7.38%, 96.25% 7.02%, 97.5% 6.47%, 98.75% 5.77%, 100% 5%, 100% 100%, 0 100%);
+    animation: wave 3.2s linear infinite, rise 9s cubic-bezier(.15, .7, .25, 1) forwards;
+  }
+  .liquid::before { top: -3%; background: #ff9a3d; opacity: .45; animation-duration: 5.1s, 9s; animation-direction: reverse, normal; }
+  .liquid::after { background: linear-gradient(#ffb36b, #ff780b 35%, #c94b00 85%); }
+  /* kept: the orange values and the wave (period, height) follow update.html's liquid (#wf/#wb); this page has no
+     tokens (no script, CSP default-src 'none'). The back wave rides 3% above the front, as there (level - 3 vs - 1.5). */
+  @keyframes wave { to { transform: translateX(-50%); } }
+  @keyframes rise { from { translate: 0 86%; } to { translate: 0 14%; } }
   /* Babi's day (O 27.12 video: a dark start screen before a day Babi): main.js opens this page at #day when Babi's
      kept day or night is day (windowGround); no script, so the page reads it with :target */
   #day { position: absolute; inset: 0; }
@@ -53,13 +73,14 @@
   #day:target .fill { background: rgba(0, 0, 0, 0.05); }
   #day:target .glow { background: radial-gradient(closest-side, rgba(255, 120, 11, 0.12), transparent 70%); }
   @keyframes glow { 50% { opacity: 0.6; } }
-  @media (prefers-reduced-motion: reduce) { .glow { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .glow { animation: none; } .liquid::before, .liquid::after { animation: none; translate: 0 50%; } }
 </style>
 </head>
 <body>
 <div id="day">
 <div class="glow"></div>
 <div class="fill"></div>
+<div class="liquid"></div>
 <div class="mark"></div>
 </div>
 </body>
