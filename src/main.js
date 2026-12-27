@@ -720,7 +720,8 @@ function showUpdateScreen(v, rel, auto) {
       mark: product.id,
       lang: lang(),
       dir: s.dir,
-      dark: nativeTheme.shouldUseDarkColors ? '1' : '0',
+      // Babi: its own kept day or night (windowGround), the same as its start screen; Z: the system's
+      dark: (FULL ? nativeTheme.shouldUseDarkColors : windowGround() === babiBar.COLORS.night) ? '1' : '0',
       name: releaseTitle(same ? rel.name : null, v),
       from: app.getVersion(),
       to: v,
@@ -1777,6 +1778,8 @@ function createWindow() {
       onNight: (night) => {
         prefs.barNight = night;
         savePrefs();
+        // a day/night switch during the run: the window's ground follows at once (Closure-old SHOULD r1)
+        if (zView && !zView.webContents.isDestroyed()) zView.setBackgroundColor(windowGround());
       },
       menu: {
         labels: () => {

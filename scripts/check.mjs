@@ -3087,6 +3087,11 @@ test('Babi opening (O 27.12 video): window, start screen and bar open in Babi\'s
   assert.ok(m.includes("zView.webContents.loadFile(BOOT_FILE, !FULL && windowGround() === babiBar.COLORS.day ? { hash: 'day' } : {});"));
   const bb = readFileSyncSafe('src/boot-babi.html');
   assert.ok(bb.includes('<div id="day">') && bb.includes('#day:target { background: #ecebe8; }'));
+  // the update screen found at start opens in the same ground (Closure-old MUST r1)
+  const up = readFileSyncSafe('src/update.html');
+  assert.ok(up.includes(":root.babi .sky { background: #1c1b1a; }") && up.includes(":root.babi.light .sky { background: #ecebe8; }") && up.includes("root.classList.add('babi');"));
+  assert.ok(m.includes("dark: (FULL ? nativeTheme.shouldUseDarkColors : windowGround() === babiBar.COLORS.night) ? '1' : '0',"));
+  assert.ok(m.includes('if (zView && !zView.webContents.isDestroyed()) zView.setBackgroundColor(windowGround());'));
 });
 test('Babi 0.1.1 test (O 23.12 "Z ?"): the update screens show the product\'s mark; Z\'s stay as they were', () => {
   const m = readFileSyncSafe('src/main.js');
