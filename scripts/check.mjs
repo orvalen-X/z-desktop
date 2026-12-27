@@ -3071,7 +3071,7 @@ test('Babi 0.1.0 test (O 23.12): the in-page Z ID finish stays in Babi\'s window
 test('Babi 0.1.0 test (O 23.12): Babi\'s start screen shows its B, never the Z; Babi Setup fills the B in Z\'s orange', () => {
   const zb = readFileSyncSafe('src/boot.html');
   const bb = readFileSyncSafe('src/boot-babi.html');
-  assert.ok(zb.includes("points='14,14 86,14") && !bb.includes('polygon') && bb.includes("fill-rule='evenodd' d='M61.7 85.1"));
+  assert.ok(zb.includes("points='14,14 86,14") && !bb.includes("points='14,14") /* Z's mark; the liquid's wave is a clip-path polygon */ && bb.includes("fill-rule='evenodd' d='M61.7 85.1"));
   assert.ok(bb.includes("default-src 'none'") && !/<script/i.test(bb), 'a picture only, as boot.html');
   assert.ok(readFileSyncSafe('src/main.js').includes('const BOOT_FILE = path.join(__dirname, product.boot);'));
   const ui = readFileSyncSafe('installer/ui/index.html');
