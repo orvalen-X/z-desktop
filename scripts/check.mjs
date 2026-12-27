@@ -2712,11 +2712,42 @@ test('Babi bar (L5): Babi\'s own bar, Z never; its page asks only with its own w
   for (const w of bb.ACTIONS) assert.equal(bb.barAction(`${u}?do=${w}`, file), w);
   for (const bad of [`${u}?do=quit`, `${u}?do=`, `${u}`, `${pathToFileURL(path.resolve('src/titlebar.html')).href}?do=close`, 'https://babi.chat/?do=close', 'nonsense'])
     assert.equal(bb.barAction(bad, file), null, bad);
-  // night or day from the page's theme colour, else the system's
-  assert.equal(bb.nightOf('#1c1b1a', false), true);
-  assert.equal(bb.nightOf('#ecebe8', true), false);
-  assert.equal(bb.nightOf(null, true), true);
-  assert.equal(bb.nightOf('red', false), false);
+  // night or day only from the page's two bar colours (paintAppBar); anything else says nothing (O 27.12 video)
+  assert.equal(bb.barNightOf('#1c1b1a'), true);
+  assert.equal(bb.barNightOf('#ECEBE8'), false);
+  for (const other of [null, '', 'red', '#FF9F0A', '#2b2b2d', '#ffffff']) assert.equal(bb.barNightOf(other), null, String(other));
+  // the bar keeps Babi's last day or night through every load of the page: the brand colour index.html sets before
+  // Babi's code (#FF9F0A) and a new page (no colour) never turn it to the system's colour; a run starts with the
+  // night kept from the last one, and each change of the page is kept for the next
+  {
+    const { EventEmitter } = require('node:events');
+    const seen = [];
+    const kept = [];
+    class View {
+      constructor() {
+        this.webContents = Object.assign(new EventEmitter(), { loadFile() {}, isDestroyed: () => false, setWindowOpenHandler() {}, executeJavaScript: (js) => (seen.push(js), Promise.resolve()) });
+      }
+      setBackgroundColor(c) { seen.push(c); }
+      setVisible() {}
+      setBounds() {}
+    }
+    const win = Object.assign(new EventEmitter(), { isDestroyed: () => false, isMaximized: () => false, isFullScreen: () => false });
+    const page = Object.assign(new EventEmitter(), { navigationHistory: { canGoBack: () => false, canGoForward: () => false }, getURL: () => 'https://babi.chat/' });
+    const nativeTheme = Object.assign(new EventEmitter(), { shouldUseDarkColors: false });
+    bb.createBabiBar({ WebContentsView: View, Menu: {}, nativeTheme, win, page, file, isMac: false, webPreferences: {}, labels: () => ({}), isAppUrl: () => true, relayout() {}, isFullscreen: () => false, setFullscreen() {}, menu: {}, lastNight: true, onNight: (n) => kept.push(n) });
+    const color = () => seen.filter((x) => x === bb.COLORS.night || x === bb.COLORS.day).pop();
+    assert.equal(color(), bb.COLORS.night, 'the kept night, not the light system');
+    page.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false });
+    page.emit('did-change-theme-color', {}, '#FF9F0A');
+    page.emit('did-change-theme-color', {}, null);
+    page.emit('did-navigate');
+    assert.equal(color(), bb.COLORS.night, 'a load and a brand colour keep the night');
+    assert.deepEqual(kept, []);
+    page.emit('did-change-theme-color', {}, bb.COLORS.day);
+    assert.equal(color(), bb.COLORS.day);
+    page.emit('did-change-theme-color', {}, bb.COLORS.day);
+    assert.deepEqual(kept, [false], 'kept once per change');
+  }
   // the window: no system frame on Windows/Linux, the Mac keeps its lights
   assert.deepEqual(bb.windowOptions(false), { frame: false });
   assert.equal(bb.windowOptions(true).titleBarStyle, 'hidden');
@@ -3046,6 +3077,21 @@ test('Babi 0.1.0 test (O 23.12): Babi\'s start screen shows its B, never the Z; 
   const ui = readFileSyncSafe('installer/ui/index.html');
   assert.ok(!/\[data-product="babi"\][^{]*\{[^}]*(--or|background:|border-color)/.test(ui.replace(/-webkit-mask:url\([^)]*\)[^;}]*;?|mask:url\([^)]*\)[^;}]*/g, '')), 'no colour of its own: Z\'s orange');
   assert.ok(ui.includes('[data-product="babi"] .zfill{') && ui.includes('[data-product="babi"] .zedge{'), 'the B mark stays');
+});
+test('Babi opening (O 27.12 video): window, start screen and bar open in Babi\'s kept day or night; Z keeps its grey', () => {
+  const m = readFileSyncSafe('src/main.js');
+  assert.ok(m.includes("if (FULL) return '#2b2b2d';") && m.includes('return night ? babiBar.COLORS.night : babiBar.COLORS.day;'));
+  assert.ok(m.includes('backgroundColor: windowGround(),') && m.includes('zView.setBackgroundColor(windowGround());'));
+  assert.ok(m.includes("if (!FULL && p && typeof p.barNight === 'boolean') prefs.barNight = p.barNight;"));
+  assert.ok(m.includes('lastNight: prefs.barNight,') && m.includes('prefs.barNight = night;'));
+  assert.ok(m.includes("zView.webContents.loadFile(BOOT_FILE, !FULL && windowGround() === babiBar.COLORS.day ? { hash: 'day' } : {});"));
+  const bb = readFileSyncSafe('src/boot-babi.html');
+  assert.ok(bb.includes('<div id="day">') && bb.includes('#day:target { background: #ecebe8; }'));
+  // the update screen found at start opens in the same ground (Closure-old MUST r1)
+  const up = readFileSyncSafe('src/update.html');
+  assert.ok(up.includes(":root.babi .sky { background: #1c1b1a; }") && up.includes(":root.babi.light .sky { background: #ecebe8; }") && up.includes("root.classList.add('babi');"));
+  assert.ok(m.includes("dark: (FULL ? nativeTheme.shouldUseDarkColors : windowGround() === babiBar.COLORS.night) ? '1' : '0',"));
+  assert.ok(m.includes('if (zView && !zView.webContents.isDestroyed()) zView.setBackgroundColor(windowGround());'));
 });
 test('Babi 0.1.1 test (O 23.12 "Z ?"): the update screens show the product\'s mark; Z\'s stay as they were', () => {
   const m = readFileSyncSafe('src/main.js');
