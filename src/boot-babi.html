@@ -68,8 +68,11 @@
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='none'%3E%3Cpath d='M0 5Q25 0 50 5T100 5T150 5T200 5V100H0Z'/%3E%3C/svg%3E") 0 0 / 50% 100% repeat-x;
     animation: wave 3.2s linear infinite, rise 9s cubic-bezier(.15, .7, .25, 1) forwards;
   }
-  .liquid::before { background: #ff9a3d; opacity: .45; animation-duration: 5.1s, 9.6s; animation-direction: reverse, normal; }
+  .liquid::before { top: -3%; background: #ff9a3d; opacity: .45; animation-duration: 5.1s, 9s; animation-direction: reverse, normal; }
   .liquid::after { background: linear-gradient(#ffb36b, #ff780b 35%, #c94b00 85%); }
+  /* kept: the orange values and the data: masks are copied 1:1 from update.html's liquid; this page has no tokens
+     (no script, CSP default-src 'none'), and data: is the only image source it allows. The back wave rides 3% above
+     the front, as on the update screen (level - 3 vs level - 1.5). */
   @keyframes wave { to { transform: translateX(-50%); } }
   @keyframes rise { from { translate: 0 86%; } to { translate: 0 14%; } }
   /* Babi's day (O 27.12 video: a dark start screen before a day Babi): main.js opens this page at #day when Babi's
