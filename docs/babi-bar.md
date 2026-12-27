@@ -23,8 +23,10 @@ shows the bar while the flag is off. Z is always `"system"` (its window is full 
 
 1. The user agent ends with `BabiBar/1` → leave the top 40 px free (nothing of the page under the bar) and paint
    that strip in the bar's colour: night `#1c1b1a`, day `#ecebe8`.
-2. Set `<meta name="theme-color">` to the same colour, and change it when day/night changes. The bar follows it
-   (dark colour = night); without it the bar follows the system.
+2. Set `<meta name="theme-color">` to the same colour, and change it when day/night changes. The bar follows only
+   these two colours; any other theme colour (a brand colour before the page's code runs, none during a load) leaves
+   the bar as it was. The app keeps the last one (`barNight` in its preferences file), so the window, the start
+   screen and the bar open in it next time; before the page ever said one, the bar follows the system (O 27.12).
 3. The sidebar button: `window.addEventListener('babi-app-bar', (e) => e.detail.do === 'sidebar' && toggleSidebar())`.
    Only babi.chat's own pages hear it.
 4. Back/forward are the window's own history; the menu (reload, full screen, check for updates, quit) is the app's.

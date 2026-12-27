@@ -1,0 +1,34 @@
+{
+  "en": [
+    "Babi opens smoothly in its own day or night colours: no white flash and no light title bar while it loads"
+  ],
+  "he": [
+    "Babi נפתחת חלק בצבעי היום או הלילה שלה: בלי הבזק לבן ובלי שורת כותרת בהירה בזמן הטעינה"
+  ],
+  "es": [
+    "Babi se abre con suavidad en sus propios colores de día o de noche: sin destellos blancos ni barra de título clara mientras carga"
+  ],
+  "ar": [
+    "يفتح Babi بسلاسة بألوانه الخاصة في النهار أو الليل: بلا وميض أبيض ولا شريط عنوان فاتح أثناء التحميل"
+  ],
+  "ru": [
+    "Babi открывается плавно в своих дневных или ночных цветах: без белой вспышки и без светлой строки заголовка во время загрузки"
+  ],
+  "fixes": {
+    "en": [
+      "The window and the start screen open in Babi's colours instead of grey"
+    ],
+    "he": [
+      "החלון ומסך הפתיחה נפתחים בצבעים של Babi במקום באפור"
+    ],
+    "es": [
+      "La ventana y la pantalla de inicio se abren con los colores de Babi en lugar de gris"
+    ],
+    "ar": [
+      "تفتح النافذة وشاشة البدء بألوان Babi بدلاً من الرمادي"
+    ],
+    "ru": [
+      "Окно и экран запуска открываются в цветах Babi, а не в сером"
+    ]
+  }
+}

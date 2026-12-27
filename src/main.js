@@ -86,7 +86,7 @@ let barView = null;
 let ownBarCtl = null;
 let offline = false;
 let retryTimer = null;
-let prefs = { lang: null, perms: {}, updSkipped: null, mainDisplay: null, span: false, winKeys: true, lastRun: null };
+let prefs = { lang: null, perms: {}, updSkipped: null, mainDisplay: null, span: false, winKeys: true, lastRun: null, barNight: null };
 let prefsHad = false; // the preferences file was there before this start (Z ran here before)
 const RESET_ARG = '--reset-permissions';
 const UPDATE_ARG = '--check-updates';
@@ -117,6 +117,9 @@ function loadPrefs() {
     if (p && typeof p.lastRun === 'string' && p.lastRun.length <= 20) prefs.lastRun = p.lastRun;
     // a normal window's place (windowMemory.js); only that exact shape is taken
     if (!FULL && p && readKept(p.win)) prefs.win = readKept(p.win);
+    // Babi's own day or night as its page said it last run (babiBar.js): the window, the start screen and the bar open
+    // in it (O 27.12 video: grey window, dark start screen, white page, light bar before Babi's colour)
+    if (!FULL && p && typeof p.barNight === 'boolean') prefs.barNight = p.barNight;
     prefsHad = true;
   } catch {
     /* first run */
@@ -128,6 +131,14 @@ function savePrefs() {
   } catch {
     /* read-only disk: not important */
   }
+}
+
+// A normal window's ground before its page paints: Babi's own day or night as kept (prefs.barNight), else the
+// system's, in the colours of Babi's bar, which babi.chat also paints under it (babiBar COLORS). Z keeps its grey.
+function windowGround() {
+  if (FULL) return '#2b2b2d';
+  const night = typeof prefs.barNight === 'boolean' ? prefs.barNight : nativeTheme.shouldUseDarkColors;
+  return night ? babiBar.COLORS.night : babiBar.COLORS.day;
 }
 function lang() {
   return i18n.pickLang(prefs.lang, app.getPreferredSystemLanguages());
@@ -687,7 +698,8 @@ async function startZ() {
     return;
   }
   // The Z logo of the boot screen while the check runs (a few hundred milliseconds, at most a few seconds).
-  zView.webContents.loadFile(BOOT_FILE);
+  // a normal window's start screen in Babi's own day (#day, boot-babi.html; no script there) or night
+  zView.webContents.loadFile(BOOT_FILE, !FULL && windowGround() === babiBar.COLORS.day ? { hash: 'day' } : {});
   // Both answers within LAUNCH_CHECK_MS: a slow or half-open network never holds Z's start (no title/notes then).
   const [found, rel] = await Promise.all([updates.launchCheck(), withTimeout(fetchLatestRelease().catch(() => null), LAUNCH_CHECK_MS)]);
   if (!zView || zView.webContents.isDestroyed()) return;
@@ -1666,7 +1678,7 @@ function normalWindowOptions() {
     show: false,
     fullscreenable: true,
     autoHideMenuBar: true,
-    backgroundColor: '#2b2b2d',
+    backgroundColor: windowGround(),
     title: TITLE,
     icon: ICON,
     // Babi's own title bar (L5): no system frame (a Mac keeps its three lights)
@@ -1761,6 +1773,11 @@ function createWindow() {
       isFullscreen,
       setFullscreen,
       relayout: () => layout(),
+      lastNight: prefs.barNight,
+      onNight: (night) => {
+        prefs.barNight = night;
+        savePrefs();
+      },
       menu: {
         labels: () => {
           const s = t();
@@ -1774,7 +1791,7 @@ function createWindow() {
     });
     barView = ownBarCtl.view;
   }
-  zView.setBackgroundColor('#2b2b2d');
+  zView.setBackgroundColor(windowGround());
   zView.webContents.setUserAgent(userAgent());
   // under Z Setup's screen (topmost, covering it) Windows may count Z as hidden and stop its frames: Z draws anyway
   // until it said its first frame is drawn (tellSetupWhenPainted, Closure-old S2 on 0.4.23)
