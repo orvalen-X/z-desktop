@@ -1,0 +1,34 @@
+{
+  "en": [
+    "The first button on the top bar opens and closes the apps list"
+  ],
+  "he": [
+    "הכפתור הראשון בפס העליון פותח וסוגר את רשימת האפליקציות"
+  ],
+  "es": [
+    "El primer botón de la barra superior abre y cierra la lista de aplicaciones"
+  ],
+  "ar": [
+    "الزر الأول في الشريط العلوي يفتح قائمة التطبيقات ويغلقها"
+  ],
+  "ru": [
+    "Первая кнопка на верхней панели открывает и закрывает список приложений"
+  ],
+  "fixes": {
+    "en": [
+      "The app menu (reload, updates, quit) opens with a right-click on the top bar's buttons"
+    ],
+    "he": [
+      "תפריט האפליקציה (רענון, עדכונים, יציאה) נפתח בלחיצה ימנית על כפתורי הפס העליון"
+    ],
+    "es": [
+      "El menú de la app (recargar, actualizar, salir) se abre con clic derecho en los botones de la barra superior"
+    ],
+    "ar": [
+      "قائمة التطبيق (إعادة التحميل، التحديثات، الخروج) تُفتح بالنقر الأيمن على أزرار الشريط العلوي"
+    ],
+    "ru": [
+      "Меню приложения (перезагрузка, обновления, выход) открывается правым щелчком по кнопкам верхней панели"
+    ]
+  }
+}
