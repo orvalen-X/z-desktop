@@ -1,0 +1,34 @@
+{
+  "en": [
+    "While Babi starts, its B fills with orange liquid"
+  ],
+  "he": [
+    "בזמן ש-Babi עולה, ה-B שלה מתמלא בנוזל כתום"
+  ],
+  "es": [
+    "Mientras Babi se inicia, su B se llena de líquido naranja"
+  ],
+  "ar": [
+    "أثناء بدء تشغيل Babi، يمتلئ حرف B بسائل برتقالي"
+  ],
+  "ru": [
+    "Пока Babi запускается, её B наполняется оранжевой жидкостью"
+  ],
+  "fixes": {
+    "en": [
+      "The start screen no longer looks frozen during the update check"
+    ],
+    "he": [
+      "מסך הפתיחה כבר לא נראה תקוע בזמן בדיקת העדכון"
+    ],
+    "es": [
+      "La pantalla de inicio ya no parece congelada durante la búsqueda de actualizaciones"
+    ],
+    "ar": [
+      "لم تعد شاشة البدء تبدو متجمدة أثناء التحقق من التحديثات"
+    ],
+    "ru": [
+      "Экран запуска больше не выглядит зависшим во время проверки обновлений"
+    ]
+  }
+}

@@ -32,14 +32,14 @@ function barAction(url, file) {
   }
 }
 
-// Night or day from the page's theme colour (<meta name="theme-color">): a dark colour is night. No colour (or one we
-// cannot read): the system's choice.
-function nightOf(color, systemDark) {
-  const m = typeof color === 'string' ? /^#([0-9a-f]{6})$/i.exec(color.trim()) : null;
-  if (!m) return !!systemDark;
-  const n = parseInt(m[1], 16);
-  const lum = 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255);
-  return lum < 128;
+// Night or day from a colour the page's bar contract sets (babi.chat paintAppBar: exactly COLORS.night or COLORS.day),
+// else null. Any other theme colour (a site's brand colour in index.html before Babi's code runs, Z's boot colour) says
+// nothing about Babi's day or night (O 27.12 video: the bar turned light during every load).
+function barNightOf(color) {
+  const c = typeof color === 'string' ? color.trim().toLowerCase() : '';
+  if (c === COLORS.night) return true;
+  if (c === COLORS.day) return false;
+  return null;
 }
 
 // The words on the bar's buttons (tooltips and screen readers), from the app's strings.
@@ -64,13 +64,16 @@ function windowOptions(isMac) {
 }
 
 // deps: { WebContentsView, Menu, nativeTheme, win, page (the window's own webContents), file, isMac, webPreferences,
-//   labels(), isAppUrl, menu: { reload, fullscreen, checkUpdates, quit, labels() }, isFullscreen, setFullscreen }
+//   labels(), isAppUrl, menu: { reload, fullscreen, checkUpdates, quit, labels() }, isFullscreen, setFullscreen,
+//   lastNight (the night or day the page said last run, or null), onNight(night) (keeps it for the next run) }
 function createBabiBar(deps) {
   const { WebContentsView, Menu, nativeTheme, win, page, file, isMac } = deps;
   const view = new WebContentsView({ webPreferences: deps.webPreferences });
-  let pageColor = null;
+  // Babi's own day or night as the page last said it (barNightOf); it stays through every load of the page, so the bar
+  // never falls back to the system's colour between one page and the next. Unknown (the very first run): the system's.
+  let pageNight = typeof deps.lastNight === 'boolean' ? deps.lastNight : null;
   let htmlFull = false;
-  const night = () => nightOf(pageColor, nativeTheme.shouldUseDarkColors);
+  const night = () => (pageNight === null ? !!nativeTheme.shouldUseDarkColors : pageNight);
   const alive = () => win && !win.isDestroyed() && !view.webContents.isDestroyed();
 
   view.setBackgroundColor(night() ? COLORS.night : COLORS.day);
@@ -142,11 +145,11 @@ function createBabiBar(deps) {
   for (const ev of ['maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen', 'restore']) win.on(ev, sync);
   page.on('did-navigate', sync);
   page.on('did-navigate-in-page', sync);
-  page.on('did-start-navigation', (d) => {
-    if (d && d.isMainFrame && !d.isSameDocument) pageColor = null;
-  });
   page.on('did-change-theme-color', (event, color) => {
-    pageColor = color;
+    const n = barNightOf(color);
+    if (n === null || n === pageNight) return;
+    pageNight = n;
+    if (typeof deps.onNight === 'function') deps.onNight(n);
     sync();
   });
   // a video (or anything) the page puts in full screen covers the whole window, the bar too
@@ -174,4 +177,4 @@ function createBabiBar(deps) {
   };
 }
 
-module.exports = { createBabiBar, barAction, nightOf, barLabels, windowOptions, BAR_HEIGHT, ACTIONS, UA_TOKEN, PAGE_EVENT, COLORS };
+module.exports = { createBabiBar, barAction, barNightOf, barLabels, windowOptions, BAR_HEIGHT, ACTIONS, UA_TOKEN, PAGE_EVENT, COLORS };

@@ -15,7 +15,7 @@ shows the bar while the flag is off. Z is always `"system"` (its window is full 
 - The page stays the window's own page (Babi 0.1.1: the system sizes it with the window, nothing jumps on maximize).
 - The bar is a small local view (`src/babibar.html`, no preload, nothing from the network) over the page's top 40 px.
   A button asks by opening its own page with `?do=<word>`; every navigation there is refused, and only these words act
-  (`src/babiBar.js` `barAction`): menu, sidebar, back, forward, minimize, maximize, close.
+  (`src/babiBar.js` `barAction`): apps, menu, sidebar, back, forward, minimize, maximize, close.
 - The whole bar moves the window (`-webkit-app-region: drag`); double-click maximizes, dragging to a screen edge and
   Win+arrows snap. Lost: only the Windows 11 snap flyout on hovering maximize.
 
@@ -23,8 +23,10 @@ shows the bar while the flag is off. Z is always `"system"` (its window is full 
 
 1. The user agent ends with `BabiBar/1` → leave the top 40 px free (nothing of the page under the bar) and paint
    that strip in the bar's colour: night `#1c1b1a`, day `#ecebe8`.
-2. Set `<meta name="theme-color">` to the same colour, and change it when day/night changes. The bar follows it
-   (dark colour = night); without it the bar follows the system.
+2. Set `<meta name="theme-color">` to the same colour, and change it when day/night changes. The bar follows only
+   these two colours; any other theme colour (a brand colour before the page's code runs, none during a load) leaves
+   the bar as it was. The app keeps the last one (`barNight` in its preferences file), so the window, the start
+   screen and the bar open in it next time; before the page ever said one, the bar follows the system (O 27.12).
 3. The sidebar and corner buttons: `window.addEventListener('babi-app-bar', (e) => ...)` with `e.detail.do` =
    `'sidebar'` (open/close the sidebar) or `'apps'` (the corner button opens and closes the apps list, O 28.12).
    Only babi.chat's own pages hear them; away from babi.chat the corner button shows the app's menu.
