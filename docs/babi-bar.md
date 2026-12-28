@@ -15,7 +15,7 @@ shows the bar while the flag is off. Z is always `"system"` (its window is full 
 - The page stays the window's own page (Babi 0.1.1: the system sizes it with the window, nothing jumps on maximize).
 - The bar is a small local view (`src/babibar.html`, no preload, nothing from the network) over the page's top 40 px.
   A button asks by opening its own page with `?do=<word>`; every navigation there is refused, and only these words act
-  (`src/babiBar.js` `barAction`): menu, sidebar, back, forward, minimize, maximize, close.
+  (`src/babiBar.js` `barAction`): apps, menu, sidebar, back, forward, minimize, maximize, close.
 - The whole bar moves the window (`-webkit-app-region: drag`); double-click maximizes, dragging to a screen edge and
   Win+arrows snap. Lost: only the Windows 11 snap flyout on hovering maximize.
 
@@ -27,9 +27,11 @@ shows the bar while the flag is off. Z is always `"system"` (its window is full 
    these two colours; any other theme colour (a brand colour before the page's code runs, none during a load) leaves
    the bar as it was. The app keeps the last one (`barNight` in its preferences file), so the window, the start
    screen and the bar open in it next time; before the page ever said one, the bar follows the system (O 27.12).
-3. The sidebar button: `window.addEventListener('babi-app-bar', (e) => e.detail.do === 'sidebar' && toggleSidebar())`.
-   Only babi.chat's own pages hear it.
-4. Back/forward are the window's own history; the menu (reload, full screen, check for updates, quit) is the app's.
+3. The sidebar and corner buttons: `window.addEventListener('babi-app-bar', (e) => ...)` with `e.detail.do` =
+   `'sidebar'` (open/close the sidebar) or `'apps'` (the corner button opens and closes the apps list, O 28.12).
+   Only babi.chat's own pages hear them; away from babi.chat the corner button shows the app's menu.
+4. Back/forward are the window's own history; the menu (reload, full screen, check for updates, quit) is the app's,
+   on a right-click on the bar's buttons (since O 28.12; before, it was the corner button).
 
 ## Order
 
