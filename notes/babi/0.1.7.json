@@ -1,34 +1,34 @@
 {
   "en": [
-    "The apps button fills the whole top-left corner and turns orange under the mouse, like close"
+    "The apps button is bigger and turns orange under the mouse, like close"
   ],
   "he": [
-    "כפתור האפליקציות ממלא את כל הפינה השמאלית העליונה ונצבע כתום במעבר העכבר, כמו כפתור הסגירה"
+    "כפתור האפליקציות גדול יותר ונצבע כתום במעבר העכבר, כמו כפתור הסגירה"
   ],
   "es": [
-    "El botón de aplicaciones ocupa toda la esquina superior izquierda y se vuelve naranja al pasar el ratón, como cerrar"
+    "El botón de aplicaciones es más grande y se vuelve naranja al pasar el ratón, como cerrar"
   ],
   "ar": [
-    "زر التطبيقات يملأ الزاوية العلوية اليسرى بالكامل ويصبح برتقاليًا عند مرور الماوس، مثل زر الإغلاق"
+    "زر التطبيقات أكبر ويصبح برتقاليًا عند مرور الماوس، مثل زر الإغلاق"
   ],
   "ru": [
-    "Кнопка приложений занимает весь левый верхний угол и становится оранжевой под мышью, как кнопка закрытия"
+    "Кнопка приложений стала больше и становится оранжевой под мышью, как кнопка закрытия"
   ],
   "fixes": {
     "en": [
-      "The apps button is easier to hit: the whole corner is clickable"
+      "The apps button is easier to hit"
     ],
     "he": [
-      "קל יותר ללחוץ על כפתור האפליקציות: כל הפינה לחיצה"
+      "קל יותר ללחוץ על כפתור האפליקציות"
     ],
     "es": [
-      "El botón de aplicaciones es más fácil de pulsar: toda la esquina es clicable"
+      "El botón de aplicaciones es más fácil de pulsar"
     ],
     "ar": [
-      "أصبح الضغط على زر التطبيقات أسهل: الزاوية كلها قابلة للنقر"
+      "أصبح الضغط على زر التطبيقات أسهل"
     ],
     "ru": [
-      "По кнопке приложений легче попасть: нажимается весь угол"
+      "По кнопке приложений легче попасть"
     ]
   }
 }
