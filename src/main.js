@@ -23,6 +23,7 @@ const { createNavigationGuard, isPageFile, noticeAction, updatedAction } = requi
 const { justUpdated, updatedNotes, updatedName } = require('./updated');
 const { createHandOver, tellBack } = require('./handover');
 const { waitForSetup, tellBooted } = require('./setuphold');
+const { createBootHold } = require('./bootHold');
 const { createWinKeys, isLeaveFullscreen } = require('./winKeys');
 const { createErrorLog } = require('./errorLog');
 const { createScreenPick, pickAction } = require('./screenPick');
@@ -709,8 +710,9 @@ async function startZ() {
     return;
   }
   // The Z logo of the boot screen while the check runs (a few hundred milliseconds, at most a few seconds).
-  // a normal window's start screen in Babi's own day (#day, boot-babi.html; no script there) or night
-  zView.webContents.loadFile(BOOT_FILE, !FULL && windowGround() === babiBar.COLORS.day ? { hash: 'day' } : {});
+  // A normal window (Babi) already shows its start screen in a view of its own over the page, until the page is drawn
+  // (bootHold.js, O 28.12): the page stays free to load under it.
+  if (FULL) zView.webContents.loadFile(BOOT_FILE);
   // Both answers within LAUNCH_CHECK_MS: a slow or half-open network never holds Z's start (no title/notes then).
   const [found, rel] = await Promise.all([updates.launchCheck(), withTimeout(fetchLatestRelease().catch(() => null), LAUNCH_CHECK_MS)]);
   if (!zView || zView.webContents.isDestroyed()) return;
@@ -1822,7 +1824,6 @@ function createWindow() {
   // under Z Setup's screen (topmost, covering it) Windows may count Z as hidden and stop its frames: Z draws anyway
   // until it said its first frame is drawn (tellSetupWhenPainted, Closure-old S2 on 0.4.23)
   if (paintForSetup) zView.webContents.setBackgroundThrottling(false);
-  paintedFromMain(zView.webContents);
   // Extend: a window Z prepared for a display is locked down and covers that display.
   zView.webContents.on('did-create-window', (child, details) => {
     const id = surfaces && surfaces.displayOfOpening(details && details.frameName);
@@ -1860,6 +1861,23 @@ function createWindow() {
   if (barView) win.contentView.addChildView(barView);
   if (spanning) spanBootStart();
   layout();
+  // A normal window (Babi, O 28.12 "keep the B"): its start screen stays over the page until the page has drawn itself,
+  // in Babi's own day (#day, boot-babi.html) or night. It is also the first frame Babi Setup waits for after an update.
+  const hold = FULL
+    ? null
+    : createBootHold({
+        WebContentsView,
+        win,
+        page: zView.webContents,
+        below: barView,
+        file: BOOT_FILE,
+        hash: windowGround() === babiBar.COLORS.day ? 'day' : '',
+        ground: windowGround(),
+        webPreferences: secureWebPreferences(false),
+        isReadyColor: (c) => babiBar.barNightOf(c) !== null,
+        log: (...a) => console.warn('[z-desktop]', ...a),
+      });
+  if (hold) paintedFromMain(hold.view.webContents);
 
   // Show once Z has something to paint (or after a moment, so a slow network never hides the window).
   let shown = false;
@@ -1878,6 +1896,8 @@ function createWindow() {
   };
   zView.webContents.once('dom-ready', show);
   zView.webContents.once('did-fail-load', show);
+  // Babi: the window shows with its start screen drawn (the page under it may still be blank)
+  if (hold) hold.view.webContents.once('did-finish-load', show);
   setTimeout(show, 3000);
 
   win.on('resize', layout);

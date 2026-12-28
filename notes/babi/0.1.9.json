@@ -1,0 +1,34 @@
+{
+  "en": [
+    "Babi's start screen stays until the chat is ready: no more empty window while Babi opens"
+  ],
+  "he": [
+    "מסך הפתיחה של Babi נשאר עד שהצ'אט מוכן: אין יותר חלון ריק בזמן ש-Babi נפתחת"
+  ],
+  "es": [
+    "La pantalla de inicio de Babi se queda hasta que el chat está listo: ya no hay ventana vacía al abrir Babi"
+  ],
+  "ar": [
+    "تبقى شاشة بدء Babi حتى تصبح الدردشة جاهزة: لا نافذة فارغة بعد الآن أثناء فتح Babi"
+  ],
+  "ru": [
+    "Экран запуска Babi остаётся, пока чат не готов: больше нет пустого окна при открытии Babi"
+  ],
+  "fixes": {
+    "en": [
+      "The install screen of an update no longer moves the B a little when it takes over"
+    ],
+    "he": [
+      "מסך ההתקנה של עדכון כבר לא מזיז מעט את ה-B כשהוא נכנס"
+    ],
+    "es": [
+      "La pantalla de instalación de una actualización ya no mueve un poco la B al aparecer"
+    ],
+    "ar": [
+      "لم تعد شاشة تثبيت التحديث تحرّك حرف B قليلًا عند ظهورها"
+    ],
+    "ru": [
+      "Экран установки обновления больше не сдвигает букву B при появлении"
+    ]
+  }
+}

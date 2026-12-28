@@ -2383,7 +2383,7 @@ test("Babi's update (O 28.12): the same hand-over with Babi Setup, in Babi's own
   // no preload in Babi: its view's first finished page (its start screen) tells Babi Setup, from the main process
   assert.ok(/function tellSetupWhenPainted\(\) \{\n\s+paintForSetup = true;\n\s+if \(!FULL\) return;/.test(main), "Babi never waits for the preload's word");
   assert.ok(/function paintedFromMain\(wc\) \{\n\s+if \(FULL \|\| !paintForSetup\) return;\n\s+wc\.once\('did-finish-load', \(\) => setTimeout\(\(\) => !wc\.isDestroyed\(\) && setupPainted\(wc\), 100\)\);/.test(main));
-  assert.ok(/setBackgroundThrottling\(false\);\n\s+paintedFromMain\(zView\.webContents\);/.test(main), 'hooked when the view is made, before its first page');
+  assert.ok(/if \(hold\) paintedFromMain\(hold\.view\.webContents\);/.test(main), "hooked on the start screen's view (Babi 0.1.9), before its first page");
   assert.ok(/function setupPainted\(wc\) \{\n\s+const tell = \(\) => \{\n\s+tellBooted\([^\n]+\n\s+paintForSetup = false;\n\s+if \(!wc\.isDestroyed\(\)\) wc\.setBackgroundThrottling\(true\);/.test(main), 'throttling back on after the word');
   // Babi carries its copy (build-setup.mjs makes it, collect-windows.mjs requires it)
   assert.ok(readFileSyncSafe('scripts/build-setup.mjs').includes("copyFileSync(out, join(root, 'build', `${p.id}setup`, `${p.name}Setup.exe`));"));
@@ -2394,6 +2394,92 @@ test("Babi's update (O 28.12): the same hand-over with Babi Setup, in Babi's own
   const ui = readFileSyncSafe('installer/ui/update.html');
   assert.ok(ui.indexOf('window.zsProduct') < ui.indexOf('<style>'), 'Babi before the first paint');
   for (const l of ['he', 'en', 'es', 'ar', 'ru']) assert.ok(new RegExp(`\\n    ${l}: \\{ open: '[^']*Babi[^']*', lateSub: '[^']*Babi`).test(ui), `Babi words in ${l}`);
+});
+test("Babi 0.1.9 (O 28.12, keep the B): the start screen stays over the page until it is drawn, then goes", async () => {
+  const { EventEmitter } = await import('node:events');
+  const { createBootHold, AFTER_LOAD_MS, MAX_MS, FADE_MS, READY_STEP_MS } = require('../src/bootHold.js');
+  const make = (mark = () => '') => {
+    const q = [];
+    const timers = { setTimeout: (f, ms) => { const t = { f, ms, on: true }; q.push(t); return t; }, clearTimeout: (t) => { if (t) t.on = false; } };
+    const run = (ms) => { for (const t of q.filter((x) => x.on && x.ms === ms)) { t.on = false; t.f(); } };
+    const kids = [];
+    const win = Object.assign(new EventEmitter(), { isDestroyed: () => false, getContentBounds: () => ({ x: 9, y: 9, width: 800, height: 600 }),
+      contentView: { children: kids, addChildView: (v, i) => (i === undefined ? kids.push(v) : kids.splice(i, 0, v)), removeChildView: (v) => kids.splice(kids.indexOf(v), 1) } });
+    const css = [];
+    let loaded = null, closed = false, bounds = null, bg = null;
+    class View { constructor() { this.webContents = { loadFile: async (f, o) => { loaded = { f, o }; }, insertCSS: async (c) => css.push(c), isDestroyed: () => closed, close: () => { closed = true; } }; }
+      setBackgroundColor(c) { bg = c; } setBounds(b) { bounds = b; } }
+    const page = Object.assign(new EventEmitter(), { url: 'https://babi.chat/', getURL() { return this.url; }, executeJavaScriptInIsolatedWorld: async (w, code) => mark(w, code) });
+    const bar = { bar: true };
+    kids.push({ page: true }, bar);
+    const hold = createBootHold({ WebContentsView: View, win, page, below: bar, file: '/x/boot-babi.html', hash: 'day', ground: '#ecebe8', webPreferences: {}, isReadyColor: (c) => /^#(1c1b1a|ecebe8)$/i.test(c), timers });
+    return { hold, win, page, kids, css, run, q, get loaded() { return loaded; }, get closed() { return closed; }, get bounds() { return bounds; }, get bg() { return bg; } };
+  };
+  const tick = () => new Promise((r) => setImmediate(r));
+  // over the page, under the bar, the whole content, in Babi's ground, at #day
+  let h = make();
+  assert.equal(h.kids.indexOf(h.hold.view), 1, 'between the page and the bar');
+  assert.deepEqual(h.bounds, { x: 0, y: 0, width: 800, height: 600 });
+  assert.equal(h.bg, '#ecebe8');
+  assert.deepEqual(h.loaded, { f: '/x/boot-babi.html', o: { hash: 'day' } });
+  // the bar colour of the contract: fades, then the view is removed and closed
+  h.page.emit('did-change-theme-color', {}, '#ECEBE8');
+  assert.equal(h.hold.active(), false);
+  assert.equal(h.bg, '#00000000');
+  assert.ok(h.css[0].includes('opacity:0'));
+  assert.ok(h.kids.includes(h.hold.view), 'still there while it fades');
+  h.run(FADE_MS + 40);
+  assert.ok(!h.kids.includes(h.hold.view) && h.closed);
+  // another colour (a site's brand colour) says nothing
+  h = make();
+  h.page.emit('did-change-theme-color', {}, '#ff780b');
+  assert.equal(h.hold.active(), true);
+  // the root's mark after the load (the colour may never change): read in an isolated world, again until it is there
+  let reads = 0;
+  h = make((w, code) => { reads++; assert.ok(w > 0 && /data-bc-appbar/.test(code[0].code)); return reads < 3 ? '' : 'light'; });
+  h.page.emit('did-finish-load');
+  await tick();
+  assert.equal(h.hold.active(), true);
+  h.run(READY_STEP_MS); await tick();
+  h.run(READY_STEP_MS); await tick();
+  assert.equal(h.hold.active(), false, 'goes with the mark');
+  // a page that never says it: AFTER_LOAD_MS after its load; and MAX_MS in all
+  h = make();
+  h.page.emit('did-finish-load');
+  await tick();
+  h.run(AFTER_LOAD_MS);
+  assert.equal(h.hold.active(), false);
+  h = make();
+  h.run(MAX_MS);
+  assert.equal(h.hold.active(), false);
+  // the app's own pages (update screen, offline page) start in the start screen's look: at once
+  h = make();
+  h.page.url = 'file:///x/update.html?mark=babi';
+  h.page.emit('did-finish-load');
+  assert.equal(h.hold.active(), false);
+  // a failed load or a gone page never leaves it up; a failed sub-frame does nothing
+  h = make();
+  h.page.emit('did-fail-load', {}, -2, 'x', 'https://a/', false);
+  assert.equal(h.hold.active(), true);
+  h.page.emit('did-fail-load', {}, -2, 'x', 'https://babi.chat/', true);
+  assert.equal(h.hold.active(), false);
+  h = make();
+  h.page.emit('render-process-gone');
+  assert.equal(h.hold.active(), false);
+  // the window resizes: the view follows; the window closes: removed
+  h = make();
+  h.win.getContentBounds = () => ({ width: 1000, height: 700 });
+  h.win.emit('resize');
+  assert.deepEqual(h.bounds, { x: 0, y: 0, width: 1000, height: 700 });
+  h.win.emit('closed');
+  assert.ok(h.closed);
+  // main.js: Babi only; the window shows with its start screen; Babi Setup waits for that first frame; Z unchanged
+  const main = readFileSyncSafe('src/main.js');
+  assert.ok(main.includes('const hold = FULL\n    ? null\n    : createBootHold({'));
+  assert.ok(main.includes('isReadyColor: (c) => babiBar.barNightOf(c) !== null,') && main.includes('below: barView,'));
+  assert.ok(main.includes('if (hold) paintedFromMain(hold.view.webContents);'));
+  assert.ok(main.includes("if (hold) hold.view.webContents.once('did-finish-load', show);"));
+  assert.ok(main.includes('  if (FULL) zView.webContents.loadFile(BOOT_FILE);'), "Z's boot screen as before; Babi's is the hold");
 });
 test('install screen minimum: the new Z waits while Z Setup holds, never for a screen that is gone (O 29.11)', async () => {
   const fs = require('node:fs');
@@ -2459,9 +2545,8 @@ test("the boot screen's Z: one place for the install screen, the update screen a
   const boot = readFileSyncSafe('src/boot.html');
   assert.ok(boot.includes('--z: 26vmin;') && boot.includes('--cy: 42vh;') && boot.includes('width: calc(var(--z) * 2.4);'), 'boot.html geometry');
   const inst = readFileSyncSafe('installer/ui/update.html');
-  // (Babi, O 28.12: the same place in the page under its 40px bar; bar is 0 for Z, so Z's place is unchanged)
-  assert.ok(inst.includes("var bar = root.dataset.product === 'babi' ? 40 : 0;") && inst.includes('var w = innerWidth, h = innerHeight - bar, t = Math.max(24, h / 2 - 190) + bar;'), 'install screen: Z as before, Babi under its bar');
-  assert.ok(inst.includes('var size = 0.26 * Math.min(w, h), k = size / 176, cy = bar + 0.42 * h, dy = cy - (t + 88);') && inst.includes("(cy - (t + 76)) + 'px) scale(' + (2.4 * size / 420)"), 'install screen: the same place');
+  assert.ok(inst.includes('var size = 0.26 * Math.min(w, h), k = size / 176, dy = 0.42 * h - (t + 88);') && inst.includes("(0.42 * h - (t + 76)) + 'px) scale(' + (2.4 * size / 420)"), 'install screen: the same place (Babi too: its pages use the whole window, the bar over their top)');
+  assert.ok(!/\[data-product="babi"\] \{[^}]*--t:/.test(inst), "Babi's layout is the whole window's, as its own pages");
   assert.equal(require('../src/babiBar.js').BAR_HEIGHT, 40, "the install screen's Babi bar is Babi's bar");
   assert.ok(/width: 176px; height: 176px;/.test(inst) && /top: calc\(var\(--t\) \+ 76px\); width: 420px;/.test(inst));
   const upd = readFileSyncSafe('src/update.html');
@@ -3155,7 +3240,8 @@ test('Babi opening (O 27.12 video): window, start screen and bar open in Babi\'s
   assert.ok(m.includes('backgroundColor: windowGround(),') && m.includes('zView.setBackgroundColor(windowGround());'));
   assert.ok(m.includes("if (!FULL && p && typeof p.barNight === 'boolean') prefs.barNight = p.barNight;"));
   assert.ok(m.includes('lastNight: prefs.barNight,') && m.includes('prefs.barNight = night;'));
-  assert.ok(m.includes("zView.webContents.loadFile(BOOT_FILE, !FULL && windowGround() === babiBar.COLORS.day ? { hash: 'day' } : {});"));
+  // Babi 0.1.9: the start screen is the hold view over the page, in the same day or night (bootHold.js)
+  assert.ok(m.includes("hash: windowGround() === babiBar.COLORS.day ? 'day' : '',") && m.includes('ground: windowGround(),'));
   const bb = readFileSyncSafe('src/boot-babi.html');
   assert.ok(bb.includes('<div id="day">') && bb.includes('#day:target { background: #ecebe8; }'));
   // the B fills with Z's orange liquid while Babi starts (O 27.12), CSS only, still calm with reduced motion
