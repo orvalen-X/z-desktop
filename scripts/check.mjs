@@ -2407,9 +2407,9 @@ test("Babi 0.1.9 (O 28.12, keep the B): the start screen stays over the page unt
       contentView: { children: kids, addChildView: (v, i) => (i === undefined ? kids.push(v) : kids.splice(i, 0, v)), removeChildView: (v) => kids.splice(kids.indexOf(v), 1) } });
     const css = [];
     let loaded = null, closed = false, bounds = null, bg = null;
-    class View { constructor() { this.webContents = { loadFile: async (f, o) => { loaded = { f, o }; }, insertCSS: async (c) => css.push(c), isDestroyed: () => closed, close: () => { closed = true; } }; }
+    class View { constructor() { this.webContents = { loadFile: async (f, o) => { loaded = { f, o }; }, insertCSS: async (c) => css.push(c), isDestroyed: () => closed, close: () => { closed = true; }, isFocused: () => true }; }
       setBackgroundColor(c) { bg = c; } setBounds(b) { bounds = b; } }
-    const page = Object.assign(new EventEmitter(), { url: 'https://babi.chat/', getURL() { return this.url; }, executeJavaScriptInIsolatedWorld: async (w, code) => mark(w, code) });
+    const page = Object.assign(new EventEmitter(), { url: 'https://babi.chat/', focused: 0, focus() { this.focused++; }, isDestroyed: () => false, getURL() { return this.url; }, executeJavaScriptInIsolatedWorld: async (w, code) => mark(w, code) });
     const bar = { bar: true };
     kids.push({ page: true }, bar);
     const hold = createBootHold({ WebContentsView: View, win, page, below: bar, file: '/x/boot-babi.html', hash: 'day', ground: '#ecebe8', webPreferences: {}, isReadyColor: (c) => /^#(1c1b1a|ecebe8)$/i.test(c), timers });
@@ -2430,6 +2430,7 @@ test("Babi 0.1.9 (O 28.12, keep the B): the start screen stays over the page unt
   assert.ok(h.kids.includes(h.hold.view), 'still there while it fades');
   h.run(FADE_MS + 40);
   assert.ok(!h.kids.includes(h.hold.view) && h.closed);
+  assert.equal(h.page.focused, 1, 'the keyboard goes back to the page');
   // another colour (a site's brand colour) says nothing
   h = make();
   h.page.emit('did-change-theme-color', {}, '#ff780b');
@@ -2461,6 +2462,8 @@ test("Babi 0.1.9 (O 28.12, keep the B): the start screen stays over the page unt
   h = make();
   h.page.emit('did-fail-load', {}, -2, 'x', 'https://a/', false);
   assert.equal(h.hold.active(), true);
+  h.page.emit('did-fail-load', {}, -3, 'x', 'https://babi.chat/', true);
+  assert.equal(h.hold.active(), true, 'a replaced load (-3) is not a failure');
   h.page.emit('did-fail-load', {}, -2, 'x', 'https://babi.chat/', true);
   assert.equal(h.hold.active(), false);
   h = make();
@@ -2478,6 +2481,7 @@ test("Babi 0.1.9 (O 28.12, keep the B): the start screen stays over the page unt
   assert.ok(main.includes('const hold = FULL\n    ? null\n    : createBootHold({'));
   assert.ok(main.includes('isReadyColor: (c) => babiBar.barNightOf(c) !== null,') && main.includes('below: barView,'));
   assert.ok(main.includes('if (hold) paintedFromMain(hold.view.webContents);'));
+  assert.ok(main.includes('if (zView && zView.webContents !== wc && !zView.webContents.isDestroyed()) zView.webContents.setBackgroundThrottling(true);'), "Babi's page throttled again after Babi Setup's word");
   assert.ok(main.includes("if (hold) hold.view.webContents.once('did-finish-load', show);"));
   assert.ok(main.includes('  if (FULL) zView.webContents.loadFile(BOOT_FILE);'), "Z's boot screen as before; Babi's is the hold");
 });

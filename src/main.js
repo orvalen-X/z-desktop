@@ -1437,6 +1437,8 @@ function setupPainted(wc) {
     tellBooted({ tempDir: () => app.getPath('temp'), pid: process.pid, fs, setup: SETUP });
     paintForSetup = false;
     if (!wc.isDestroyed()) wc.setBackgroundThrottling(true);
+    // Babi: the word comes from its start screen's view, but it was the page that drew unthrottled (Closure-old r1 #96)
+    if (zView && zView.webContents !== wc && !zView.webContents.isDestroyed()) zView.webContents.setBackgroundThrottling(true);
   };
   if (win && !win.isDestroyed() && !win.isVisible()) win.once('show', () => setTimeout(tell, 100));
   else tell();

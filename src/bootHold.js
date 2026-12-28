@@ -46,6 +46,12 @@ function createBootHold({ WebContentsView, win, page, below, file, hash, ground,
     timers.clearTimeout(afterLoad);
     timers.clearTimeout(poll);
     timers.clearTimeout(maxTimer);
+    // a click on the start screen gave it the keyboard: back to the page before it goes (as main.js keyboardBackToZ)
+    try {
+      if (!view.webContents.isDestroyed() && view.webContents.isFocused() && !page.isDestroyed()) page.focus();
+    } catch {
+      /* closing */
+    }
     for (const off of listeners.splice(0)) {
       try {
         off();
@@ -113,6 +119,8 @@ function createBootHold({ WebContentsView, win, page, below, file, hash, ground,
     look();
   });
   on(page, 'did-fail-load', (event, code, desc, url, isMainFrame) => {
+    // -3 (ERR_ABORTED): a load replaced by the next one (a redirect, a sign-in hop), as main.js treats it: not a failure
+    if (code === -3) return;
     if (isMainFrame !== false) drop('load failed');
   });
   on(page, 'render-process-gone', () => drop('page gone'));
