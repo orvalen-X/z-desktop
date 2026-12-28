@@ -36,9 +36,11 @@ export function builderConfig(pkg, p) {
   // its notes, and its icon, which main.js gives its window at run time (Closure-old SHOULD on #83)
   b.files = ['src/**/*', `${p.notesDir}/**/*`, p.icon, 'package.json'];
   b.win.icon = p.icon;
-  // The product's own Setup (L3b, scripts/build-setup.mjs <product>) is only the first install's downloader: the app
-  // carries no copy, so its updates stay the plain installer's (src/handover.js finds no Setup and installs as before).
-  delete b.win.extraResources;
+  // The product's own Setup (L3b, scripts/build-setup.mjs <product>) installs it the first time, and the app carries a
+  // copy for its updates, as Z does (O 28.12: the install's screen stays from "update" until the new app is up,
+  // src/handover.js). A product without its own Setup carries none and installs as before.
+  if (p.setup) b.win.extraResources = [{ from: `build/${p.id}setup/${name}Setup.exe`, to: `${name}Setup.exe` }];
+  else delete b.win.extraResources;
   b.nsis = { ...b.nsis, artifactName: `${name}-Setup-\${version}.\${ext}`, shortcutName: name, uninstallDisplayName: name, include: `dist-config/${p.id}/installer.nsh` };
   b.nsisWeb = { ...b.nsisWeb, artifactName: `${name}-Web-Setup-\${version}.\${ext}` };
   b.mac.icon = p.icon;

@@ -13,7 +13,8 @@ import (
 // Z Setup keeps every name, address and limit it had before products (Babi desktop L3b).
 func TestProductZUnchanged(t *testing.T) {
 	z := pickProduct("z")
-	if z.Name != "Z" || z.Exe != "Z.exe" || z.WorkDir != "ZSetup" || z.Agent != "ZSetup" || !z.Updates || z.FirstMin != MinShow {
+	if z.Name != "Z" || z.Exe != "Z.exe" || z.WorkDir != "ZSetup" || z.Agent != "ZSetup" || !z.Updates || z.FirstMin != MinShow ||
+		z.UpdateMin != MinShow || z.UpdaterDir != "z-desktop-updater" || z.Round {
 		t.Fatalf("Z changed: %+v", z)
 	}
 	if z.Latest != "https://github.com/orvalen-X/z-desktop-releases/releases/latest" {
@@ -29,7 +30,8 @@ func TestProductZUnchanged(t *testing.T) {
 
 func TestProductBabi(t *testing.T) {
 	b := pickProduct("babi")
-	if b.Name != "Babi" || b.Exe != "Babi.exe" || b.WorkDir != "BabiSetup" || b.Updates || b.FirstMin != time.Duration(0) {
+	if b.Name != "Babi" || b.Exe != "Babi.exe" || b.WorkDir != "BabiSetup" || !b.Updates || b.FirstMin != time.Duration(0) ||
+		b.UpdateMin != 0 || b.UpdaterDir != "babi-desktop-updater" || !b.Round {
 		t.Fatalf("%+v", b)
 	}
 	if b.Latest != "https://github.com/orvalen-X/babi-desktop-releases/releases/latest" {

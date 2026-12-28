@@ -8,8 +8,8 @@ import (
 
 // Babi desktop L3b (O 23.12): the same small Setup installs Babi too, built once per product. The build picks the
 // product with -ldflags "-X main.productID=babi" (scripts/build-setup.mjs); without it the program is Z Setup,
-// with every name, address and limit exactly as before. Only the first install differs per product: the update
-// screen (--update, update.go) is Z's only, because Babi updates with its plain installer.
+// with every name, address and limit exactly as before. Each product also shows its own updates (--update,
+// update.go): O 28.12, "exactly the same with Babi", from "update" until the new app is on the screen.
 var productID = "z"
 
 type product struct {
@@ -25,8 +25,16 @@ type product struct {
 	// FirstMin: the install screen stays at least this long on the first install (Z: MinShow, O 29.11; Babi: none,
 	// O 22.12).
 	FirstMin time.Duration
-	// Updates: this program also shows the product's updates (--update). Only Z hands its updates over.
+	// Updates: this program also shows the product's updates (--update), handed over by the app (src/handover.js).
 	Updates bool
+	// UpdateMin: the update screen stays at least this long (Z: MinShow, O 29.11; Babi: none, O 28.12).
+	UpdateMin time.Duration
+	// UpdaterDir: the app's updater cache under %LOCALAPPDATA% (electron-updater: <package name>-updater), whose
+	// pending folder the update's installer runs from.
+	UpdaterDir string
+	// Round: the update screen keeps the system's rounded corners. Z's covers a whole display (square); Babi's takes
+	// the place of Babi's normal window, which Windows 11 rounds (O 28.12: "the size of Babi's window").
+	Round bool
 	// NoWebView is the message shown when Windows lacks WebView2, in the five languages.
 	NoWebView map[string]string
 }
@@ -49,6 +57,8 @@ var products = map[string]product{
 			"ru": "Не хватает компонента Windows, нужного установщику Z (WebView2). Скачайте полный установщик Z на orvalen-official.com.",
 			"en": "A Windows component Z Setup needs (WebView2) is missing. Download the full Z installer from orvalen-official.com.",
 		},
+		UpdateMin:  MinShow,
+		UpdaterDir: "z-desktop-updater",
 	},
 	"babi": {
 		ID:        "babi",
@@ -59,7 +69,7 @@ var products = map[string]product{
 		WorkDir:   "BabiSetup",
 		Agent:     "BabiSetup",
 		FirstMin:  0,
-		Updates:   false,
+		Updates:   true, // O 28.12: Babi's updates show the install screen too, as Z's
 		NoWebView: map[string]string{
 			"he": "חסר רכיב של Windows שהתקנת Babi צריכה (WebView2). אפשר להוריד את ההתקנה המלאה של Babi מ-babi.chat.",
 			"ar": "ينقص مكوّن من Windows يحتاجه مثبّت Babi ‏(WebView2). يمكنك تنزيل مثبّت Babi الكامل من babi.chat.",
@@ -67,6 +77,9 @@ var products = map[string]product{
 			"ru": "Не хватает компонента Windows, нужного установщику Babi (WebView2). Скачайте полный установщик Babi на babi.chat.",
 			"en": "A Windows component Babi Setup needs (WebView2) is missing. Download the full Babi installer from babi.chat.",
 		},
+		UpdateMin:  0, // O 28.12: no minimum, the screen goes the moment Babi is up
+		UpdaterDir: "babi-desktop-updater",
+		Round:      true,
 	},
 }
 

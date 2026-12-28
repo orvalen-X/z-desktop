@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Z</title>
+<script>/* Babi (O 28.12: Babi's updates show this screen too): the Go side sets window.zsProduct before the page runs; mark the root before the first paint. */
+if(window.zsProduct==="babi"){document.documentElement.dataset.product="babi";document.title="Babi";}</script>
 <!--
   Z Setup in update mode (layer 3, O 29.11): the same screen as Z's own update screen (z-desktop src/update.html,
   sketch B approved 28.11), continuing from the 10% where Z handed it over: the Z fills ("tide"), the percent under
@@ -50,12 +52,25 @@
   .go .pct, .go .hz, .go .step, .go .sub, .go .nooff, .go .brand { opacity: 0; transition: opacity .54s ease-out; }
   .go #edge { stroke-width: 1.2; transition: stroke-width .9s cubic-bezier(.65,0,.35,1); }
   :root.go { --empty: rgba(255,255,255,.06); --edge: rgba(255,255,255,.24); }
+  /* Babi: the same screen as Babi's own update screen (src/update.html ?mark=babi): Babi's B, filled in Z's orange. Its
+     "go" ends in Babi's start screen (src/boot-babi.html), flat in Babi's ground: night, or day when Babi is in day. */
+  /* The screen takes the place of Babi's whole window, bar included (src/babiBar.js BAR_HEIGHT 40): its top 40px stay
+     Babi's bar ground and everything else sits where Babi's own update screen (under the bar) had it, so nothing moves. */
+  [data-product="babi"] { --bar: 40px; --t: max(64px, calc(50vh + 20px - 190px)); }
+  .bar { display: none; }
+  [data-product="babi"] .bar { display: block; position: fixed; left: 0; right: 0; top: 0; height: var(--bar); background: #1c1b1a; z-index: 1; }
+  [data-product="babi"].light .bar { background: #ecebe8; }
+  [data-product="babi"] .brand { top: calc(var(--bar) + 22px); }
+  [data-product="babi"] .night { background: #1c1b1a; }
+  [data-product="babi"].light .night { background: #ecebe8; }
+  [data-product="babi"].light.go { --empty: rgba(0,0,0,.05); --edge: rgba(0,0,0,.22); }
   @media (prefers-reduced-motion: reduce) { .glow { animation: none; } .hzfill { transition: none; }
     #flow > svg, .glow, .go .night, .go .pct, .go .hz, .go .step, .go .sub, .go .nooff, .go .brand, .go #edge { transition: none; } }
 </style>
 </head>
 <body>
 <div class="night" aria-hidden="true"></div>
+<div class="bar" aria-hidden="true"></div>
 <div class="glow" id="glow" aria-hidden="true"></div>
 <div class="brand" aria-hidden="true">Z BY ORVALEN</div>
 <div id="flow" aria-live="polite">
@@ -84,7 +99,30 @@
   };
   var $ = function (id) { return document.getElementById(id); };
   var root = document.documentElement;
-  var s = W.en, name = 'Z', phase = 'in', target = 10, shown = 10;
+  // Babi: the words that name the app, in Babi's name (in Hebrew Babi is feminine, O 24.12); the rest is shared
+  var BABI = {
+    he: { open: 'Babi נפתחת', lateSub: 'Babi תיפתח שוב מעצמה. אפשר לנסות לעדכן שוב מאוחר יותר.' },
+    en: { open: 'Opening Babi', lateSub: 'Babi opens again by itself. You can try to update again later.' },
+    es: { open: 'Abriendo Babi', lateSub: 'Babi volverá a abrirse solo. Puedes intentar actualizar de nuevo más tarde.' },
+    ar: { open: 'جارٍ فتح Babi', lateSub: 'سيُفتح Babi من جديد تلقائيًا. يمكنك محاولة التحديث لاحقًا.' },
+    ru: { open: 'Babi открывается', lateSub: 'Babi снова откроется сам. Можно попробовать обновить позже.' }
+  };
+  if (root.dataset.product === 'babi') {
+    Object.keys(W).forEach(function (l) { W[l].open = BABI[l].open; W[l].lateSub = BABI[l].lateSub; });
+    // Babi's B in place of the Z: the clip, and the outline (the same swap as src/update.html)
+    var B = 'M61.7 85.1C65.1 84.2 67.6 82.7 70.2 80.2C74.1 76.2 76.2 71.2 76.4 64.9C76.6 61.1 76.2 58.8 74.9 56.2C73.9 54.2 71.1 51.2 69.2 50.0C68.4 49.6 67.8 49.1 67.8 49.0C67.8 48.9 68.3 48.7 68.9 48.5C71.7 47.6 74.9 44.6 76.3 41.6C77.9 38.4 78.4 33.2 77.5 29.8C76.1 24.6 72.0 20.8 65.9 19.3C63.9 18.8 31.2 14.0 31.1 14.2C31.1 14.3 29.0 29.1 26.5 47.1C23.9 65.1 21.8 80.2 21.8 80.6L21.6 81.3L37.3 83.5C46.0 84.6 53.4 85.7 53.9 85.7C55.5 86.0 59.6 85.6 61.7 85.1ZM45.4 71.9C40.4 71.2 36.2 70.5 36.1 70.4C36.0 70.2 38.2 53.6 38.4 53.4C38.4 53.3 42.8 53.9 48.1 54.7C57.1 56.0 57.9 56.1 59.6 57.0C62.7 58.5 63.8 60.6 63.8 64.3C63.8 68.0 62.3 70.7 59.6 72.1C56.9 73.4 55.7 73.4 45.4 71.9ZM57.8 44.1C55.1 43.8 40.3 41.7 40.2 41.5C40.1 41.4 41.7 28.4 41.9 28.4C42.2 28.3 60.6 31.1 61.1 31.3C64.1 32.5 65.5 35.4 64.7 39.0C64.0 42.5 61.3 44.4 57.8 44.1Z';
+    var NS = 'http://www.w3.org/2000/svg';
+    Array.prototype.forEach.call(document.querySelectorAll('#flowZ polygon'), function (z) {
+      var b = document.createElementNS(NS, 'path');
+      Array.prototype.forEach.call(z.attributes, function (at) { if (at.name !== 'points') b.setAttribute(at.name, at.value); });
+      b.setAttribute('d', B);
+      b.setAttribute(z.parentNode.nodeName === 'clipPath' ? 'clip-rule' : 'fill-rule', 'evenodd');
+      z.parentNode.replaceChild(b, z);
+    });
+    $('flowZ').setAttribute('aria-label', 'Babi');
+    document.querySelector('.brand').textContent = 'BABI BY ORVALEN';
+  }
+  var s = W.en, name = root.dataset.product === 'babi' ? 'Babi' : 'Z', phase = 'in', target = 10, shown = 10;
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var t0 = performance.now();
   var goAt = 0; // when the Z began to grow into Z's boot screen (0 = not yet)
@@ -124,11 +162,13 @@
   // the Z of the boot screen, in this window's pixels (the window covers the same display as Z's window)
   function go() {
     if (goAt || phase === 'late') return;
-    var w = innerWidth, h = innerHeight, t = Math.max(24, h / 2 - 190);
-    var size = 0.26 * Math.min(w, h), k = size / 176, dy = 0.42 * h - (t + 88);
+    // Babi: its start screen is the page under its 40px bar, so the B grows into that page's B
+    var bar = root.dataset.product === 'babi' ? 40 : 0;
+    var w = innerWidth, h = innerHeight - bar, t = Math.max(24, h / 2 - 190) + bar;
+    var size = 0.26 * Math.min(w, h), k = size / 176, cy = bar + 0.42 * h, dy = cy - (t + 88);
     $('flowZ').style.transform = 'translateY(' + dy + 'px) scale(' + k + ')';
     // the warm light follows: centered on the Z, 2.4 times its size (tide.js)
-    $('glow').style.transform = 'translateY(' + (0.42 * h - (t + 76)) + 'px) scale(' + (2.4 * size / 420) + ')';
+    $('glow').style.transform = 'translateY(' + (cy - (t + 76)) + 'px) scale(' + (2.4 * size / 420) + ')';
     root.classList.add('go');
     goAt = performance.now();
     phase = 'go';

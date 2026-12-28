@@ -42,7 +42,7 @@ type app struct {
 
 func main() {
 	// Z hands an update's screen over with --update (update.go); bad arguments do nothing, and Z installs as before.
-	// Only Z hands its updates over (product.go); Babi Setup always installs.
+	// Every product with Updates hands its updates over (product.go): Z and Babi (O 28.12).
 	if u, err := ParseUpdateArgs(os.Args[1:], exeDir()); prod.Updates && (u != nil || err != nil) {
 		if err == nil {
 			runUpdate(u)

@@ -100,14 +100,17 @@ func startAway(w, h int, logf func(string, ...any)) func() {
 
 // placeWindow brings the engine's window from away to the update's display: no frame, square corners, exactly the
 // display's rectangle (screen pixels), above other windows, painting the screen's own color under the page.
-func placeWindow(hwnd windows.HWND, r screenRect, dark bool) {
+// round: keep the system's rounded corners (a product's normal window, product.go Round); else square (a display).
+func placeWindow(hwnd windows.HWND, r screenRect, dark, round bool) {
 	h32 := uintptr(hwnd)
 	if brush, _, _ := procCreateSolidBrush.Call(uintptr(screenColor(dark))); brush != 0 {
 		procSetClassLongPtrW.Call(h32, gclpHbrBackground, brush) // the window's life; Windows frees it with the process
 	}
 	procSetWindowLongPtrW.Call(h32, gwlStyle, uintptr(wsPopup|wsVisible))
-	pref := uint32(dwmwcpDoNotRound)
-	procDwmSetWindowAttrib.Call(h32, dwmwaCornerPref, uintptr(unsafe.Pointer(&pref)), 4)
+	if !round {
+		pref := uint32(dwmwcpDoNotRound)
+		procDwmSetWindowAttrib.Call(h32, dwmwaCornerPref, uintptr(unsafe.Pointer(&pref)), 4)
+	}
 	procSetWindowPos.Call(h32, hwndTopmost, uintptr(r.X), uintptr(r.Y), uintptr(r.W), uintptr(r.H), swpFrameChanged|swpShowWindow)
 	procRedrawWindow.Call(h32, 0, 0, rdwInvalidate|rdwErase|rdwAllChildren|rdwUpdateNow)
 }

@@ -4,6 +4,7 @@
 // there), and goes on the moment the hold is gone. It never waits for a screen that is not there: no hold, a hold
 // left by a Z Setup that ended (or an old one), or more than WAIT_MAX_MS in all, and Z simply goes on.
 const path = require('node:path');
+const { setupDir } = require('./handover');
 
 const WAIT_MAX_MS = 40000; // the minimum is 30 seconds from the screen's start, and Z starts after the install
 const HOLD_STALE_MS = 9 * 60 * 1000; // longer than Z Setup's own hard cap (8 minutes): a hold older is left over
@@ -19,14 +20,15 @@ function processAlive(pid) {
   }
 }
 
-async function waitForSetup({ platform, packaged, tempDir, pid, fs, alive = processAlive, now = Date.now, sleep, log = () => {} }) {
+async function waitForSetup({ platform, packaged, tempDir, pid, fs, setup = 'ZSetup', alive = processAlive, now = Date.now, sleep, log = () => {} }) {
   if (platform !== 'win32' || !packaged) return 'none';
   const wait = sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   let mine = null;
   try {
     const temp = typeof tempDir === 'function' ? tempDir() : tempDir;
-    if (!temp) return 'none';
-    const dir = path.join(temp, 'ZSetup');
+    // each product waits for its own Setup's screen (%TEMP%\<Product>Setup, handover.js)
+    const dir = setupDir(temp, setup);
+    if (!dir) return 'none';
     const hold = path.join(dir, 'hold');
     const holder = () => {
       try {
@@ -60,10 +62,11 @@ async function waitForSetup({ platform, packaged, tempDir, pid, fs, alive = proc
 
 // The new Z has drawn its first frame (its boot screen) under Z Setup's screen: booted-<its pid> next to the hold
 // tells Z Setup that its screen may go now, with nothing in between (installer/minshow.go zBooted, Closure-old M1).
-function tellBooted({ tempDir, pid, fs }) {
+function tellBooted({ tempDir, pid, fs, setup = 'ZSetup' }) {
   try {
     const temp = typeof tempDir === 'function' ? tempDir() : tempDir;
-    if (temp) fs.writeFileSync(path.join(temp, 'ZSetup', `booted-${pid}`), '');
+    const dir = setupDir(temp, setup);
+    if (dir) fs.writeFileSync(path.join(dir, `booted-${pid}`), '');
   } catch {
     /* no Z Setup folder: nothing to tell */
   }
