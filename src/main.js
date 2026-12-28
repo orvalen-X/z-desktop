@@ -579,8 +579,11 @@ async function fetchLatestRelease() {
   return rel;
 }
 
-// Layer 3 (O 29.11): on Windows, Z Setup shows the install from 10% while Z is closed (handover.js).
+// Layer 3 (O 29.11): on Windows, Z Setup shows the install from 10% while Z is closed (handover.js). Every product
+// with its own Setup does the same with it (O 28.12, Babi: BabiSetup): resources/<SETUP>.exe, %TEMP%\<SETUP>.
+const SETUP = `${product.name}Setup`;
 const handOverToSetup = createHandOver({
+  setup: SETUP,
   platform: process.platform,
   packaged: app.isPackaged,
   resourcesPath: process.resourcesPath,
@@ -618,7 +621,7 @@ function hideForInstall() {
   setTimeout(() => {
     installing = false;
     quitForInstall = false; // the install did not take over: pages ask "leave?" again (Closure-old S1 on #77)
-    tellBack({ tempDir: () => app.getPath('temp'), pid: process.pid, fs });
+    tellBack({ tempDir: () => app.getPath('temp'), pid: process.pid, fs, setup: SETUP });
     // each window as it was, also the desks and surfaces lifted above the taskbars (Closure-old S1 on #54)
     for (const { w, top } of hidden) {
       try {
@@ -635,8 +638,15 @@ function hideForInstall() {
 }
 
 // The display Z's update screen is on, in screen pixels: the main display in span mode, else the one Z's window is on.
+// A product in a normal window (Babi, O 28.12: "the size of Babi's window"): exactly that window, so its Setup's
+// screen takes the window's place and the new window comes back to the same place (windowMemory.js).
 function updateDisplayRect() {
   try {
+    if (!FULL && win && !win.isDestroyed()) {
+      // minimized: its place on the screen, not the parked minimized frame (Closure-old SHOULD on #95)
+      const b = win.isMinimized() && typeof win.getNormalBounds === 'function' ? win.getNormalBounds() : win.getBounds();
+      return typeof screen.dipToScreenRect === 'function' ? screen.dipToScreenRect(win, b) : b;
+    }
     const id = span && span.active() ? span.mainId() : null;
     const d =
       (id && screen.getAllDisplays().find((x) => String(x.id) === id)) ||
@@ -662,7 +672,8 @@ const updates = createUpdates({
     clearTimeout(updateStall); // the install takes over now
     const up = await handOverToSetup(v, {
       lang: lang(),
-      dark: nativeTheme.shouldUseDarkColors,
+      // the same night or day as the update screen it continues (showUpdateScreen)
+      dark: FULL ? nativeTheme.shouldUseDarkColors : windowGround() === babiBar.COLORS.night,
       name: updatedName(pkg.zReleaseName, v),
       rect: updateDisplayRect(),
     });
@@ -1415,22 +1426,34 @@ function liftSpan() {
 // After an update Z Setup's screen stays over the new Z until Z's window has drawn its first frame (Closure-old M1 on
 // 0.4.23): the preload of Z's view says it once per page (zd:painted); the first one of the run, from the top frame of
 // Z's own view, on the screen, is told to Z Setup. Nothing from the page itself, and nothing else is read or sent.
+// A product with no preload (Babi: babi.chat sees a plain browser window) cannot say it: its view's first page that
+// finished loading is its start screen (boot-babi.html, a static picture), told from the main process the same way
+// (paintedFromMain, Closure-old MUST on #95). Nothing from the page is read.
 let paintForSetup = false;
+function setupPainted(wc) {
+  const tell = () => {
+    tellBooted({ tempDir: () => app.getPath('temp'), pid: process.pid, fs, setup: SETUP });
+    paintForSetup = false;
+    if (!wc.isDestroyed()) wc.setBackgroundThrottling(true);
+  };
+  if (win && !win.isDestroyed() && !win.isVisible()) win.once('show', () => setTimeout(tell, 100));
+  else tell();
+}
 function tellSetupWhenPainted() {
   paintForSetup = true;
+  if (!FULL) return; // no preload (only Z has it): the view tells it when it is made (paintedFromMain)
   const onPainted = (event) => {
     const wc = zView && zView.webContents;
     if (!wc || event.sender !== wc || event.senderFrame !== wc.mainFrame) return;
     ipcMain.removeListener('zd:painted', onPainted);
-    const tell = () => {
-      tellBooted({ tempDir: () => app.getPath('temp'), pid: process.pid, fs });
-      paintForSetup = false;
-      if (!wc.isDestroyed()) wc.setBackgroundThrottling(true);
-    };
-    if (win && !win.isDestroyed() && !win.isVisible()) win.once('show', () => setTimeout(tell, 100));
-    else tell();
+    setupPainted(wc);
   };
   ipcMain.on('zd:painted', onPainted);
+}
+// No preload: the first main-frame page of the view that finished loading, then one frame's time to be drawn.
+function paintedFromMain(wc) {
+  if (FULL || !paintForSetup) return;
+  wc.once('did-finish-load', () => setTimeout(() => !wc.isDestroyed() && setupPainted(wc), 100));
 }
 
 // ---------- requests from Z's page ----------
@@ -1799,6 +1822,7 @@ function createWindow() {
   // under Z Setup's screen (topmost, covering it) Windows may count Z as hidden and stop its frames: Z draws anyway
   // until it said its first frame is drawn (tellSetupWhenPainted, Closure-old S2 on 0.4.23)
   if (paintForSetup) zView.webContents.setBackgroundThrottling(false);
+  paintedFromMain(zView.webContents);
   // Extend: a window Z prepared for a display is locked down and covers that display.
   zView.webContents.on('did-create-window', (child, details) => {
     const id = surfaces && surfaces.displayOfOpening(details && details.frameName);
@@ -2087,7 +2111,7 @@ function startExtend() {
 
 app.whenReady().then(async () => {
   // Z Setup's update screen is still up (its minimum, O 29.11): no window of Z before it ends (setuphold.js)
-  const held = await waitForSetup({ platform: process.platform, packaged: app.isPackaged, tempDir: () => app.getPath('temp'), pid: process.pid, fs, log: (...a) => console.warn('[z-desktop]', ...a) });
+  const held = await waitForSetup({ platform: process.platform, packaged: app.isPackaged, tempDir: () => app.getPath('temp'), pid: process.pid, fs, setup: SETUP, log: (...a) => console.warn('[z-desktop]', ...a) });
   // and that screen goes the moment Z's own window has drawn its first frame (the boot screen) under it
   if (held === 'waited') tellSetupWhenPainted();
   app.userAgentFallback = userAgent();

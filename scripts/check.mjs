@@ -2334,6 +2334,67 @@ test('hand-over: copies Z Setup to temp, starts it, and waits only until its win
   assert.equal(await make({ spawn: () => assert.fail('no copy, nothing to start') })('0.4.11', info), false);
   fs.rmSync(base, { recursive: true, force: true });
 });
+test("Babi's update (O 28.12): the same hand-over with Babi Setup, in Babi's own folder, over Babi's window, no minimum", async () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const { createHandOver, tellBack, setupDir } = require('../src/handover.js');
+  const { waitForSetup, tellBooted } = require('../src/setuphold.js');
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'zhb-'));
+  const res = path.join(base, 'res');
+  fs.mkdirSync(res);
+  fs.writeFileSync(path.join(res, 'BabiSetup.exe'), 'MZ');
+  fs.writeFileSync(path.join(res, 'ZSetup.exe'), 'MZ');
+  fs.mkdirSync(path.join(base, 'tmp', 'BabiSetup'), { recursive: true });
+  fs.mkdirSync(path.join(base, 'tmp', 'ZSetup'), { recursive: true });
+  fs.writeFileSync(path.join(base, 'tmp', 'BabiSetup', 'BabiSetup-update-1.exe'), 'old');
+  fs.writeFileSync(path.join(base, 'tmp', 'ZSetup', 'ZSetup-update-1.exe'), 'z');
+  const calls = [];
+  const up = createHandOver({ platform: 'win32', packaged: true, resourcesPath: res, tempDir: () => path.join(base, 'tmp'), pid: 42, fs, sleep: async () => {}, setup: 'BabiSetup',
+    spawn: (exe, args) => { calls.push({ exe, args }); fs.writeFileSync(args[args.indexOf('--ready') + 1], ''); return { on() {}, unref() {} }; } });
+  const info = { lang: 'he', dark: true, name: 'Babi · 0.1.8', rect: { x: 200, y: 120, width: 1100, height: 760 } };
+  assert.equal(await up('0.1.8', info), true);
+  const dir = path.join(base, 'tmp', 'BabiSetup');
+  assert.equal(calls[0].exe, path.join(dir, 'BabiSetup-update-42.exe'), "Babi Setup runs from Babi's own temp folder");
+  assert.ok(calls[0].args.includes('200,120,1100,760'), "over Babi's window, not the whole display");
+  assert.ok(!fs.existsSync(path.join(dir, 'BabiSetup-update-1.exe')), "Babi's earlier copy is removed");
+  assert.ok(fs.existsSync(path.join(base, 'tmp', 'ZSetup', 'ZSetup-update-1.exe')), "Z's folder is never touched");
+  tellBack({ tempDir: () => path.join(base, 'tmp'), pid: 42, fs, setup: 'BabiSetup' });
+  assert.ok(fs.existsSync(path.join(dir, 'back-42')));
+  tellBooted({ tempDir: () => path.join(base, 'tmp'), pid: 43, fs, setup: 'BabiSetup' });
+  assert.ok(fs.existsSync(path.join(dir, 'booted-43')) && !fs.existsSync(path.join(base, 'tmp', 'ZSetup', 'booted-43')));
+  // the new Babi waits for Babi Setup's hold, never for Z Setup's
+  fs.writeFileSync(path.join(base, 'tmp', 'ZSetup', 'hold'), String(process.pid));
+  assert.equal(await waitForSetup({ platform: 'win32', packaged: true, tempDir: () => path.join(base, 'tmp'), pid: 43, fs, setup: 'BabiSetup', sleep: async () => {} }), 'none');
+  let n = 0;
+  fs.writeFileSync(path.join(dir, 'hold'), String(process.pid));
+  const held = await waitForSetup({ platform: 'win32', packaged: true, tempDir: () => path.join(base, 'tmp'), pid: 43, fs, setup: 'BabiSetup',
+    sleep: async () => { if (++n === 3) fs.rmSync(path.join(dir, 'hold')); } });
+  assert.equal(held, 'waited');
+  // only <Product>Setup names: nothing else becomes a folder or a program name
+  for (const bad of ['', 'Setup', '../ZSetup', 'Z Setup', 'BabiSetup.exe', 'Babi']) assert.equal(setupDir('/t', bad), null, bad);
+  assert.equal(await createHandOver({ platform: 'win32', packaged: true, resourcesPath: res, tempDir: () => path.join(base, 'tmp'), pid: 44, fs, sleep: async () => {}, setup: '../x', spawn: () => assert.fail('bad name') })('0.1.8', info), false);
+  fs.rmSync(base, { recursive: true, force: true });
+  // main.js: one name per product, a normal window's own place, its own day or night
+  const main = readFileSyncSafe('src/main.js');
+  assert.ok(main.includes('const SETUP = `${product.name}Setup`;') && main.includes('setup: SETUP,'));
+  assert.ok(/if \(!FULL && win && !win\.isDestroyed\(\)\) \{\n\s+\/\/[^\n]*\n\s+const b = win\.isMinimized\(\) && typeof win\.getNormalBounds === 'function' \? win\.getNormalBounds\(\) : win\.getBounds\(\);\n\s+return typeof screen\.dipToScreenRect === 'function' \? screen\.dipToScreenRect\(win, b\) : b;/.test(main), "Babi's window, in screen pixels");
+  assert.ok(main.includes('fs, setup: SETUP, log:'), 'the new app waits for its own Setup');
+  // no preload in Babi: its view's first finished page (its start screen) tells Babi Setup, from the main process
+  assert.ok(/function tellSetupWhenPainted\(\) \{\n\s+paintForSetup = true;\n\s+if \(!FULL\) return;/.test(main), "Babi never waits for the preload's word");
+  assert.ok(/function paintedFromMain\(wc\) \{\n\s+if \(FULL \|\| !paintForSetup\) return;\n\s+wc\.once\('did-finish-load', \(\) => setTimeout\(\(\) => !wc\.isDestroyed\(\) && setupPainted\(wc\), 100\)\);/.test(main));
+  assert.ok(/setBackgroundThrottling\(false\);\n\s+paintedFromMain\(zView\.webContents\);/.test(main), 'hooked when the view is made, before its first page');
+  assert.ok(/function setupPainted\(wc\) \{\n\s+const tell = \(\) => \{\n\s+tellBooted\([^\n]+\n\s+paintForSetup = false;\n\s+if \(!wc\.isDestroyed\(\)\) wc\.setBackgroundThrottling\(true\);/.test(main), 'throttling back on after the word');
+  // Babi carries its copy (build-setup.mjs makes it, collect-windows.mjs requires it)
+  assert.ok(readFileSyncSafe('scripts/build-setup.mjs').includes("copyFileSync(out, join(root, 'build', `${p.id}setup`, `${p.name}Setup.exe`));"));
+  assert.ok(readFileSyncSafe('scripts/collect-windows.mjs').includes("join('build', `${p.id}setup`, `${N}Setup.exe`)"));
+  // the Go side: Babi Setup's update screen, Babi's own updater folder and the page in Babi's look and words
+  const uw = readFileSyncSafe('installer/update_windows.go');
+  assert.ok(uw.includes('Title:  prod.Name,') && uw.includes('Min:     prod.UpdateMin,') && uw.includes('filepath.Join(base, prod.UpdaterDir, "pending")') && uw.includes('w.Init("window.zsProduct=" + jsString(prod.ID))'));
+  const ui = readFileSyncSafe('installer/ui/update.html');
+  assert.ok(ui.indexOf('window.zsProduct') < ui.indexOf('<style>'), 'Babi before the first paint');
+  for (const l of ['he', 'en', 'es', 'ar', 'ru']) assert.ok(new RegExp(`\\n    ${l}: \\{ open: '[^']*Babi[^']*', lateSub: '[^']*Babi`).test(ui), `Babi words in ${l}`);
+});
 test('install screen minimum: the new Z waits while Z Setup holds, never for a screen that is gone (O 29.11)', async () => {
   const fs = require('node:fs');
   const os = require('node:os');
@@ -2382,7 +2443,7 @@ test('install screen minimum: the new Z waits while Z Setup holds, never for a s
   assert.ok(main.includes("if (held === 'waited') tellSetupWhenPainted();"), 'only after Z waited for Z Setup');
   assert.ok(/if \(!wc \|\| event\.sender !== wc \|\| event\.senderFrame !== wc\.mainFrame\) return;\n\s+ipcMain\.removeListener\('zd:painted', onPainted\);/.test(main), "Z's own view, once");
   assert.ok(readFileSyncSafe('src/preload.js').includes("requestAnimationFrame(() => requestAnimationFrame(() => ipcRenderer.send('zd:painted')))"), 'two frames after the page is parsed');
-  assert.ok(main.includes('  if (paintForSetup) zView.webContents.setBackgroundThrottling(false);') && main.includes('      if (!wc.isDestroyed()) wc.setBackgroundThrottling(true);'), 'Z draws under the covering screen, only until it said so (Closure-old S2)');
+  assert.ok(main.includes('  if (paintForSetup) zView.webContents.setBackgroundThrottling(false);') && main.includes('    if (!wc.isDestroyed()) wc.setBackgroundThrottling(true);'), 'Z draws under the covering screen, only until it said so (Closure-old S2)');
 });
 test('start of an update: no taskbar over Z and no empty moment before Z Setup draws (O recording 29.11)', () => {
   const main = readFileSyncSafe('src/main.js');
@@ -2398,7 +2459,10 @@ test("the boot screen's Z: one place for the install screen, the update screen a
   const boot = readFileSyncSafe('src/boot.html');
   assert.ok(boot.includes('--z: 26vmin;') && boot.includes('--cy: 42vh;') && boot.includes('width: calc(var(--z) * 2.4);'), 'boot.html geometry');
   const inst = readFileSyncSafe('installer/ui/update.html');
-  assert.ok(inst.includes('var size = 0.26 * Math.min(w, h), k = size / 176, dy = 0.42 * h - (t + 88);') && inst.includes("(0.42 * h - (t + 76)) + 'px) scale(' + (2.4 * size / 420)"), 'install screen: the same place');
+  // (Babi, O 28.12: the same place in the page under its 40px bar; bar is 0 for Z, so Z's place is unchanged)
+  assert.ok(inst.includes("var bar = root.dataset.product === 'babi' ? 40 : 0;") && inst.includes('var w = innerWidth, h = innerHeight - bar, t = Math.max(24, h / 2 - 190) + bar;'), 'install screen: Z as before, Babi under its bar');
+  assert.ok(inst.includes('var size = 0.26 * Math.min(w, h), k = size / 176, cy = bar + 0.42 * h, dy = cy - (t + 88);') && inst.includes("(cy - (t + 76)) + 'px) scale(' + (2.4 * size / 420)"), 'install screen: the same place');
+  assert.equal(require('../src/babiBar.js').BAR_HEIGHT, 40, "the install screen's Babi bar is Babi's bar");
   assert.ok(/width: 176px; height: 176px;/.test(inst) && /top: calc\(var\(--t\) \+ 76px\); width: 420px;/.test(inst));
   const upd = readFileSyncSafe('src/update.html');
   assert.ok(upd.includes('size = 0.26 * Math.min(w, h);') && upd.includes("(0.42 * h - (t + 66)) + 'px) scale(' + size / 132") && upd.includes("(0.42 * h - (t + 76)) + 'px) scale(' + 2.4 * size / 420"), 'update screen: the same place');
@@ -2407,7 +2471,7 @@ test("the boot screen's Z: one place for the install screen, the update screen a
 });
 test('hand-over: the update installs after it, whatever it answered; packed for Windows and built first', async () => {
   const main = readFileSyncSafe('src/main.js');
-  assert.ok(/handOver: async \(v\) => \{\n\s+quitForInstall = true;\n[^\n]*\n\s+const up = await handOverToSetup\(v, \{\n\s+lang: lang\(\),\n\s+dark: nativeTheme\.shouldUseDarkColors,\n\s+name: updatedName\(pkg\.zReleaseName, v\),\n\s+rect: updateDisplayRect\(\),\n\s+\}\);/.test(main));
+  assert.ok(/handOver: async \(v\) => \{\n\s+quitForInstall = true;\n[^\n]*\n\s+const up = await handOverToSetup\(v, \{\n\s+lang: lang\(\),\n\s+\/\/[^\n]*\n\s+dark: FULL \? nativeTheme\.shouldUseDarkColors : windowGround\(\) === babiBar\.COLORS\.night,\n\s+name: updatedName\(pkg\.zReleaseName, v\),\n\s+rect: updateDisplayRect\(\),\n\s+\}\);/.test(main));
   assert.ok(/screen\.dipToScreenRect\(null, d\.bounds\)/.test(main), 'screen pixels for Z Setup');
   const src = readFileSyncSafe('src/updates.js');
   assert.ok(/p\.catch\(\(e\) => log\('hand-over failed', e && e\.message\)\)\.then\(go\);/.test(src), 'installs after the hand-over, also when it fails');
@@ -2473,10 +2537,10 @@ test('waiting update (L2b): pending() after the download or the find, told to Z,
   // O 29.11: Z leaves the screen behind Z Setup's screen, so nothing of Z flashes in front of it while Z quits
   assert.ok(/if \(up\) hideForInstall\(\);\n(\s+\/\/[^\n]*\n)?\s+else setTimeout[^\n]*\n\s+return up;/.test(main), 'Z hides only once Z Setup is up');
   assert.ok(/function hideForInstall\(\) \{[\s\S]{0,200}for \(const w of BaseWindow\.getAllWindows\(\)\)[\s\S]{0,260}w\.hide\(\);\n\s+w\.setAlwaysOnTop\(false\);/.test(main), 'every Z window hides and stops sitting above others');
-  assert.ok(/const top = w\.isAlwaysOnTop\(\);[\s\S]{0,800}if \(top\) w\.setAlwaysOnTop\(true, 'screen-saver'\);/.test(main), 'a window that sat above others comes back above them');
+  assert.ok(/const top = w\.isAlwaysOnTop\(\);[\s\S]{0,900}if \(top\) w\.setAlwaysOnTop\(true, 'screen-saver'\);/.test(main), 'a window that sat above others comes back above them');
   assert.ok(/\}, INSTALL_BACK_MS\)\.unref\(\);/.test(main) && /const INSTALL_BACK_MS = 30000;/.test(main), 'the windows come back if Z is still running');
   assert.ok(/function liftSpan\(\) \{\n\s+if \(installing \|\| /.test(main), 'nothing lifts Z back up while it installs');
-  assert.ok(/installing = false;\n\s+quitForInstall = false;[^\n]*\n\s+tellBack\(\{ tempDir: \(\) => app\.getPath\('temp'\), pid: process\.pid, fs \}\);/.test(main), 'coming back tells Z Setup to close');
+  assert.ok(/installing = false;\n\s+quitForInstall = false;[^\n]*\n\s+tellBack\(\{ tempDir: \(\) => app\.getPath\('temp'\), pid: process\.pid, fs, setup: SETUP \}\);/.test(main), 'coming back tells Z Setup to close');
   const pre = readFileSyncSafe('src/preload.js');
   assert.ok(/api: 12,/.test(pre) && /update: Object\.freeze\(\{\n\s+get: \(\) => ipcRenderer\.invoke\('zd:update:get'\),\n\s+install: \(\) => ipcRenderer\.invoke\('zd:update:install'\),\n\s+onChange: \(fn\) => subscribe\(updateListeners, fn\),/.test(pre));
 });
@@ -2921,7 +2985,8 @@ test('packaging (Babi L3): Babi\'s installers carry only Babi\'s names, its own 
   assert.equal(c.nsis.include, 'dist-config/babi/installer.nsh');
   assert.equal(c.nsis.shortcutName, 'Babi');
   assert.equal(c.nsis.uninstallDisplayName, 'Babi');
-  assert.ok(!('extraResources' in c.win), 'no Z Setup inside Babi');
+  // Babi carries its own Setup for its updates' screen (O 28.12), never Z's
+  assert.deepEqual(c.win.extraResources, [{ from: 'build/babisetup/BabiSetup.exe', to: 'BabiSetup.exe' }], "Babi Setup inside Babi");
   assert.deepEqual(c.files, ['src/**/*', 'notes/babi/**/*', 'build/babi/icon.png', 'package.json']);
   assert.equal(c.linux.executableName, 'babi-desktop');
   assert.deepEqual(c.extraMetadata, { name: 'babi-desktop', productName: 'Babi', version: productVersion(pkgJson, 'babi'), zProduct: 'babi', zReleaseName: '', desktopName: 'babi-desktop.desktop', description: 'Babi for desktop.' });
@@ -2967,7 +3032,7 @@ test('packaging (Babi L3): notes/babi/<version>.json for Babi\'s version, five l
 });
 test('Babi Setup (L3b): one Setup program, built per product; Z Setup keeps every name', () => {
   const pg = readFileSyncSafe('installer/product.go');
-  for (const w of ['Latest:    "https://github.com/orvalen-X/babi-desktop-releases/releases/latest"', 'Installer: regexp.MustCompile(`^Babi-Setup-(\\d+\\.\\d+\\.\\d+)\\.exe$`)', 'Exe:       "Babi.exe"', 'FirstMin:  0,', 'Updates:   false,'])
+  for (const w of ['Latest:    "https://github.com/orvalen-X/babi-desktop-releases/releases/latest"', 'Installer: regexp.MustCompile(`^Babi-Setup-(\\d+\\.\\d+\\.\\d+)\\.exe$`)', 'Exe:       "Babi.exe"', 'FirstMin:  0,', 'Updates:   true,', 'UpdaterDir: "babi-desktop-updater"', 'UpdateMin:  0,', 'Round:      true,'])
     assert.ok(pg.includes(w), w);
   assert.ok(pg.includes('var productID = "z"'), 'the default build is Z Setup');
   const bs = readFileSyncSafe('scripts/build-setup.mjs');

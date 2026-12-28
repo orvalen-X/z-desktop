@@ -58,7 +58,7 @@ func runUpdate(u *UpdateArgs) {
 		AutoFocus: true,
 		DataPath:  filepath.Join(workDir, "WebView2"),
 		WindowOptions: webview2.WindowOptions{
-			Title:  "Z",
+			Title:  prod.Name,
 			Width:  uint(u.W),
 			Height: uint(u.H),
 			IconId: 1,
@@ -75,7 +75,7 @@ func runUpdate(u *UpdateArgs) {
 	hwnd := windows.HWND(uintptr(w.Window()))
 	// the engine is up (its white start was away from every display): on the update's display now, in the screen's
 	// own color until the page draws
-	placeWindow(hwnd, screenRect{u.X, u.Y, u.W, u.H}, u.Dark)
+	placeWindow(hwnd, screenRect{u.X, u.Y, u.W, u.H}, u.Dark, prod.Round)
 
 	var once sync.Once
 	var closing sync.Once
@@ -116,7 +116,7 @@ func runUpdate(u *UpdateArgs) {
 				watch := &UpdateWatch{
 					Version: u.Version,
 					Sys:     winUpdateSys{dir: workDir},
-					Min:     MinShow,
+					Min:     prod.UpdateMin, // Z: MinShow; Babi: none (O 28.12)
 					Release: func() { dropHold(workDir) },
 					Now:     time.Now,
 					Sleep:   time.Sleep,
@@ -132,6 +132,10 @@ func runUpdate(u *UpdateArgs) {
 		})
 	}))
 	init, _ := json.Marshal(map[string]any{"lang": u.Lang, "dark": u.Dark, "name": u.Name})
+	// the page's product before its first script, so its first frame is already the product's (as main_windows.go)
+	if prod.ID != "z" {
+		w.Init("window.zsProduct=" + jsString(prod.ID))
+	}
 	w.Init("window.addEventListener('DOMContentLoaded',()=>zu.init(" + string(init) + "))")
 	w.SetHtml(updatePage)
 	w.Run()
@@ -146,14 +150,14 @@ func (s winUpdateSys) ZBooted() bool                    { return zBooted(s.dir) 
 func (winUpdateSys) AnyZ() string                       { return findInstalledZ() }
 func (winUpdateSys) WindowShown(exe string) bool        { return zWindowShown(exe) }
 
-// InstallerRunning: a program runs from Z's updater's pending folder (%LOCALAPPDATA%\z-desktop-updater\pending,
-// electron-updater's cache for the package name "z-desktop"), which is where the update's installer runs from.
+// InstallerRunning: a program runs from the app's updater's pending folder (%LOCALAPPDATA%\<UpdaterDir>\pending,
+// electron-updater's cache: z-desktop-updater for Z, babi-desktop-updater for Babi), where the update's installer runs.
 func (winUpdateSys) InstallerRunning() bool {
 	base := os.Getenv("LOCALAPPDATA")
 	if base == "" {
 		return false
 	}
-	pending := filepath.Join(base, "z-desktop-updater", "pending") + string(filepath.Separator)
+	pending := filepath.Join(base, prod.UpdaterDir, "pending") + string(filepath.Separator)
 	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
 		return false

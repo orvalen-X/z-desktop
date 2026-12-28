@@ -250,13 +250,17 @@ func TestUpdateWatchNeverOpensZWhileTheInstallerRuns(t *testing.T) {
 }
 
 func runWatchMin(f *fakeUpd) (string, []UpdateState, time.Duration) {
+	return runWatchWithMin(f, MinShow)
+}
+
+func runWatchWithMin(f *fakeUpd, min time.Duration) (string, []UpdateState, time.Duration) {
 	f.start = time.Date(2026, 11, 29, 15, 0, 0, 0, time.UTC)
 	f.now = f.start
 	f.held = true
 	var states []UpdateState
 	var releasedAt time.Duration
 	w := &UpdateWatch{
-		Version: "0.4.11", Sys: f, Min: MinShow,
+		Version: "0.4.11", Sys: f, Min: min,
 		Now:    func() time.Time { return f.now },
 		Sleep:  func(d time.Duration) { f.now = f.now.Add(d) },
 		Report: func(s UpdateState) { states = append(states, s) },
@@ -388,5 +392,26 @@ func TestHoldFiles(t *testing.T) {
 	dropHold(dir)
 	if _, err := os.Stat(holdPath(dir)); !os.IsNotExist(err) {
 		t.Fatal("dropped")
+	}
+}
+
+// Babi (O 28.12): no minimum. The new app that waits is let go at once, and the screen ends when it is up.
+func TestUpdateWatchNoMinimumBabi(t *testing.T) {
+	if pickProduct("babi").UpdateMin != 0 || pickProduct("z").UpdateMin != MinShow {
+		t.Fatal("Babi has no minimum, Z keeps MinShow")
+	}
+	f := &fakeUpd{installAt: 5 * time.Second, waitAt: 2 * time.Second}
+	got, states, rel := runWatchWithMin(f, 0)
+	if got != "ok" || len(f.launched) != 0 {
+		t.Fatalf("got %s, launched %v", got, f.launched)
+	}
+	if rel > 8*time.Second {
+		t.Fatalf("the app was held until %v with no minimum", rel)
+	}
+	if end := states[len(states)-1]; end.Phase != "ok" || end.P != 1 {
+		t.Fatalf("ends at 100%%: %+v", end)
+	}
+	if d := f.now.Sub(f.start); d >= MinShow {
+		t.Fatalf("the screen stayed %v, as long as Z's minimum", d)
 	}
 }

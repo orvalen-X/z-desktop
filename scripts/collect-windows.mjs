@@ -29,8 +29,8 @@ take(join('dist', 'nsis-web'), (f) => /\.nsis\.7z$/.test(f), 2); // x64 and arm6
 take(join('dist', 'nsis-web'), (f) => /\.blockmap$/.test(f) || f === 'latest.yml', 0);
 take('dist-full', (f) => f.startsWith(`${N}-Setup-`) && f.endsWith('.exe'), 1);
 // Z Setup was built first (npm run dist:setup): the site's copy is still here and Z carries its own (layer 3).
-// Babi Setup (L3b) is built first by product-build.mjs; Babi carries no copy (its updates are the plain installer's).
-const setupFiles = !p.setup ? [] : p.id === 'z' ? [join('dist', 'Z-Setup.exe'), join('build', 'zsetup', 'ZSetup.exe')] : [join('dist', `${N}-Setup.exe`)];
+// Babi Setup (L3b) is built first by product-build.mjs; Babi carries its own copy too (O 28.12, its updates' screen).
+const setupFiles = !p.setup ? [] : p.id === 'z' ? [join('dist', 'Z-Setup.exe'), join('build', 'zsetup', 'ZSetup.exe')] : [join('dist', `${N}-Setup.exe`), join('build', `${p.id}setup`, `${N}Setup.exe`)];
 for (const f of setupFiles) {
   if (!existsSync(f)) {
     console.error(`${f} is missing: run npm run dist:setup before npm run dist:win`);

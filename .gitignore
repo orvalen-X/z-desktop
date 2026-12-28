@@ -6,5 +6,6 @@ out/
 dist-full/
 installer/*.syso
 build/zsetup/
+build/babisetup/
 dist-config/
 installer/winres/*.gen.json

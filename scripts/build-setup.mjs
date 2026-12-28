@@ -7,9 +7,9 @@
 // x64 only: Windows on ARM runs it as it runs the full x64 installer it downloads.
 // Needs Go (go.mod picks the exact version). Unsigned, like the other installers, until signing is turned on.
 // Babi desktop L3b (O 23.12): `node scripts/build-setup.mjs babi` builds Babi Setup from the same program:
-// dist/Babi-Setup.exe, with Babi's name, icon and page (installer/product.go, -X main.productID=babi). It is only the
-// first install's downloader: no named copy (Babi has no release name yet) and no copy inside Babi (its updates are
-// the plain installer's). Without an argument everything below is Z's, exactly as before.
+// dist/Babi-Setup.exe, with Babi's name, icon and page (installer/product.go, -X main.productID=babi). No named copy
+// (Babi has no release name yet); Babi carries a copy for its updates as Z does (O 28.12):
+// build/babisetup/BabiSetup.exe (scripts/product-build.mjs). Without an argument everything below is Z's, as before.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -66,6 +66,9 @@ try {
   if (!isZ) rmSync(join(dir, res), { force: true });
 }
 if (!isZ) {
+  // the copy the product carries for its updates (resources/<Name>Setup.exe, src/handover.js)
+  mkdirSync(join(root, 'build', `${p.id}setup`), { recursive: true });
+  copyFileSync(out, join(root, 'build', `${p.id}setup`, `${p.name}Setup.exe`));
   console.log(`built ${out} (${(statSync(out).size / 1048576).toFixed(1)} MB)`);
   process.exit(0);
 }

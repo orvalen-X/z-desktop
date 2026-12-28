@@ -4,7 +4,16 @@
 // folder. Z waits until Z Setup's window says it is up (an empty "ready" file next to the copy), at most a few
 // seconds, and then installs exactly as before; if Z Setup is missing, cannot start or does not answer, nothing else
 // changes. Only Windows installs this way (the AppImage replaces one file and restarts at once).
+// Every product with its own Setup does the same (O 28.12: "exactly the same with Babi"): Babi carries
+// resources/BabiSetup.exe and uses %TEMP%\BabiSetup; `setup` names the program and its folder (Z: ZSetup).
 const path = require('node:path');
+
+// The program's name, also its folder in %TEMP%: <Product>Setup (ZSetup, BabiSetup), letters only.
+const SETUP_RE = /^[A-Za-z]{1,16}Setup$/;
+function setupDir(temp, setup = 'ZSetup') {
+  if (!temp || !SETUP_RE.test(String(setup))) return null;
+  return path.join(temp, setup);
+}
 
 const READY_WAIT_MS = 5000;
 const READY_STEP_MS = 100;
@@ -20,21 +29,21 @@ function setupArgs({ version, lang, dark, name, rect, ready }) {
   return ['--update', '--version', version, '--lang', lang, '--dark', dark ? '1' : '0', '--name', name, '--rect', r.join(','), '--ready', ready];
 }
 
-function createHandOver({ platform, packaged, resourcesPath, tempDir, pid, fs, spawn, sleep, log = () => {} }) {
+function createHandOver({ platform, packaged, resourcesPath, tempDir, pid, fs, spawn, sleep, setup = 'ZSetup', log = () => {} }) {
   const wait = sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   // true once Z Setup's window is up; false when Z installs as before
   return async function handOver(version, info) {
     if (platform !== 'win32' || !packaged || !resourcesPath) return false;
     try {
       const temp = typeof tempDir === 'function' ? tempDir() : tempDir;
-      if (!temp) return false;
-      const src = path.join(resourcesPath, 'ZSetup.exe');
+      const dir = setupDir(temp, setup);
+      if (!dir) return false;
+      const src = path.join(resourcesPath, `${setup}.exe`);
       if (!fs.existsSync(src)) return false;
-      const dir = path.join(temp, 'ZSetup');
       fs.mkdirSync(dir, { recursive: true });
       // copies and answers left by earlier updates
       for (const f of fs.readdirSync(dir)) {
-        if (/^ZSetup-update-\d+\.exe$/.test(f) || /^(ready|back|waiting|booted)-\d+$/.test(f)) {
+        if (new RegExp(`^${setup}-update-\\d+\\.exe$`).test(f) || /^(ready|back|waiting|booted)-\d+$/.test(f)) {
           try {
             fs.rmSync(path.join(dir, f), { force: true });
           } catch {
@@ -42,7 +51,7 @@ function createHandOver({ platform, packaged, resourcesPath, tempDir, pid, fs, s
           }
         }
       }
-      const exe = path.join(dir, `ZSetup-update-${pid}.exe`);
+      const exe = path.join(dir, `${setup}-update-${pid}.exe`);
       const ready = path.join(dir, `ready-${pid}`);
       const args = setupArgs({ ...info, version, ready });
       if (!args) return false;
@@ -65,13 +74,14 @@ function createHandOver({ platform, packaged, resourcesPath, tempDir, pid, fs, s
 
 // Z came back on its own (the install did not start, main.js hideForInstall): Z Setup sees this file next to "ready"
 // and closes, so its screen never stays over Z (installer/start.go backPath, Audit-2 F1 on #56).
-function tellBack({ tempDir, pid, fs }) {
+function tellBack({ tempDir, pid, fs, setup = 'ZSetup' }) {
   try {
     const temp = typeof tempDir === 'function' ? tempDir() : tempDir;
-    if (temp) fs.writeFileSync(path.join(temp, 'ZSetup', `back-${pid}`), '');
+    const dir = setupDir(temp, setup);
+    if (dir) fs.writeFileSync(path.join(dir, `back-${pid}`), '');
   } catch {
     /* no Z Setup folder: nothing to tell */
   }
 }
 
-module.exports = { createHandOver, setupArgs, tellBack, READY_WAIT_MS };
+module.exports = { createHandOver, setupArgs, setupDir, tellBack, READY_WAIT_MS };
