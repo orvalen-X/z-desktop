@@ -13,10 +13,10 @@ const path = require('node:path');
 const { fileURLToPath } = require('node:url');
 
 const BAR_HEIGHT = 40;
-const ACTIONS = Object.freeze(['menu', 'sidebar', 'back', 'forward', 'minimize', 'maximize', 'close']);
+const ACTIONS = Object.freeze(['apps', 'menu', 'sidebar', 'back', 'forward', 'minimize', 'maximize', 'close']);
 // the page learns the bar is there from this token, and how tall it is from the number after the slash
 const UA_TOKEN = 'BabiBar/1';
-// the one event babi.chat hears from the bar (its sidebar button), on its own window
+// the one event babi.chat hears from the bar (its corner and sidebar buttons), on its own window
 const PAGE_EVENT = 'babi-app-bar';
 const COLORS = Object.freeze({ night: '#1c1b1a', day: '#ecebe8' });
 
@@ -45,6 +45,7 @@ function nightOf(color, systemDark) {
 // The words on the bar's buttons (tooltips and screen readers), from the app's strings.
 function barLabels(s) {
   return {
+    apps: s.barApps,
     menu: s.barMenu,
     sidebar: s.barSidebar,
     back: s.barBack,
@@ -108,10 +109,16 @@ function createBabiBar(deps) {
   function act(what) {
     if (!alive()) return;
     const h = page.navigationHistory;
+    // only babi.chat itself hears the page's buttons (not the offline page, not a sign-in page on the way)
+    const onApp = deps.isAppUrl(page.getURL());
+    const tell = (word) => page.executeJavaScript(`window.dispatchEvent(new CustomEvent('${PAGE_EVENT}', { detail: { do: '${word}' } }))`).catch(() => {});
     if (what === 'menu') popMenu();
-    else if (what === 'sidebar') {
-      // only babi.chat itself hears it (not the offline page, not a sign-in page on the way)
-      if (deps.isAppUrl(page.getURL())) page.executeJavaScript(`window.dispatchEvent(new CustomEvent('${PAGE_EVENT}', { detail: { do: 'sidebar' } }))`).catch(() => {});
+    else if (what === 'apps') {
+      // the corner button opens and closes Babi's apps list (O 28.12); away from babi.chat it is the app's menu
+      if (onApp) tell('apps');
+      else popMenu();
+    } else if (what === 'sidebar') {
+      if (onApp) tell('sidebar');
     } else if (what === 'back') {
       if (h && h.canGoBack()) h.goBack();
     } else if (what === 'forward') {

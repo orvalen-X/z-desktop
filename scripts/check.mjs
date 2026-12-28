@@ -2706,7 +2706,7 @@ test('Babi bar (L5): Babi\'s own bar, Z never; its page asks only with its own w
   assert.equal(pr.barFromSource(['electron', '.', '--product=babi', '--bar=own'], true), true);
   assert.equal(pr.barFromSource(['Babi.exe', '--bar=own'], undefined), false);
   assert.equal(pr.barFromSource(['electron', '.'], true), false);
-  // a button: only the bar's own page, only its seven words
+  // a button: only the bar's own page, only its eight words
   const file = path.resolve('src/babibar.html');
   const u = pathToFileURL(file).href;
   for (const w of bb.ACTIONS) assert.equal(bb.barAction(`${u}?do=${w}`, file), w);
@@ -2728,6 +2728,10 @@ test('Babi bar (L5): Babi\'s own bar, Z never; its page asks only with its own w
   assert.ok(!/https?:\/\/(?!www\.w3\.org)/.test(html), 'no network');
   for (const want of ['M19 17v-1.5a4.5 4.5 0 0 0-4.5-4.5H6M10 7l-4 4 4 4', 'M7 16.5h10', 'M7.5 7.5l9 9M16.5 7.5l-9 9', '#1c1b1a', '#ecebe8', '#EA7200', '#C96300', '-webkit-app-region: drag'])
     assert.ok(html.includes(want), want);
+  // the corner button opens and closes Babi's apps list on babi.chat (O 28.12); the menu is a right-click on the bar
+  assert.ok(html.includes('data-do="apps" id="apps"') && !html.includes('data-do="menu"') && html.includes("location.assign('?do=menu');"));
+  const bbSrc = readFileSyncSafe('src/babiBar.js');
+  assert.ok(bbSrc.includes("if (onApp) tell('apps');\n      else popMenu();") && bbSrc.includes("if (onApp) tell('sidebar');"));
   // main: the bar only with ownBar, its view with no preload, the page told by the user agent only
   const main = readFileSyncSafe('src/main.js');
   assert.ok(main.includes('if (!FULL && ownBar) {') && main.includes('webPreferences: secureWebPreferences(false),\n      // read at each change, so a new language reaches the bar without a restart\n      labels: () => babiBar.barLabels(t()),'));

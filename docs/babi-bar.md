@@ -25,9 +25,11 @@ shows the bar while the flag is off. Z is always `"system"` (its window is full 
    that strip in the bar's colour: night `#1c1b1a`, day `#ecebe8`.
 2. Set `<meta name="theme-color">` to the same colour, and change it when day/night changes. The bar follows it
    (dark colour = night); without it the bar follows the system.
-3. The sidebar button: `window.addEventListener('babi-app-bar', (e) => e.detail.do === 'sidebar' && toggleSidebar())`.
-   Only babi.chat's own pages hear it.
-4. Back/forward are the window's own history; the menu (reload, full screen, check for updates, quit) is the app's.
+3. The sidebar and corner buttons: `window.addEventListener('babi-app-bar', (e) => ...)` with `e.detail.do` =
+   `'sidebar'` (open/close the sidebar) or `'apps'` (the corner button opens and closes the apps list, O 28.12).
+   Only babi.chat's own pages hear them; away from babi.chat the corner button shows the app's menu.
+4. Back/forward are the window's own history; the menu (reload, full screen, check for updates, quit) is the app's,
+   on a right-click on the bar's buttons (since O 28.12; before, it was the corner button).
 
 ## Order
 
