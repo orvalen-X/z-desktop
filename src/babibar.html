@@ -7,7 +7,7 @@
 <style>
   /* Babi's own title bar (L5, O 23.12 21:21Z, way B; frozen canvas babi-desktop/l5-titlebar/Main.dc.html): one 40px
      bar, no name and no logo. Left: apps (the corner button, O 28.12), sidebar, back, forward. Right (Windows order): minimize, maximize/restore,
-     close. Our own glyphs, monochrome; orange only on the corner button's dot and behind close on hover. The whole bar moves
+     close. Our own glyphs, monochrome; orange only on the corner button's dot, and behind the corner button and close on hover. The whole bar moves
      the window; the buttons do not. Nothing here can be selected or dragged out. */
   :root { --bar:#1c1b1a; --ink:#ecebe8; --hov:rgba(255,255,255,.09); --prs:rgba(255,255,255,.13); --line:rgba(255,255,255,.08); }
   body.day { --bar:#ecebe8; --ink:#1d1c1a; --hov:rgba(0,0,0,.06); --prs:rgba(0,0,0,.11); --line:rgba(0,0,0,.1); }
@@ -18,7 +18,15 @@
   button { -webkit-app-region: no-drag; border: 0; background: transparent; color: inherit; padding: 0; margin: 0;
            display: flex; align-items: center; justify-content: center; cursor: default; font: inherit; }
   svg { display: block; }
-  .left { display: flex; align-items: center; gap: 4px; padding-left: 12px; }
+  .left { display: flex; align-items: center; gap: 4px; }
+  /* the corner button (apps, O 28.12): the whole top-left corner is the button, 46x40 like close on the other side,
+     and like close it turns Z's orange with a white glyph under the mouse */
+  .cx { width: 46px; height: 40px; margin-right: 4px; border-top-left-radius: 8px; }
+  .cx:hover { background: #EA7200; color: #fff; }
+  .cx:active { background: #C96300; color: #fff; }
+  .cx:hover .dot, .cx:active .dot { fill: #fff; }
+  .cx:focus-visible { outline: 2px solid #8a8780; outline-offset: -2px; }
+  body.max .cx { border-top-left-radius: 0; }
   .sep { width: 1px; height: 14px; background: var(--line); margin: 0 4px; }
   /* the left buttons: 32x40, the hover a soft 30x28 square */
   .ci { width: 32px; height: 40px; }
@@ -42,18 +50,20 @@
   body.max #restore { display: block; }
   /* Mac: the system's own three lights stay on the left (trafficLightPosition); no window buttons of ours */
   body.mac .left { padding-left: 80px; }
+  body.mac .cx { border-radius: 8px; }
   body.mac .right { display: none; }
   @media (prefers-reduced-motion: reduce) { .ci .cb { transition: none; } }
   @media (forced-colors: active) {
     body { background: Canvas; color: CanvasText; }
-    .ci:hover .cb, .tb:hover, .tbx:hover { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+    .ci:hover .cb, .tb:hover, .tbx:hover, .cx:hover { background: Highlight; color: HighlightText; forced-color-adjust: none; }
     .dot { fill: CanvasText; }
+    .cx:hover .dot, .cx:active .dot { fill: HighlightText; }
   }
 </style>
 </head>
 <body>
   <div class="left">
-    <button class="ci" data-do="apps" id="apps"><span class="cb"><svg width="15" height="15" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.3h7M2.5 7.7h4"/><circle class="dot" cx="9.3" cy="7.7" r=".9" fill="#EA7200" stroke="none"/></svg></span></button>
+    <button class="cx" data-do="apps" id="apps"><span class="cb"><svg width="15" height="15" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.3h7M2.5 7.7h4"/><circle class="dot" cx="9.3" cy="7.7" r=".9" fill="#EA7200" stroke="none"/></svg></span></button>
     <button class="ci" data-do="sidebar" id="sidebar"><span class="cb"><svg width="15" height="15" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="1.8" y="2.3" width="8.4" height="7.4" rx="2.2"/><path d="M1.8 4.5a2.2 2.2 0 0 1 2.2-2.2h1v7.4H4a2.2 2.2 0 0 1-2.2-2.2Z" fill="currentColor" stroke="none" opacity=".55"/></svg></span></button>
     <span class="sep"></span>
     <button class="ci" data-do="back" id="back" aria-disabled="true"><span class="cb"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 17v-1.5a4.5 4.5 0 0 0-4.5-4.5H6M10 7l-4 4 4 4"/></svg></span></button>
