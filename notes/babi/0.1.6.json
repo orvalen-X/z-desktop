@@ -1,18 +1,18 @@
 {
   "en": [
-    "The corner button at the top left opens and closes your apps"
+    "The first button on the top bar opens and closes the apps list"
   ],
   "he": [
-    "הכפתור בפינה השמאלית העליונה פותח וסוגר את האפליקציות שלך"
+    "הכפתור הראשון בפס העליון פותח וסוגר את רשימת האפליקציות"
   ],
   "es": [
-    "El botón de la esquina superior izquierda abre y cierra tus aplicaciones"
+    "El primer botón de la barra superior abre y cierra la lista de aplicaciones"
   ],
   "ar": [
-    "زر الزاوية في أعلى اليسار يفتح تطبيقاتك ويغلقها"
+    "الزر الأول في الشريط العلوي يفتح قائمة التطبيقات ويغلقها"
   ],
   "ru": [
-    "Кнопка в левом верхнем углу открывает и закрывает ваши приложения"
+    "Первая кнопка на верхней панели открывает и закрывает список приложений"
   ],
   "fixes": {
     "en": [
