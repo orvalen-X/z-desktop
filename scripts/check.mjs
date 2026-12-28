@@ -2760,6 +2760,8 @@ test('Babi bar (L5): Babi\'s own bar, Z never; its page asks only with its own w
   for (const want of ['M19 17v-1.5a4.5 4.5 0 0 0-4.5-4.5H6M10 7l-4 4 4 4', 'M7 16.5h10', 'M7.5 7.5l9 9M16.5 7.5l-9 9', '#1c1b1a', '#ecebe8', '#EA7200', '#C96300', '-webkit-app-region: drag'])
     assert.ok(html.includes(want), want);
   // the corner button opens and closes Babi's apps list on babi.chat (O 28.12); the menu is a right-click on the bar
+  // the corner button is the whole top-left corner, orange under the mouse like close (O 28.12)
+  assert.ok(html.includes('<button class="cx" data-do="apps" id="apps">') && html.includes('.cx { width: 46px; height: 40px;') && html.includes('.cx:hover { background: #EA7200; color: #fff; }'));
   assert.ok(html.includes('data-do="apps" id="apps"') && !html.includes('data-do="menu"') && html.includes("location.assign('?do=menu');"));
   const bbSrc = readFileSyncSafe('src/babiBar.js');
   assert.ok(bbSrc.includes("if (onApp) tell('apps');\n      else popMenu();") && bbSrc.includes("if (onApp) tell('sidebar');"));
