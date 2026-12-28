@@ -1,0 +1,34 @@
+{
+  "en": [
+    "The corner button at the top left opens and closes your apps"
+  ],
+  "he": [
+    "הכפתור בפינה השמאלית העליונה פותח וסוגר את האפליקציות שלך"
+  ],
+  "es": [
+    "El botón de la esquina superior izquierda abre y cierra tus aplicaciones"
+  ],
+  "ar": [
+    "زر الزاوية في أعلى اليسار يفتح تطبيقاتك ويغلقها"
+  ],
+  "ru": [
+    "Кнопка в левом верхнем углу открывает и закрывает ваши приложения"
+  ],
+  "fixes": {
+    "en": [
+      "The app menu (reload, updates, quit) opens with a right-click on the top bar's buttons"
+    ],
+    "he": [
+      "תפריט האפליקציה (רענון, עדכונים, יציאה) נפתח בלחיצה ימנית על כפתורי הפס העליון"
+    ],
+    "es": [
+      "El menú de la app (recargar, actualizar, salir) se abre con clic derecho en los botones de la barra superior"
+    ],
+    "ar": [
+      "قائمة التطبيق (إعادة التحميل، التحديثات، الخروج) تُفتح بالنقر الأيمن على أزرار الشريط العلوي"
+    ],
+    "ru": [
+      "Меню приложения (перезагрузка, обновления, выход) открывается правым щелчком по кнопкам верхней панели"
+    ]
+  }
+}
