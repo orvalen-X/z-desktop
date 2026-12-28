@@ -55,8 +55,9 @@ if(window.zsProduct==="babi"){document.documentElement.dataset.product="babi";do
   /* Babi: the same screen as Babi's own update screen (src/update.html ?mark=babi): Babi's B, filled in Z's orange. Its
      "go" ends in Babi's start screen (src/boot-babi.html), flat in Babi's ground: night, or day when Babi is in day. */
   /* The screen takes the place of Babi's whole window, bar included (src/babiBar.js BAR_HEIGHT 40): its top 40px stay
-     Babi's bar ground and everything else sits where Babi's own update screen (under the bar) had it, so nothing moves. */
-  [data-product="babi"] { --bar: 40px; --t: max(64px, calc(50vh + 20px - 190px)); }
+     Babi's bar ground. Babi's own pages (its update screen, its start screen) are laid out on the whole window with the
+     bar drawn over their top, so this page keeps the same whole-window layout and nothing moves (Babi 0.1.9 fix). */
+  [data-product="babi"] { --bar: 40px; }
   .bar { display: none; }
   [data-product="babi"] .bar { display: block; position: fixed; left: 0; right: 0; top: 0; height: var(--bar); background: #1c1b1a; z-index: 1; }
   [data-product="babi"].light .bar { background: #ecebe8; }
@@ -162,13 +163,11 @@ if(window.zsProduct==="babi"){document.documentElement.dataset.product="babi";do
   // the Z of the boot screen, in this window's pixels (the window covers the same display as Z's window)
   function go() {
     if (goAt || phase === 'late') return;
-    // Babi: its start screen is the page under its 40px bar, so the B grows into that page's B
-    var bar = root.dataset.product === 'babi' ? 40 : 0;
-    var w = innerWidth, h = innerHeight - bar, t = Math.max(24, h / 2 - 190) + bar;
-    var size = 0.26 * Math.min(w, h), k = size / 176, cy = bar + 0.42 * h, dy = cy - (t + 88);
+    var w = innerWidth, h = innerHeight, t = Math.max(24, h / 2 - 190);
+    var size = 0.26 * Math.min(w, h), k = size / 176, dy = 0.42 * h - (t + 88);
     $('flowZ').style.transform = 'translateY(' + dy + 'px) scale(' + k + ')';
     // the warm light follows: centered on the Z, 2.4 times its size (tide.js)
-    $('glow').style.transform = 'translateY(' + (cy - (t + 76)) + 'px) scale(' + (2.4 * size / 420) + ')';
+    $('glow').style.transform = 'translateY(' + (0.42 * h - (t + 76)) + 'px) scale(' + (2.4 * size / 420) + ')';
     root.classList.add('go');
     goAt = performance.now();
     phase = 'go';
