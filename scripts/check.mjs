@@ -2378,8 +2378,13 @@ test("Babi's update (O 28.12): the same hand-over with Babi Setup, in Babi's own
   // main.js: one name per product, a normal window's own place, its own day or night
   const main = readFileSyncSafe('src/main.js');
   assert.ok(main.includes('const SETUP = `${product.name}Setup`;') && main.includes('setup: SETUP,'));
-  assert.ok(/if \(!FULL && win && !win\.isDestroyed\(\)\) \{\n\s+const b = win\.getBounds\(\);\n\s+return typeof screen\.dipToScreenRect === 'function' \? screen\.dipToScreenRect\(win, b\) : b;/.test(main), "Babi's window, in screen pixels");
+  assert.ok(/if \(!FULL && win && !win\.isDestroyed\(\)\) \{\n\s+\/\/[^\n]*\n\s+const b = win\.isMinimized\(\) && typeof win\.getNormalBounds === 'function' \? win\.getNormalBounds\(\) : win\.getBounds\(\);\n\s+return typeof screen\.dipToScreenRect === 'function' \? screen\.dipToScreenRect\(win, b\) : b;/.test(main), "Babi's window, in screen pixels");
   assert.ok(main.includes('fs, setup: SETUP, log:'), 'the new app waits for its own Setup');
+  // no preload in Babi: its view's first finished page (its start screen) tells Babi Setup, from the main process
+  assert.ok(/function tellSetupWhenPainted\(\) \{\n\s+paintForSetup = true;\n\s+if \(!FULL\) return;/.test(main), "Babi never waits for the preload's word");
+  assert.ok(/function paintedFromMain\(wc\) \{\n\s+if \(FULL \|\| !paintForSetup\) return;\n\s+wc\.once\('did-finish-load', \(\) => setTimeout\(\(\) => !wc\.isDestroyed\(\) && setupPainted\(wc\), 100\)\);/.test(main));
+  assert.ok(/setBackgroundThrottling\(false\);\n\s+paintedFromMain\(zView\.webContents\);/.test(main), 'hooked when the view is made, before its first page');
+  assert.ok(/function setupPainted\(wc\) \{\n\s+const tell = \(\) => \{\n\s+tellBooted\([^\n]+\n\s+paintForSetup = false;\n\s+if \(!wc\.isDestroyed\(\)\) wc\.setBackgroundThrottling\(true\);/.test(main), 'throttling back on after the word');
   // Babi carries its copy (build-setup.mjs makes it, collect-windows.mjs requires it)
   assert.ok(readFileSyncSafe('scripts/build-setup.mjs').includes("copyFileSync(out, join(root, 'build', `${p.id}setup`, `${p.name}Setup.exe`));"));
   assert.ok(readFileSyncSafe('scripts/collect-windows.mjs').includes("join('build', `${p.id}setup`, `${N}Setup.exe`)"));
@@ -2438,7 +2443,7 @@ test('install screen minimum: the new Z waits while Z Setup holds, never for a s
   assert.ok(main.includes("if (held === 'waited') tellSetupWhenPainted();"), 'only after Z waited for Z Setup');
   assert.ok(/if \(!wc \|\| event\.sender !== wc \|\| event\.senderFrame !== wc\.mainFrame\) return;\n\s+ipcMain\.removeListener\('zd:painted', onPainted\);/.test(main), "Z's own view, once");
   assert.ok(readFileSyncSafe('src/preload.js').includes("requestAnimationFrame(() => requestAnimationFrame(() => ipcRenderer.send('zd:painted')))"), 'two frames after the page is parsed');
-  assert.ok(main.includes('  if (paintForSetup) zView.webContents.setBackgroundThrottling(false);') && main.includes('      if (!wc.isDestroyed()) wc.setBackgroundThrottling(true);'), 'Z draws under the covering screen, only until it said so (Closure-old S2)');
+  assert.ok(main.includes('  if (paintForSetup) zView.webContents.setBackgroundThrottling(false);') && main.includes('    if (!wc.isDestroyed()) wc.setBackgroundThrottling(true);'), 'Z draws under the covering screen, only until it said so (Closure-old S2)');
 });
 test('start of an update: no taskbar over Z and no empty moment before Z Setup draws (O recording 29.11)', () => {
   const main = readFileSyncSafe('src/main.js');

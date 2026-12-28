@@ -643,7 +643,8 @@ function hideForInstall() {
 function updateDisplayRect() {
   try {
     if (!FULL && win && !win.isDestroyed()) {
-      const b = win.getBounds();
+      // minimized: its place on the screen, not the parked minimized frame (Closure-old SHOULD on #95)
+      const b = win.isMinimized() && typeof win.getNormalBounds === 'function' ? win.getNormalBounds() : win.getBounds();
       return typeof screen.dipToScreenRect === 'function' ? screen.dipToScreenRect(win, b) : b;
     }
     const id = span && span.active() ? span.mainId() : null;
@@ -1425,22 +1426,34 @@ function liftSpan() {
 // After an update Z Setup's screen stays over the new Z until Z's window has drawn its first frame (Closure-old M1 on
 // 0.4.23): the preload of Z's view says it once per page (zd:painted); the first one of the run, from the top frame of
 // Z's own view, on the screen, is told to Z Setup. Nothing from the page itself, and nothing else is read or sent.
+// A product with no preload (Babi: babi.chat sees a plain browser window) cannot say it: its view's first page that
+// finished loading is its start screen (boot-babi.html, a static picture), told from the main process the same way
+// (paintedFromMain, Closure-old MUST on #95). Nothing from the page is read.
 let paintForSetup = false;
+function setupPainted(wc) {
+  const tell = () => {
+    tellBooted({ tempDir: () => app.getPath('temp'), pid: process.pid, fs, setup: SETUP });
+    paintForSetup = false;
+    if (!wc.isDestroyed()) wc.setBackgroundThrottling(true);
+  };
+  if (win && !win.isDestroyed() && !win.isVisible()) win.once('show', () => setTimeout(tell, 100));
+  else tell();
+}
 function tellSetupWhenPainted() {
   paintForSetup = true;
+  if (!FULL) return; // no preload (only Z has it): the view tells it when it is made (paintedFromMain)
   const onPainted = (event) => {
     const wc = zView && zView.webContents;
     if (!wc || event.sender !== wc || event.senderFrame !== wc.mainFrame) return;
     ipcMain.removeListener('zd:painted', onPainted);
-    const tell = () => {
-      tellBooted({ tempDir: () => app.getPath('temp'), pid: process.pid, fs, setup: SETUP });
-      paintForSetup = false;
-      if (!wc.isDestroyed()) wc.setBackgroundThrottling(true);
-    };
-    if (win && !win.isDestroyed() && !win.isVisible()) win.once('show', () => setTimeout(tell, 100));
-    else tell();
+    setupPainted(wc);
   };
   ipcMain.on('zd:painted', onPainted);
+}
+// No preload: the first main-frame page of the view that finished loading, then one frame's time to be drawn.
+function paintedFromMain(wc) {
+  if (FULL || !paintForSetup) return;
+  wc.once('did-finish-load', () => setTimeout(() => !wc.isDestroyed() && setupPainted(wc), 100));
 }
 
 // ---------- requests from Z's page ----------
@@ -1809,6 +1822,7 @@ function createWindow() {
   // under Z Setup's screen (topmost, covering it) Windows may count Z as hidden and stop its frames: Z draws anyway
   // until it said its first frame is drawn (tellSetupWhenPainted, Closure-old S2 on 0.4.23)
   if (paintForSetup) zView.webContents.setBackgroundThrottling(false);
+  paintedFromMain(zView.webContents);
   // Extend: a window Z prepared for a display is locked down and covers that display.
   zView.webContents.on('did-create-window', (child, details) => {
     const id = surfaces && surfaces.displayOfOpening(details && details.frameName);
