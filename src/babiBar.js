@@ -50,7 +50,7 @@ function barNightOf(color) {
 // from the page's top frame (a frame inside the page is not babi.chat's own), only while the page is babi.chat itself.
 function monitorOf(details, isApp) {
   if (!details || typeof details.message !== 'string' || !details.message.startsWith(MONITOR_LINE)) return null;
-  if (details.frame && details.frame.parent) return null;
+  if (!details.frame || details.frame.parent) return null; // an unknown frame counts as not the top one
   if (!isApp) return null;
   const v = details.message.slice(MONITOR_LINE.length);
   return MONITOR_STATES.includes(v) ? v : null;

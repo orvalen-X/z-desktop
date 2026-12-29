@@ -2906,11 +2906,12 @@ test('Babi bar (L5): Babi\'s own bar, Z never; its page asks only with its own w
   {
     const L = bb.MONITOR_LINE;
     assert.equal(bb.monitorOf({ message: `${L}on`, frame: { parent: null } }, true), 'on');
-    assert.equal(bb.monitorOf({ message: `${L}off` }, true), 'off');
-    assert.equal(bb.monitorOf({ message: `${L}none` }, true), 'none');
+    assert.equal(bb.monitorOf({ message: `${L}off`, frame: { parent: null } }, true), 'off');
+    assert.equal(bb.monitorOf({ message: `${L}none`, frame: { parent: null } }, true), 'none');
+    assert.equal(bb.monitorOf({ message: `${L}on` }, true), null, 'an unknown frame');
     for (const bad of [{ message: `${L}on`, frame: { parent: {} } }, { message: `${L}yes` }, { message: `x ${L}on` }, { message: 5 }, null])
       assert.equal(bb.monitorOf(bad, true), null, JSON.stringify(bad));
-    assert.equal(bb.monitorOf({ message: `${L}on` }, false), null, 'not babi.chat');
+    assert.equal(bb.monitorOf({ message: `${L}on`, frame: { parent: null } }, false), null, 'not babi.chat');
     const { EventEmitter } = require('node:events');
     const told = [];
     const states = [];
@@ -2927,10 +2928,11 @@ test('Babi bar (L5): Babi\'s own bar, Z never; its page asks only with its own w
     const page = Object.assign(new EventEmitter(), { navigationHistory: { canGoBack: () => false, canGoForward: () => false }, getURL: () => url, executeJavaScript: (js) => (told.push(/do: '([a-z-]+)'/.exec(js)[1]), Promise.resolve()) });
     const nativeTheme = Object.assign(new EventEmitter(), { shouldUseDarkColors: false });
     const ctl = bb.createBabiBar({ WebContentsView: View, Menu: {}, nativeTheme, win, page, file, isMac: false, webPreferences: {}, labels: () => ({}), isAppUrl: (u) => u.startsWith('https://babi.chat/'), relayout() {}, isFullscreen: () => false, setFullscreen() {}, menu: {}, lastNight: true, onNight() {} });
+    const top = { parent: null };
     const press = (w) => ctl.view.webContents.emit('will-navigate', { preventDefault() {} }, `${u}?do=${w}`);
     press('monitor');
     assert.deepEqual(told, [], 'no button offered: nothing asked');
-    page.emit('console-message', { message: `${L}off` });
+    page.emit('console-message', { message: `${L}off`, frame: top });
     assert.equal(states.pop(), 'off');
     assert.deepEqual(told, ['monitor-here']);
     press('monitor');
@@ -2938,9 +2940,9 @@ test('Babi bar (L5): Babi\'s own bar, Z never; its page asks only with its own w
     page.emit('did-navigate');
     press('monitor');
     assert.equal(told.length, 2, 'a new page: no button until it says so');
-    page.emit('console-message', { message: `${L}on` });
+    page.emit('console-message', { message: `${L}on`, frame: top });
     url = 'https://example.com/';
-    page.emit('console-message', { message: `${L}off` });
+    page.emit('console-message', { message: `${L}off`, frame: top });
     press('monitor');
     assert.equal(told.length, 3, 'away from babi.chat: nothing heard, nothing asked');
     url = 'https://babi.chat/';

@@ -7,7 +7,7 @@
 <style>
   /* Babi's own title bar (L5, O 23.12 21:21Z, way B; frozen canvas babi-desktop/l5-titlebar/Main.dc.html): one 40px
      bar, no name and no logo. Left: apps (the corner button, O 28.12), sidebar, back, forward, and the live monitor (research team only, O 29.12). Right (Windows order): minimize, maximize/restore,
-     close. Our own glyphs, monochrome; orange only on the corner button's dot, and behind the corner button and close on hover. The whole bar moves
+     close. Our own glyphs, monochrome; orange only on the corner button's dot, the live monitor's glyph while it is on, and behind the corner button and close on hover. The whole bar moves
      the window; the buttons do not. Nothing here can be selected or dragged out. */
   :root { --bar:#1c1b1a; --ink:#ecebe8; --hov:rgba(255,255,255,.09); --prs:rgba(255,255,255,.13); --line:rgba(255,255,255,.08); }
   body.day { --bar:#ecebe8; --ink:#1d1c1a; --hov:rgba(0,0,0,.06); --prs:rgba(0,0,0,.11); --line:rgba(0,0,0,.1); }
@@ -40,6 +40,7 @@
      like the monitor button in Babi's chat header */
   [hidden] { display: none !important; }
   .ci[aria-pressed="true"] { color: #EA7200; }
+  .ci[aria-pressed="true"] .cb { background: var(--hov); }
   /* the window buttons: 46x40 each */
   .right { display: flex; }
   .tb { width: 46px; height: 40px; }
@@ -61,6 +62,8 @@
     body { background: Canvas; color: CanvasText; }
     .ci:hover .cb, .tb:hover, .tbx:hover, .cx:hover { background: Highlight; color: HighlightText; forced-color-adjust: none; }
     .dot { fill: CanvasText; }
+    .ci[aria-pressed="true"] { color: Highlight; }
+    .ci[aria-pressed="true"] .cb { outline: 1px solid Highlight; }
     .cx:hover .dot, .cx:active .dot { fill: HighlightText; }
   }
 </style>
