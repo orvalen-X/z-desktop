@@ -2859,7 +2859,7 @@ test('Babi bar (L5): Babi\'s own bar, Z never; its page asks only with its own w
   assert.equal(pr.barFromSource(['electron', '.', '--product=babi', '--bar=own'], true), true);
   assert.equal(pr.barFromSource(['Babi.exe', '--bar=own'], undefined), false);
   assert.equal(pr.barFromSource(['electron', '.'], true), false);
-  // a button: only the bar's own page, only its eight words
+  // a button: only the bar's own page, only its words
   const file = path.resolve('src/babibar.html');
   const u = pathToFileURL(file).href;
   for (const w of bb.ACTIONS) assert.equal(bb.barAction(`${u}?do=${w}`, file), w);
@@ -2901,6 +2901,52 @@ test('Babi bar (L5): Babi\'s own bar, Z never; its page asks only with its own w
     page.emit('did-change-theme-color', {}, bb.COLORS.day);
     assert.deepEqual(kept, [false], 'kept once per change');
   }
+  // the live monitor button (E2, O 29.12): only from babi.chat's own top frame, only the exact line; a new page or a
+  // gone page hides it; a press asks the page only while it offered the button; the page hears "monitor-here"
+  {
+    const L = bb.MONITOR_LINE;
+    assert.equal(bb.monitorOf({ message: `${L}on`, frame: { parent: null } }, true), 'on');
+    assert.equal(bb.monitorOf({ message: `${L}off` }, true), 'off');
+    assert.equal(bb.monitorOf({ message: `${L}none` }, true), 'none');
+    for (const bad of [{ message: `${L}on`, frame: { parent: {} } }, { message: `${L}yes` }, { message: `x ${L}on` }, { message: 5 }, null])
+      assert.equal(bb.monitorOf(bad, true), null, JSON.stringify(bad));
+    assert.equal(bb.monitorOf({ message: `${L}on` }, false), null, 'not babi.chat');
+    const { EventEmitter } = require('node:events');
+    const told = [];
+    const states = [];
+    class View {
+      constructor() {
+        this.webContents = Object.assign(new EventEmitter(), { loadFile() {}, isDestroyed: () => false, setWindowOpenHandler() {}, executeJavaScript: (js) => { const m = /window\.babiBar\((.*)\)$/.exec(js); if (m) states.push(JSON.parse(m[1]).monitor); return Promise.resolve(); } });
+      }
+      setBackgroundColor() {}
+      setVisible() {}
+      setBounds() {}
+    }
+    const win = Object.assign(new EventEmitter(), { isDestroyed: () => false, isMaximized: () => false, isFullScreen: () => false });
+    let url = 'https://babi.chat/';
+    const page = Object.assign(new EventEmitter(), { navigationHistory: { canGoBack: () => false, canGoForward: () => false }, getURL: () => url, executeJavaScript: (js) => (told.push(/do: '([a-z-]+)'/.exec(js)[1]), Promise.resolve()) });
+    const nativeTheme = Object.assign(new EventEmitter(), { shouldUseDarkColors: false });
+    const ctl = bb.createBabiBar({ WebContentsView: View, Menu: {}, nativeTheme, win, page, file, isMac: false, webPreferences: {}, labels: () => ({}), isAppUrl: (u) => u.startsWith('https://babi.chat/'), relayout() {}, isFullscreen: () => false, setFullscreen() {}, menu: {}, lastNight: true, onNight() {} });
+    const press = (w) => ctl.view.webContents.emit('will-navigate', { preventDefault() {} }, `${u}?do=${w}`);
+    press('monitor');
+    assert.deepEqual(told, [], 'no button offered: nothing asked');
+    page.emit('console-message', { message: `${L}off` });
+    assert.equal(states.pop(), 'off');
+    assert.deepEqual(told, ['monitor-here']);
+    press('monitor');
+    assert.deepEqual(told, ['monitor-here', 'monitor']);
+    page.emit('did-navigate');
+    press('monitor');
+    assert.equal(told.length, 2, 'a new page: no button until it says so');
+    page.emit('console-message', { message: `${L}on` });
+    url = 'https://example.com/';
+    page.emit('console-message', { message: `${L}off` });
+    press('monitor');
+    assert.equal(told.length, 3, 'away from babi.chat: nothing heard, nothing asked');
+    url = 'https://babi.chat/';
+    page.emit('render-process-gone', {}, {});
+    assert.equal(states.pop(), 'none');
+  }
   // the window: no system frame on Windows/Linux, the Mac keeps its lights
   assert.deepEqual(bb.windowOptions(false), { frame: false });
   assert.equal(bb.windowOptions(true).titleBarStyle, 'hidden');
@@ -2910,6 +2956,7 @@ test('Babi bar (L5): Babi\'s own bar, Z never; its page asks only with its own w
   // the page: no preload, no network, one script; the canvas's glyphs and colours
   const html = readFileSyncSafe('src/babibar.html');
   assert.ok(!/https?:\/\/(?!www\.w3\.org)/.test(html), 'no network');
+  assert.ok(html.includes('data-do="monitor" id="monitor"') && html.includes("label(mon, state.monitor === 'on' ? 'monitorHide' : 'monitorShow');"));
   for (const want of ['M19 17v-1.5a4.5 4.5 0 0 0-4.5-4.5H6M10 7l-4 4 4 4', 'M7 16.5h10', 'M7.5 7.5l9 9M16.5 7.5l-9 9', '#1c1b1a', '#ecebe8', '#EA7200', '#C96300', '-webkit-app-region: drag'])
     assert.ok(html.includes(want), want);
   // the corner button opens and closes Babi's apps list on babi.chat (O 28.12); the menu is a right-click on the bar
