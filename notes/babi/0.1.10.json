@@ -1,0 +1,34 @@
+{
+  "en": [
+    "For the research team: the live monitor's show/hide button is now in Babi's top bar"
+  ],
+  "he": [
+    "לצוות המחקר: כפתור ההצגה וההסתרה של המוניטור החי נמצא עכשיו בסרגל העליון של Babi"
+  ],
+  "es": [
+    "Para el equipo de investigación: el botón para mostrar u ocultar el monitor en vivo está ahora en la barra superior de Babi"
+  ],
+  "ar": [
+    "لفريق البحث: زر إظهار الشاشة المباشرة وإخفائها أصبح الآن في الشريط العلوي لـ Babi"
+  ],
+  "ru": [
+    "Для исследовательской команды: кнопка показа и скрытия живого монитора теперь в верхней панели Babi"
+  ],
+  "fixes": {
+    "en": [
+      "The monitor button no longer shows twice: when the top bar has it, the chat header does not"
+    ],
+    "he": [
+      "כפתור המוניטור כבר לא מופיע פעמיים: כשהוא בסרגל העליון, הוא לא בכותרת הצ'אט"
+    ],
+    "es": [
+      "El botón del monitor ya no aparece dos veces: si está en la barra superior, no está en la cabecera del chat"
+    ],
+    "ar": [
+      "لم يعد زر الشاشة يظهر مرتين: عندما يكون في الشريط العلوي لا يظهر في رأس الدردشة"
+    ],
+    "ru": [
+      "Кнопка монитора больше не показывается дважды: если она в верхней панели, её нет в заголовке чата"
+    ]
+  }
+}
