@@ -13,12 +13,16 @@ const path = require('node:path');
 const { fileURLToPath } = require('node:url');
 
 const BAR_HEIGHT = 40;
-const ACTIONS = Object.freeze(['apps', 'menu', 'sidebar', 'back', 'forward', 'minimize', 'maximize', 'close']);
+const ACTIONS = Object.freeze(['apps', 'menu', 'sidebar', 'back', 'forward', 'monitor', 'minimize', 'maximize', 'close']);
 // the page learns the bar is there from this token, and how tall it is from the number after the slash
 const UA_TOKEN = 'BabiBar/1';
 // the one event babi.chat hears from the bar (its corner and sidebar buttons), on its own window
 const PAGE_EVENT = 'babi-app-bar';
 const COLORS = Object.freeze({ night: '#1c1b1a', day: '#ecebe8' });
+// the one line babi.chat says about its live monitor (E2, O 29.12; z repo appBar.js sayAppBarMonitor): the page has no
+// preload, so this is how the bar learns whether to show the monitor button and whether it is on
+const MONITOR_LINE = 'babi-app-bar monitor ';
+const MONITOR_STATES = Object.freeze(['on', 'off', 'none']);
 
 // The bar's button: one of ACTIONS when url is the bar's own page asking for it, else null.
 function barAction(url, file) {
@@ -42,6 +46,16 @@ function barNightOf(color) {
   return null;
 }
 
+// The monitor's state from one console message of the page: 'on' | 'off' | 'none', else null. Only the exact line, only
+// from the page's top frame (a frame inside the page is not babi.chat's own), only while the page is babi.chat itself.
+function monitorOf(details, isApp) {
+  if (!details || typeof details.message !== 'string' || !details.message.startsWith(MONITOR_LINE)) return null;
+  if (!details.frame || details.frame.parent) return null; // an unknown frame counts as not the top one
+  if (!isApp) return null;
+  const v = details.message.slice(MONITOR_LINE.length);
+  return MONITOR_STATES.includes(v) ? v : null;
+}
+
 // The words on the bar's buttons (tooltips and screen readers), from the app's strings.
 function barLabels(s) {
   return {
@@ -50,6 +64,8 @@ function barLabels(s) {
     sidebar: s.barSidebar,
     back: s.barBack,
     forward: s.barForward,
+    monitorShow: s.barMonitorShow,
+    monitorHide: s.barMonitorHide,
     minimize: s.barMinimize,
     maximize: s.barMaximize,
     restore: s.barRestore,
@@ -73,6 +89,8 @@ function createBabiBar(deps) {
   // never falls back to the system's colour between one page and the next. Unknown (the very first run): the system's.
   let pageNight = typeof deps.lastNight === 'boolean' ? deps.lastNight : null;
   let htmlFull = false;
+  // the live monitor button: 'none' (not shown) until babi.chat says 'on' or 'off', back to 'none' on each new page
+  let monitor = 'none';
   const night = () => (pageNight === null ? !!nativeTheme.shouldUseDarkColors : pageNight);
   const alive = () => win && !win.isDestroyed() && !view.webContents.isDestroyed();
 
@@ -86,6 +104,7 @@ function createBabiBar(deps) {
       night: night(),
       back: !!h && h.canGoBack(),
       forward: !!h && h.canGoForward(),
+      monitor,
       // the words go with every change (a language chosen in Babi reaches the bar at once)
       t: deps.labels(),
     };
@@ -114,7 +133,7 @@ function createBabiBar(deps) {
     const h = page.navigationHistory;
     // only babi.chat itself hears the page's buttons (not the offline page, not a sign-in page on the way)
     const onApp = deps.isAppUrl(page.getURL());
-    const tell = (word) => page.executeJavaScript(`window.dispatchEvent(new CustomEvent('${PAGE_EVENT}', { detail: { do: '${word}' } }))`).catch(() => {});
+    const tell = tellPage;
     if (what === 'menu') popMenu();
     else if (what === 'apps') {
       // the corner button opens and closes Babi's apps list (O 28.12); away from babi.chat it is the app's menu
@@ -126,6 +145,9 @@ function createBabiBar(deps) {
       if (h && h.canGoBack()) h.goBack();
     } else if (what === 'forward') {
       if (h && h.canGoForward()) h.goForward();
+    } else if (what === 'monitor') {
+      // the page itself decides (it shows or hides its monitor only for a research team member)
+      if (onApp && monitor !== 'none') tell('monitor');
     } else if (what === 'minimize') win.minimize();
     else if (what === 'maximize') {
       if (deps.isFullscreen()) deps.setFullscreen(false);
@@ -141,6 +163,28 @@ function createBabiBar(deps) {
   });
   view.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   view.webContents.on('did-finish-load', sync);
+
+  const tellPage = (word) => {
+    if (!alive()) return;
+    page.executeJavaScript(`window.dispatchEvent(new CustomEvent('${PAGE_EVENT}', { detail: { do: '${word}' } }))`).catch(() => {});
+  };
+  page.on('console-message', (details) => {
+    const v = monitorOf(details, alive() && deps.isAppUrl(page.getURL()));
+    if (v === null) return;
+    // the page keeps its own button until the bar says it shows one (an older bar never says it)
+    if (v !== 'none') tellPage('monitor-here');
+    if (v === monitor) return;
+    monitor = v;
+    sync();
+  });
+  // a new page (a load, a reload, another site) says its state again; until then there is no button
+  page.on('did-navigate', () => {
+    monitor = 'none';
+  });
+  page.on('render-process-gone', () => {
+    monitor = 'none';
+    sync();
+  });
 
   for (const ev of ['maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen', 'restore']) win.on(ev, sync);
   page.on('did-navigate', sync);
@@ -177,4 +221,4 @@ function createBabiBar(deps) {
   };
 }
 
-module.exports = { createBabiBar, barAction, barNightOf, barLabels, windowOptions, BAR_HEIGHT, ACTIONS, UA_TOKEN, PAGE_EVENT, COLORS };
+module.exports = { createBabiBar, barAction, barNightOf, monitorOf, barLabels, windowOptions, BAR_HEIGHT, ACTIONS, UA_TOKEN, PAGE_EVENT, COLORS, MONITOR_LINE };
