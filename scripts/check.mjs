@@ -3318,13 +3318,6 @@ test('Babi 0.1.1 test (O 23.12 "Z ?"): the update screens show the product\'s ma
     assert.ok(f === 'update' ? (h.match(/points="14,14 86,14/g) || []).length === 4 : h.includes('d="M9 9h18L9 27h18"'), f + ': Z\'s mark unchanged');
   }
 });
-await Promise.all(pending);
-if (failed) {
-  console.log(`\n${failed} failed`);
-  process.exit(1);
-}
-console.log('\nall checks passed');
-
 test('blocked network (30.12): zAddress only on Z address, offline page offers it, main probes only when not offline', () => {
   const pr = require('../src/product.js');
   const babi = JSON.parse(readFileSyncSafe('src/products/babi.json'));
@@ -3338,9 +3331,20 @@ test('blocked network (30.12): zAddress only on Z address, offline page offers i
   assert.ok(html.includes('id="zhome"') && html.includes('z-os\\.base44\\.app'), 'offline.html shows the Z address link only for Z\'s address');
   const main = readFileSyncSafe('src/main.js');
   assert.ok(main.includes('const NO_INTERNET = -106;') && main.includes("errorLog.write('load-failed'"), 'one log line per failed load; no probe on no internet');
+  // the label is read from the plain strings: t() renames Z to the product's name ("Open in Babi" would be wrong)
+  assert.ok(main.includes('zlabel: i18n.strings(lang()).blockedOpenInZ'), 'Open in Z keeps the name Z');
+  assert.ok(main.includes('if (seq !== offlineSeq') , 'an older probe never paints over a newer failure');
   const i18n = require('../src/i18n.js');
   for (const l of ['he', 'en', 'es', 'ar', 'ru']) {
     const s = i18n.STRINGS[l];
     assert.ok(s.blockedTitle.includes('{host}') && s.blockedBody && s.blockedOpenInZ, l);
+    assert.ok(/Z$|Z\b/.test(i18n.strings(l).blockedOpenInZ), `${l}: "Open in Z" names Z`);
   }
 });
+
+await Promise.all(pending);
+if (failed) {
+  console.log(`\n${failed} failed`);
+  process.exit(1);
+}
+console.log('\nall checks passed');

@@ -16,19 +16,19 @@
   ],
   "fixes": {
     "en": [
-      "A blocked network no longer shows \"Something went wrong\""
+      "A network that blocks Babi no longer shows \"No internet connection\""
     ],
     "he": [
-      "רשת חוסמת כבר לא מציגה \"משהו לא הצליח\""
+      "רשת שחוסמת את Babi כבר לא מציגה \"אין חיבור לאינטרנט\""
     ],
     "es": [
-      "Una red bloqueada ya no muestra «Algo salió mal»"
+      "Una red que bloquea Babi ya no muestra «Sin conexión a internet»"
     ],
     "ar": [
-      "لم تعد الشبكة المحجوبة تعرض «حدث خطأ ما»"
+      "لم تعد الشبكة التي تحجب Babi تعرض «لا يوجد اتصال بالإنترنت»"
     ],
     "ru": [
-      "Заблокированная сеть больше не показывает «Что-то пошло не так»"
+      "Сеть, блокирующая Babi, больше не показывает «Нет подключения к интернету»"
     ]
   }
 }

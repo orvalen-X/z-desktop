@@ -1114,16 +1114,16 @@ function answers(url, ms = 5000) {
     new Promise((resolve) => setTimeout(() => resolve(false), ms)),
   ]);
 }
+// -201: the certificate's dates are wrong, ours to fix (an expired certificate is not a network filter)
+const NOT_A_BLOCK = new Set([NO_INTERNET, -201]);
 async function isBlocked(code) {
-  if (code === NO_INTERNET || !net.isOnline()) return false;
+  if (NOT_A_BLOCK.has(code) || !net.isOnline()) return false;
   return (await answers('https://z-os.base44.app/')) && !(await answers(cfg.START_URL));
 }
 
-async function showOffline(code = 0) {
-  if (!win || win.isDestroyed()) return;
-  offline = true;
-  const blocked = await isBlocked(code).catch(() => false);
-  if (!win || win.isDestroyed() || !offline) return;
+let offlineSeq = 0;
+// The offline page shows at once; when the probes find a block, the same page is drawn again with the blocked text.
+function offlinePage(blocked) {
   const s = t();
   const host = new URL(cfg.START_URL).hostname;
   zView.webContents.loadFile(OFFLINE_FILE, {
@@ -1137,11 +1137,24 @@ async function showOffline(code = 0) {
       // the product's own name and address (Babi L2: "Try again" opened Z's address before)
       name: NAME,
       home: cfg.START_URL,
-      // the same product on Z's address: offline.html opens it, and navGuard hands it to the person's browser
-      ...(blocked && product.zAddress ? { zhome: product.zAddress, zlabel: s.blockedOpenInZ } : {}),
+      // the same product on Z's address: offline.html opens it, and navGuard hands it to the person's browser. The label
+      // comes from the plain strings: t() renames Z to the product's name, and this one must say Z.
+      ...(blocked && product.zAddress ? { zhome: product.zAddress, zlabel: i18n.strings(lang()).blockedOpenInZ } : {}),
     },
   });
+}
+
+function showOffline(code = 0) {
+  if (!win || win.isDestroyed()) return;
+  offline = true;
+  const seq = ++offlineSeq;
+  offlinePage(false);
   scheduleRetry();
+  isBlocked(code).catch(() => false).then((blocked) => {
+    // only the newest failure paints, and only while the window is still offline
+    if (seq !== offlineSeq || !blocked || !offline || !win || win.isDestroyed()) return;
+    offlinePage(true);
+  });
 }
 
 let retryStep = 0;
