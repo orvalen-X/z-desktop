@@ -75,6 +75,12 @@ function checkProduct(p) {
   if (typeof p.notesDir !== 'string' || !NOTES_RE.test(p.notesDir)) bad('notesDir');
   if (typeof p.setup !== 'boolean') bad('setup');
   if (!BARS.includes(p.bar) || (p.bar === 'own' && p.window !== 'normal')) bad('bar');
+  // optional (30.12, a Wi-Fi filter blocked babi.chat while Z's address opened): the same product on Z's own address,
+  // offered as "Open in Z" when a network blocks the product's host. Only Z's address, one path segment.
+  if (p.zAddress !== undefined) {
+    const z = httpsUrl(p.zAddress);
+    if (!z || z.hostname !== 'z-os.base44.app' || !/^\/[a-z-]+$/.test(z.pathname) || z.search || z.hash) bad('zAddress');
+  }
   return Object.freeze({ ...p, appHosts: Object.freeze([...p.appHosts]) });
 }
 
