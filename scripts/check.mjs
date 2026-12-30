@@ -3318,7 +3318,7 @@ test('Babi 0.1.1 test (O 23.12 "Z ?"): the update screens show the product\'s ma
     assert.ok(f === 'update' ? (h.match(/points="14,14 86,14/g) || []).length === 4 : h.includes('d="M9 9h18L9 27h18"'), f + ': Z\'s mark unchanged');
   }
 });
-test('blocked network (30.12): zAddress only on Z address, offline page offers it, main probes only when not offline', () => {
+test('blocked network (30.12): zAddress only on Z address, offline page offers it, main probes only when not offline', async () => {
   const pr = require('../src/product.js');
   const babi = JSON.parse(readFileSyncSafe('src/products/babi.json'));
   assert.equal(pr.checkProduct(babi).zAddress, 'https://z-os.base44.app/babi');
@@ -3334,6 +3334,41 @@ test('blocked network (30.12): zAddress only on Z address, offline page offers i
   // the label is read from the plain strings: t() renames Z to the product's name ("Open in Babi" would be wrong)
   assert.ok(main.includes('zlabel: i18n.strings(lang()).blockedOpenInZ'), 'Open in Z keeps the name Z');
   assert.ok(main.includes('if (seq !== offlineSeq') , 'an older probe never paints over a newer failure');
+  // review z-desktop#98 r2: the verdict survives retries, the retry waits for it, a started load is not cancelled
+  assert.ok(main.includes('offlinePage(lastBlocked);') && main.includes('lastBlocked = false;'), 'blocked text kept across retries');
+  const tail = main.slice(main.indexOf('isBlocked(code).catch'));
+  assert.ok(tail.indexOf('scheduleRetry();') < tail.indexOf('\n}\n'), 'retry scheduled after the verdict');
+  assert.ok(main.includes('const loading = webLoads !== loadsBefore;') && main.includes("'did-start-navigation'"), 'a started load is never cancelled by a repaint');
+  // behaviour, not only text (review z-desktop#99 r1): run showOffline's code with stubs, a "Try again" load starting
+  // while the probe runs must leave the page alone
+  {
+    const src = main.slice(main.indexOf('let offlineSeq = 0;'), main.indexOf('let retryStep = 0;'));
+    const painted = [];
+    let resolveProbe;
+    const env = {
+      win: { isDestroyed: () => false }, zView: { webContents: { loadFile: (_f, o) => painted.push(o.query.title) } },
+      t: () => ({ dir: 'ltr', offlineTitle: 'OFF', blockedTitle: 'BLOCK {host}', blockedBody: 'b', offlineBody: 'o', offlineRetry: 'r', offlineTrying: 'y', blockedOpenInZ: 'Open in Z' }),
+      lang: () => 'en', i18n: { strings: () => ({ blockedOpenInZ: 'Open in Z' }) }, NAME: 'Babi', OFFLINE_FILE: 'x',
+      cfg: { START_URL: 'https://babi.chat/' }, product: {}, retryTimer: null, scheduleRetry: () => {},
+      isBlocked: () => new Promise((r) => { resolveProbe = r; }),
+    };
+    const run = new Function(...Object.keys(env), 'let offline = false;' + src + '; return { showOffline, start: () => { webLoads += 1; } };');
+    const api = run(...Object.values(env));
+    api.showOffline(-202);
+    api.start(); // the person pressed "Try again"
+    resolveProbe(true);
+    await new Promise((r) => setTimeout(r, 0));
+    assert.deepEqual(painted, ['OFF'], 'the repaint did not cancel the started load');
+    api.showOffline(-202);
+    resolveProbe(true);
+    await new Promise((r) => setTimeout(r, 0));
+    // the verdict is kept: the next failure opens on the blocked text at once, with no flash of "No internet"
+    assert.deepEqual(painted, ['OFF', 'BLOCK babi.chat'], 'the kept verdict paints the blocked text');
+    api.showOffline(-106);
+    resolveProbe(false);
+    await new Promise((r) => setTimeout(r, 0));
+    assert.deepEqual(painted, ['OFF', 'BLOCK babi.chat', 'BLOCK babi.chat', 'OFF'], 'no internet: back to the plain page');
+  }
   const i18n = require('../src/i18n.js');
   for (const l of ['he', 'en', 'es', 'ar', 'ru']) {
     const s = i18n.STRINGS[l];
