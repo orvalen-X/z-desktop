@@ -1147,17 +1147,22 @@ function offlinePage(blocked) {
 // the last verdict, kept across retries so a blocked page does not flash "No internet" on every retry; cleared when
 // the product loads again (did-navigate)
 let lastBlocked = false;
+// main-frame loads of a web address started in Z's view ("Try again" on the offline page, a retry): counted in
+// did-start-navigation, because a load the page itself starts still reports the file: page in getURL()
+let webLoads = 0;
 function showOffline(code = 0) {
   if (!win || win.isDestroyed()) return;
   offline = true;
+  // a retry left from the previous verdict must not fire during this probe
+  clearTimeout(retryTimer);
   const seq = ++offlineSeq;
   offlinePage(lastBlocked);
+  const loadsBefore = webLoads;
   isBlocked(code).catch(() => false).then((blocked) => {
     // only the newest failure paints, and only while the window is still offline
     if (seq !== offlineSeq || !offline || !win || win.isDestroyed()) return;
     // a load the person started meanwhile ("Try again") is never cancelled by a repaint
-    const wc = zView.webContents;
-    const loading = wc.isLoadingMainFrame() && !String(wc.getURL()).startsWith('file:');
+    const loading = webLoads !== loadsBefore;
     if (!loading && blocked !== lastBlocked) offlinePage(blocked);
     lastBlocked = blocked;
     // the next retry starts once the verdict is in, so a slow probe is never thrown away by a retry
@@ -1996,6 +2001,12 @@ function createWindow() {
       if (errorLog) errorLog.write('load-failed', `${safeHost(url)} ${code} ${String(desc || '').slice(0, 60)}`);
       showOffline(code);
     }
+  });
+  zView.webContents.on('did-start-navigation', (details, legacyUrl, legacyInPlace, legacyMainFrame) => {
+    const url = (details && details.url) || legacyUrl;
+    const main = details && typeof details.isMainFrame === 'boolean' ? details.isMainFrame : legacyMainFrame;
+    const same = details && typeof details.isSameDocument === 'boolean' ? details.isSameDocument : legacyInPlace;
+    if (main && !same && /^https?:/.test(String(url || ''))) webLoads += 1;
   });
   zView.webContents.on('did-navigate', (event, url) => {
     if (cfg.isInWindowUrl(url)) {
