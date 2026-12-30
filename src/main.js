@@ -1144,16 +1144,24 @@ function offlinePage(blocked) {
   });
 }
 
+// the last verdict, kept across retries so a blocked page does not flash "No internet" on every retry; cleared when
+// the product loads again (did-navigate)
+let lastBlocked = false;
 function showOffline(code = 0) {
   if (!win || win.isDestroyed()) return;
   offline = true;
   const seq = ++offlineSeq;
-  offlinePage(false);
-  scheduleRetry();
+  offlinePage(lastBlocked);
   isBlocked(code).catch(() => false).then((blocked) => {
     // only the newest failure paints, and only while the window is still offline
-    if (seq !== offlineSeq || !blocked || !offline || !win || win.isDestroyed()) return;
-    offlinePage(true);
+    if (seq !== offlineSeq || !offline || !win || win.isDestroyed()) return;
+    // a load the person started meanwhile ("Try again") is never cancelled by a repaint
+    const wc = zView.webContents;
+    const loading = wc.isLoadingMainFrame() && !String(wc.getURL()).startsWith('file:');
+    if (!loading && blocked !== lastBlocked) offlinePage(blocked);
+    lastBlocked = blocked;
+    // the next retry starts once the verdict is in, so a slow probe is never thrown away by a retry
+    scheduleRetry();
   });
 }
 
@@ -1992,6 +2000,7 @@ function createWindow() {
   zView.webContents.on('did-navigate', (event, url) => {
     if (cfg.isInWindowUrl(url)) {
       offline = false;
+      lastBlocked = false;
       retryStep = 0;
       clearTimeout(retryTimer);
     }

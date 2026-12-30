@@ -3334,6 +3334,11 @@ test('blocked network (30.12): zAddress only on Z address, offline page offers i
   // the label is read from the plain strings: t() renames Z to the product's name ("Open in Babi" would be wrong)
   assert.ok(main.includes('zlabel: i18n.strings(lang()).blockedOpenInZ'), 'Open in Z keeps the name Z');
   assert.ok(main.includes('if (seq !== offlineSeq') , 'an older probe never paints over a newer failure');
+  // review z-desktop#98 r2: the verdict survives retries, the retry waits for it, a started load is not cancelled
+  assert.ok(main.includes('offlinePage(lastBlocked);') && main.includes('lastBlocked = false;'), 'blocked text kept across retries');
+  const tail = main.slice(main.indexOf('isBlocked(code).catch'));
+  assert.ok(tail.indexOf('scheduleRetry();') < tail.indexOf('\n}\n'), 'retry scheduled after the verdict');
+  assert.ok(main.includes('wc.isLoadingMainFrame()'), 'a started load is never cancelled by a repaint');
   const i18n = require('../src/i18n.js');
   for (const l of ['he', 'en', 'es', 'ar', 'ru']) {
     const s = i18n.STRINGS[l];

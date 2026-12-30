@@ -1,0 +1,34 @@
+{
+  "en": [
+    "On a network that blocks Babi, the message stays steady while Babi keeps trying"
+  ],
+  "he": [
+    "ברשת שחוסמת את Babi, ההודעה נשארת יציבה בזמן ש-Babi ממשיכה לנסות"
+  ],
+  "es": [
+    "En una red que bloquea Babi, el mensaje se mantiene mientras Babi sigue intentándolo"
+  ],
+  "ar": [
+    "على شبكة تحجب Babi، تبقى الرسالة ثابتة بينما يواصل Babi المحاولة"
+  ],
+  "ru": [
+    "В сети, которая блокирует Babi, сообщение больше не мигает, пока Babi пытается подключиться"
+  ],
+  "fixes": {
+    "en": [
+      "\"Try again\" is no longer interrupted by the network check"
+    ],
+    "he": [
+      "\"לנסות שוב\" כבר לא נקטע בגלל בדיקת הרשת"
+    ],
+    "es": [
+      "«Reintentar» ya no se interrumpe por la comprobación de red"
+    ],
+    "ar": [
+      "لم تعد «أعد المحاولة» تنقطع بسبب فحص الشبكة"
+    ],
+    "ru": [
+      "Проверка сети больше не прерывает «Повторить»"
+    ]
+  }
+}
