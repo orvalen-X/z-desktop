@@ -1,0 +1,34 @@
+{
+  "en": [
+    "When a network blocks Babi, it now says so and offers to open Babi in Z, instead of a general error"
+  ],
+  "he": [
+    "כשרשת חוסמת את Babi, היא אומרת את זה ומציעה לפתוח את Babi בתוך Z, במקום שגיאה כללית"
+  ],
+  "es": [
+    "Cuando una red bloquea Babi, ahora lo dice y ofrece abrir Babi en Z, en lugar de un error general"
+  ],
+  "ar": [
+    "عندما تحجب شبكةٌ Babi، يظهر ذلك الآن مع خيار فتح Babi داخل Z، بدلًا من خطأ عام"
+  ],
+  "ru": [
+    "Когда сеть блокирует Babi, теперь об этом прямо сказано и можно открыть Babi в Z, вместо общей ошибки"
+  ],
+  "fixes": {
+    "en": [
+      "A blocked network no longer shows \"Something went wrong\""
+    ],
+    "he": [
+      "רשת חוסמת כבר לא מציגה \"משהו לא הצליח\""
+    ],
+    "es": [
+      "Una red bloqueada ya no muestra «Algo salió mal»"
+    ],
+    "ar": [
+      "لم تعد الشبكة المحجوبة تعرض «حدث خطأ ما»"
+    ],
+    "ru": [
+      "Заблокированная сеть больше не показывает «Что-то пошло не так»"
+    ]
+  }
+}

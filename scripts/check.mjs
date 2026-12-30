@@ -2829,6 +2829,7 @@ test('product: Babi is a normal window on babi.chat, with its own name, scheme, 
     zidIssuer: 'id.orvalen.me',
     boot: 'boot-babi.html',
     bar: 'own',
+    zAddress: 'https://z-os.base44.app/babi',
   });
   // nothing of Z's is shared: another scheme, folder, preferences file, files repo and browser token
   const z = pr.PRODUCTS.z;
@@ -3323,3 +3324,23 @@ if (failed) {
   process.exit(1);
 }
 console.log('\nall checks passed');
+
+test('blocked network (30.12): zAddress only on Z address, offline page offers it, main probes only when not offline', () => {
+  const pr = require('../src/product.js');
+  const babi = JSON.parse(readFileSyncSafe('src/products/babi.json'));
+  assert.equal(pr.checkProduct(babi).zAddress, 'https://z-os.base44.app/babi');
+  for (const bad of ['https://evil.example/babi', 'https://z-os.base44.app/', 'https://z-os.base44.app/a/b', 'http://z-os.base44.app/babi', 'https://z-os.base44.app/babi?x=1']) {
+    assert.throws(() => pr.checkProduct({ ...babi, zAddress: bad }), /zAddress/, bad);
+  }
+  const { zAddress, ...noZ } = babi;
+  assert.equal(pr.checkProduct(noZ).zAddress, undefined);
+  const html = readFileSyncSafe('src/offline.html');
+  assert.ok(html.includes('id="zhome"') && html.includes('z-os\\.base44\\.app'), 'offline.html shows the Z address link only for Z\'s address');
+  const main = readFileSyncSafe('src/main.js');
+  assert.ok(main.includes('const NO_INTERNET = -106;') && main.includes("errorLog.write('load-failed'"), 'one log line per failed load; no probe on no internet');
+  const i18n = require('../src/i18n.js');
+  for (const l of ['he', 'en', 'es', 'ar', 'ru']) {
+    const s = i18n.STRINGS[l];
+    assert.ok(s.blockedTitle.includes('{host}') && s.blockedBody && s.blockedOpenInZ, l);
+  }
+});

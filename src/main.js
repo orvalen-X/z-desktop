@@ -1097,21 +1097,48 @@ function placeUpdated() {
 
 // ---------- offline screen ----------
 
-function showOffline() {
+// Blocked or offline (30.12: a Wi-Fi filter blocked babi.chat; the app said only "something went wrong"). Not for
+// "no internet" (-106): one HEAD to Z's own address, then one more to ours. The other answers and ours still does not
+// → the network blocks this host: say so, and offer the product on Z's address (product.zAddress) when it has one.
+const NO_INTERNET = -106;
+function safeHost(u) {
+  try {
+    return new URL(u).hostname;
+  } catch {
+    return '?';
+  }
+}
+function answers(url, ms = 5000) {
+  return Promise.race([
+    net.fetch(url, { method: 'HEAD', cache: 'no-store', redirect: 'manual' }).then(() => true, () => false),
+    new Promise((resolve) => setTimeout(() => resolve(false), ms)),
+  ]);
+}
+async function isBlocked(code) {
+  if (code === NO_INTERNET || !net.isOnline()) return false;
+  return (await answers('https://z-os.base44.app/')) && !(await answers(cfg.START_URL));
+}
+
+async function showOffline(code = 0) {
   if (!win || win.isDestroyed()) return;
   offline = true;
+  const blocked = await isBlocked(code).catch(() => false);
+  if (!win || win.isDestroyed() || !offline) return;
   const s = t();
+  const host = new URL(cfg.START_URL).hostname;
   zView.webContents.loadFile(OFFLINE_FILE, {
     query: {
       lang: lang(),
       dir: s.dir,
-      title: s.offlineTitle,
-      body: s.offlineBody,
+      title: blocked ? s.blockedTitle.replace('{host}', host) : s.offlineTitle,
+      body: blocked ? s.blockedBody : s.offlineBody,
       retry: s.offlineRetry,
       trying: s.offlineTrying,
       // the product's own name and address (Babi L2: "Try again" opened Z's address before)
       name: NAME,
       home: cfg.START_URL,
+      // the same product on Z's address: offline.html opens it, and navGuard hands it to the person's browser
+      ...(blocked && product.zAddress ? { zhome: product.zAddress, zlabel: s.blockedOpenInZ } : {}),
     },
   });
   scheduleRetry();
@@ -1943,7 +1970,11 @@ function createWindow() {
 
   zView.webContents.on('did-fail-load', (event, code, desc, url, isMainFrame) => {
     // -3 = a navigation was replaced by another one: not a failure.
-    if (isMainFrame && code !== -3 && cfg.isInWindowUrl(url)) showOffline();
+    if (isMainFrame && code !== -3 && cfg.isInWindowUrl(url)) {
+      // one line in errors.log: the host and Chromium's code (-2xx = certificate), never the page or the certificate
+      if (errorLog) errorLog.write('load-failed', `${safeHost(url)} ${code} ${String(desc || '').slice(0, 60)}`);
+      showOffline(code);
+    }
   });
   zView.webContents.on('did-navigate', (event, url) => {
     if (cfg.isInWindowUrl(url)) {
